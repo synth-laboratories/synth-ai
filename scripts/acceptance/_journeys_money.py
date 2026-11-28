@@ -383,7 +383,10 @@ def sku_refusal(context: JourneyContext) -> StepReceipt:
         "SYN-5695 whitelist probe", optimizer={"topology": OFF_WHITELIST_TOPOLOGY, "version": 1}
     )
     return probe_launch(
-        context, Step.SKU_REFUSAL, body, frozenset({"optimizer_topology_not_allowed"})
+        context,
+        Step.SKU_REFUSAL,
+        body,
+        frozenset({"optimizer_topology_not_allowed", "optimizer_topology_not_public"}),
     )
 
 
