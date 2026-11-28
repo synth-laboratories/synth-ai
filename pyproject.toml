@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "synth-ai"
-version = "0.42.0"
+version = "0.43.0"
 description = "Typed Synth public API, CLI and MCP client"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -88,7 +88,7 @@ ignore = [
     "ASYNC109",  # Public async API methods expose explicit `timeout` parameters.
     "S101",      # SynthStyle uses `assert` for production invariants and pytest assertions.
     "D100",      # Enforce docstring formatting without mandating docstrings on every symbol
-    "D101",      # (which would exceed the 580 KiB SDK source budget).
+    "D101",      # (which would exceed the 900 KiB SDK source budget).
     "D102",
     "D103",
     "D104",

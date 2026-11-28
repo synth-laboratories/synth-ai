@@ -142,7 +142,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if member.filename.startswith("synth_ai/") and not member.is_dir()
             )
     check_wheel_metadata(wheel)
-    require(wheel.stat().st_size < 150 * 1024, "package acceptance invariant failed")
+    wheel_bytes = wheel.stat().st_size
+    # 0.42+ OpenAPI 1.47.0 sync + MCP Tasks/Events/Skills (5 curated skill docs),
+    # Artifactory client/CLI/MCP, and CLI ergonomics expanded the pure-Python wheel
+    # from ~140 KiB to ~202 KiB (206,607 bytes). Keep a 250 KiB wheel cap and a
+    # 900 KiB source cap; neither permits an accidental vendored dependency tree.
+    wheel_limit = 250 * 1024
+    require(
+        wheel_bytes < wheel_limit,
+        f"SDK wheel size {wheel_bytes} exceeds budget {wheel_limit} bytes",
+    )
     # 0.32 added the task-verb CLI, run results and stream recovery (about 274 KiB).
     # Contract 1.25/1.26 (rollout views, per-role launch choices, allocation) brought
     # it to about 414 KiB: two operations' generated models, MCP tools and CLI views.
@@ -150,9 +159,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     # (469,361 total source bytes). Track B (SYN-5973, SYN-5974) + OpenAPI 1.43.0
     # sync adds typed Interactive Artifacts, Experiments, Research Logs, and Run
     # Review clients, CLI commands, and MCP dispatch (~102 KiB total, 571,104
-    # bytes). Keep a 580 KiB source cap and the unchanged 150 KiB wheel cap;
-    # neither permits an accidental vendored dependency tree.
-    source_limit = 580 * 1024
+    # bytes). OpenAPI 1.47.0 + MCP Tasks/Events/Skills + Artifactory + CLI polish
+    # adds ~241 KiB (811,845 total source bytes). Keep a 900 KiB source cap.
+    source_limit = 900 * 1024
     require(
         source_bytes < source_limit,
         f"SDK source size {source_bytes} exceeds budget {source_limit} bytes",
