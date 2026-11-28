@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
 
-from tests.pbt.config import SdkPbtConfig
+if TYPE_CHECKING:
+    from tests.pbt.config import SdkPbtConfig
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -60,6 +62,8 @@ def contract():
 
 @pytest.fixture(scope="session")
 def sdk_pbt_config(request: pytest.FixtureRequest) -> SdkPbtConfig:
+    from tests.pbt.config import SdkPbtConfig
+
     trace_raw = request.config.getoption("--trace-out")
     spec_raw = request.config.getoption("--everystate-spec-dir")
     return SdkPbtConfig(
