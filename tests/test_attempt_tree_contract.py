@@ -63,7 +63,6 @@ def test_record_identity_fields_are_required(missing):
 @pytest.mark.parametrize(
     "changes",
     [
-        {"unexpected": True},
         {"digest_sha256": "bad"},
         {"revision": ""},
         {"record_id": "intern-exec:" + "b" * 64},
@@ -72,6 +71,11 @@ def test_record_identity_fields_are_required(missing):
 def test_record_identity_constraints_reject_invalid_provenance(changes):
     with pytest.raises(ValidationError):
         RunRecordReference.model_validate(reference("trial", **changes))
+
+
+def test_record_identity_ignores_additive_server_fields():
+    parsed = RunRecordReference.model_validate(reference("trial", unexpected=True))
+    assert "unexpected" not in parsed.model_dump()
 
 
 def test_execution_reference_retains_all_identity_fields():

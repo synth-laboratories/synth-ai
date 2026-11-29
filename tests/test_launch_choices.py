@@ -61,15 +61,13 @@ async def test_launch_choices_sends_the_prospective_launch_and_reads_the_menu(co
     assert choices.menu_revision in rendered and "planner decides" in rendered
 
 
-def test_launch_choices_stay_strict(contract):
+def test_launch_choices_strip_unknown_server_fields(contract):
     raw = example(contract, "/v1/launch-choices")
     raw["inference_profiles"][0]["provider"] = "openai"
-    with pytest.raises(ValidationError):
-        LaunchChoices.model_validate(raw)
-    raw = example(contract, "/v1/launch-choices")
     raw["supplier"] = "x"
-    with pytest.raises(ValidationError):
-        LaunchChoices.model_validate(raw)
+    parsed = LaunchChoices.model_validate(raw)
+    assert "supplier" not in parsed.model_dump()
+    assert "provider" not in parsed.inference_profiles[0].model_dump()
 
 
 async def test_launch_sends_role_assignments_with_the_menu_revision(contract):
@@ -171,8 +169,8 @@ async def test_allocation_reads_per_actor_placement_and_charge(contract):
     assert read.actors and read.actors[0].launch.inference.source.value in {"explicit", "default"}
     assert raw["run_id"] in allocation(read)
     raw["actors"][0]["provider"] = "modal"
-    with pytest.raises(ValidationError):
-        RunAllocation.model_validate(raw)
+    stripped = RunAllocation.model_validate(raw)
+    assert "provider" not in stripped.actors[0].model_dump()
 
 
 async def test_allocation_reads_runtime_inference_assignments(contract):
@@ -203,8 +201,9 @@ async def test_allocation_reads_runtime_inference_assignments(contract):
     assert assignment.profile_digest == "sha256:" + "a" * 64
 
     raw["actors"][0]["inference_assignment"]["provider"] = "unexpected"
-    with pytest.raises(ValidationError):
-        RunAllocation.model_validate(raw)
+    stripped = RunAllocation.model_validate(raw)
+    assert stripped.actors[0].inference_assignment is not None
+    assert "provider" not in stripped.actors[0].inference_assignment.model_dump()
 
 
 def test_mcp_exposes_choices_allocation_and_launch_fields():

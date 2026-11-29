@@ -377,6 +377,25 @@ def _annotation_formatter(enums: dict[str, list[str]]) -> _AnnotationFn:
     return annotation
 
 
+def _request_model_closure(
+    schemas: Mapping[str, JSONObject], ops: Mapping[str, JSONObject]
+) -> set[str]:
+    """Return every schema reachable from any operation's request body."""
+    pending = [
+        op.text("request_model")
+        for op in ops.values()
+        if op.get("request_model") is not None and op.text("request_model") in schemas
+    ]
+    reached: set[str] = set()
+    while pending:
+        name = pending.pop()
+        if name in reached or name not in schemas:
+            continue
+        reached.add(name)
+        pending.extend(schema_references(schemas[name]) - reached)
+    return reached
+
+
 def _render_models(
     schemas: dict[str, JSONObject],
     ops: Mapping[str, JSONObject],
@@ -405,6 +424,7 @@ def _render_models(
     ]
     preamble_length = len(lines)
     response_names = {operation.get("response_model") for operation in ops.values()}
+    request_models = _request_model_closure(schemas, ops)
     modelnames = []
     for n in ordered:
         s = schemas[n]
@@ -412,10 +432,16 @@ def _render_models(
             continue
         if s.get("type") == "object" and "properties" in s:
             modelnames.append(n)
+            if s.get("additionalProperties") is not False:
+                extra_mode = "allow"
+            elif n in request_models:
+                extra_mode = "forbid"
+            else:
+                extra_mode = "ignore"
             lines += [
                 "class " + n + "(WireModel):",
                 "    model_config = ConfigDict(extra="
-                + repr("forbid" if s.get("additionalProperties") is False else "allow")
+                + repr(extra_mode)
                 + ", populate_by_name=True, serialize_by_alias=True, strict=True, frozen=True, allow_inf_nan=False)",
             ]
             for field, value in s.objects("properties").items():

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Contract 1.47.0 (synth-backend `22976454`, 94 MCP tools): billing overview
+  (`client.billing.overview()`, MCP `account_billing_overview`).
+- Generated response-only models ignore additive server fields (`extra="ignore"`)
+  so older SDK versions do not fail with `ResponseContractError` when Core adds
+  optional fields; request-body models keep `extra="forbid"`.
+
+This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
+
+## 0.43.0 — 2026-11-28
+
+Tagged as `v0.43.0` (pinned to Core contract 1.47.0).
+
 - Fork & Flush (`fork_flush`, profile `fork-flush`) is a general profile since
   synth-backend `5519d228`: no `research_task`, family `swarms.fork_flush_public`,
   published on local, staging and production; it stays opt-in and never the
@@ -47,8 +59,6 @@
   idempotency keys, non-empty path IDs, and `--wait --timeout` before file uploads,
   sanitize validation errors with `hide_input_in_errors=True`, and align
   `synth-backend@1e3d493b` / `9b9a2f7d` (`1.43.0`) acceptance pins.
-
-This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
 
 ## 0.42.0 — 2026-11-24
 

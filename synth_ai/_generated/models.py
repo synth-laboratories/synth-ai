@@ -1010,7 +1010,7 @@ class AccountTerms(WireModel):
 
 class ActorParkedPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1025,7 +1025,7 @@ class ActorParkedPayload(WireModel):
 
 class ActorUnparkedPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1039,7 +1039,7 @@ class ActorUnparkedPayload(WireModel):
 
 class ApiBuildInfo(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1058,7 +1058,7 @@ class ApiBuildInfo(WireModel):
 
 class ApiClientCompatibility(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1071,7 +1071,7 @@ class ApiClientCompatibility(WireModel):
 
 class ApiContractInfo(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1088,7 +1088,7 @@ class ApiContractInfo(WireModel):
 
 class ApiNegotiationInfo(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1104,7 +1104,7 @@ class ApiNegotiationInfo(WireModel):
 
 class ApiServerInfo(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1204,7 +1204,7 @@ class ArtifactoryReference(WireModel):
 
 class AutoReloadCard(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1217,7 +1217,7 @@ class AutoReloadCard(WireModel):
 
 class BillingAttention(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1230,7 +1230,7 @@ class BillingAttention(WireModel):
 
 class BodyAvailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1243,7 +1243,7 @@ class BodyAvailable(WireModel):
 
 class BodyUnavailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1256,7 +1256,7 @@ class BodyUnavailable(WireModel):
 
 class BudgetFloor(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1393,7 +1393,7 @@ class Family(WireModel):
 
 class File(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1411,7 +1411,7 @@ class File(WireModel):
 
 class HostedArtifactShareGrant(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1475,7 +1475,7 @@ class LaunchBudget(WireModel):
 
 class LaunchChoiceExclusion(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1495,7 +1495,7 @@ class LaunchChoiceExclusion(WireModel):
 
 class LaunchChoiceRole(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1553,7 +1553,7 @@ class LimitMeter(WireModel):
 
 class LimitRowOverride(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1567,7 +1567,7 @@ class LimitRowOverride(WireModel):
 
 class McpOutputContent(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1585,7 +1585,7 @@ class McpOutputContent(WireModel):
 
 class MessageHistoryAvailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1597,7 +1597,7 @@ class MessageHistoryAvailable(WireModel):
 
 class MessageHistoryUnavailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1626,7 +1626,7 @@ class Money(WireModel):
 
 class NotebookSummary(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1644,7 +1644,7 @@ class NotebookSummary(WireModel):
 
 class OAuthGrantRevoked(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1812,7 +1812,7 @@ OutId: TypeAlias = Annotated[str, Field(pattern="^out_[A-Za-z0-9_-]{22}$")]
 
 class Overload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1831,7 +1831,7 @@ OwnerResourceLimits: TypeAlias = dict[str, Annotated[int, Field(ge=0, le=9223372
 
 class PaymentMethodSession(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1843,7 +1843,7 @@ class PaymentMethodSession(WireModel):
 
 class PlanRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1923,7 +1923,7 @@ class PromoRedeemRequest(WireModel):
 
 class PromoTrialGrant(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -1956,7 +1956,7 @@ class RefundDetailRunUsage1(WireModel):
 
 class ResearchArtifactEventPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2004,7 +2004,7 @@ class ResearchExactReference(WireModel):
 
 class ResearchExperimentEventPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2021,7 +2021,7 @@ class ResearchExperimentEventPayload(WireModel):
 
 class ResearchLogEventPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2049,7 +2049,7 @@ class ResearchLogEventPayload(WireModel):
 
 class ResearchLogExport(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2065,7 +2065,7 @@ class ResearchLogExport(WireModel):
 
 class ResearchLogSummary(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2081,7 +2081,7 @@ class ResearchLogSummary(WireModel):
 
 class ResearchTrialEventPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2097,7 +2097,7 @@ class ResearchTrialEventPayload(WireModel):
 
 class ResearchTrialMeasurement(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2154,7 +2154,7 @@ class RoleAssignment(WireModel):
 
 class RoutingActor(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2171,7 +2171,7 @@ class RoutingActor(WireModel):
 
 class RoutingModelCapability(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2186,7 +2186,7 @@ class RoutingModelCapability(WireModel):
 
 class RunAllocationActorPlacementsItem(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2201,7 +2201,7 @@ class RunAllocationActorPlacementsItem(WireModel):
 
 class RunAllocationChoice(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2220,7 +2220,7 @@ class RunAllocationChoice(WireModel):
 
 class RunAllocationInferenceAssignment(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2240,7 +2240,7 @@ class RunAllocationInferenceAssignment(WireModel):
 
 class RunAllocationInferenceStatus(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2257,7 +2257,7 @@ class RunAllocationInferenceStatus(WireModel):
 
 class RunApprovalActor(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2288,7 +2288,7 @@ class RunApprovalDecisionRequest(WireModel):
 
 class RunBlocker(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2316,7 +2316,7 @@ class RunComputeMeter(WireModel):
 
 class RunControlReceipt(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2335,7 +2335,7 @@ class RunControlReceipt(WireModel):
 
 class RunEvaluation(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2378,7 +2378,7 @@ class RunGuidanceMetric(WireModel):
 
 class RunHorizonPacing(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2397,7 +2397,7 @@ RunId: TypeAlias = Annotated[str, Field(pattern="^run_[A-Za-z0-9_-]{22}$")]
 
 class RunInheritedArtifact(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2411,7 +2411,7 @@ class RunInheritedArtifact(WireModel):
 
 class RunInheritedRecord(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2425,7 +2425,7 @@ class RunInheritedRecord(WireModel):
 
 class RunLabels(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2451,7 +2451,7 @@ class RunLabelsRequest(WireModel):
 
 class RunLimitWarningPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2486,7 +2486,7 @@ class RunLimitsProgressFunding(WireModel):
 
 class RunMilestone(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2506,7 +2506,7 @@ class RunMilestone(WireModel):
 
 class RunPauseLimit(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2527,7 +2527,7 @@ class RunPauseLimit(WireModel):
 
 class RunPreflightCheck(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2542,7 +2542,7 @@ class RunPreflightCheck(WireModel):
 
 class RunPreflightRefusal(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2597,7 +2597,7 @@ class RunProblem(WireModel):
 
 class RunProfilePin(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2615,7 +2615,7 @@ class RunProfilePin(WireModel):
 
 class RunProgramProgram(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2628,7 +2628,7 @@ class RunProgramProgram(WireModel):
 
 class RunQueueStanding(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2643,7 +2643,7 @@ class RunQueueStanding(WireModel):
 
 class RunRecordReference(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2697,7 +2697,7 @@ class RunResultFileReference(WireModel):
 
 class RunScoreMeasurement(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2712,7 +2712,7 @@ class RunScoreMeasurement(WireModel):
 
 class RunTask(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2769,7 +2769,7 @@ class SandboxPerformance(WireModel):
 
 class SandboxProfile(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2846,7 +2846,7 @@ class SpecialFreeRequestInput(WireModel):
 
 class SpendAlertsLastNotified0(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2859,7 +2859,7 @@ class SpendAlertsLastNotified0(WireModel):
 
 class Subscription(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2890,7 +2890,7 @@ class SubscriptionChangeRequest(WireModel):
 
 class SwarmsVariantVersion(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -2931,7 +2931,7 @@ class TermsAcceptanceRequest(WireModel):
 
 class TopologyParamBounds(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3008,7 +3008,7 @@ class UploadFileRequest(WireModel):
 
 class UploadGrant(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3022,7 +3022,7 @@ class UploadGrant(WireModel):
 
 class UsageExport(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3051,7 +3051,7 @@ class UsageExportRequest(WireModel):
 
 class UsageMeter(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3106,7 +3106,7 @@ class ApiKey(WireModel):
 
 class ApiVersionInfo(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3213,7 +3213,7 @@ class ArtifactoryPreference(WireModel):
 
 class AutoReloadLimits(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3242,7 +3242,7 @@ class AutoReloadRequest(WireModel):
 
 class BillingStatement(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3287,7 +3287,7 @@ class ChargeUsage(WireModel):
 
 class CheckoutAttempt(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3355,7 +3355,7 @@ class CorrectResearchLogEntryRequest(WireModel):
 
 class CreditPack(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3370,7 +3370,7 @@ class CreditPack(WireModel):
 
 class CustomCreditBounds(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3384,7 +3384,7 @@ class CustomCreditBounds(WireModel):
 
 class FilePage(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3398,7 +3398,7 @@ class FilePage(WireModel):
 
 class HostedArtifactRevision(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3425,7 +3425,7 @@ class HostedArtifactRevision(WireModel):
 
 class IncludedAllowance(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3440,7 +3440,7 @@ class IncludedAllowance(WireModel):
 
 class LaunchChoiceInference(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3461,7 +3461,7 @@ class LaunchChoiceInference(WireModel):
 
 class LaunchChoiceSandboxOptionsItem(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3474,7 +3474,7 @@ class LaunchChoiceSandboxOptionsItem(WireModel):
 
 class LaunchChoicesAffordability(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3491,7 +3491,7 @@ class LaunchChoicesAffordability(WireModel):
 
 class LimitRow(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3527,7 +3527,7 @@ class Limits(WireModel):
 
 class MessageDispositionRecord(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3720,7 +3720,7 @@ class Plan(WireModel):
 
 class PlanRequestList(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3770,7 +3770,7 @@ class Problem(WireModel):
 
 class PromoRedemption(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3789,7 +3789,7 @@ class PromoRedemption(WireModel):
 
 class PromotionalGrant(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3823,7 +3823,7 @@ class RefundDetail(WireModel):
 
 class ResearchLogEntry(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3854,7 +3854,7 @@ class ResearchLogEntry(WireModel):
 
 class ResearchTrialCharge(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3867,7 +3867,7 @@ class ResearchTrialCharge(WireModel):
 
 class ResearchTrialScore(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3884,7 +3884,7 @@ class ResearchTrialScore(WireModel):
 
 class ResolvedOptimizer(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3902,7 +3902,7 @@ class ResolvedOptimizer(WireModel):
 
 class RoutingCatalog(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3929,7 +3929,7 @@ class RoutingConstraints(WireModel):
 
 class RunAllocationActorLaunch(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3942,7 +3942,7 @@ class RunAllocationActorLaunch(WireModel):
 
 class RunApprovalDecidedPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3967,7 +3967,7 @@ class RunApprovalDecidedPayload(WireModel):
 
 class RunApprovalDecisionRecord(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -3987,7 +3987,7 @@ class RunApprovalDecisionRecord(WireModel):
 
 class RunApprovalRequestedPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4010,7 +4010,7 @@ class RunApprovalRequestedPayload(WireModel):
 
 class RunAttemptReview(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4043,7 +4043,7 @@ class RunAttemptReview(WireModel):
 
 class RunAttemptScore(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4143,7 +4143,7 @@ class RunAttemptScore(WireModel):
 
 class RunAttemptTreeUnavailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4161,7 +4161,7 @@ class RunAttemptTreeUnavailable(WireModel):
 
 class RunCharge(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4188,7 +4188,7 @@ class RunCompute(WireModel):
 
 class RunConfiguration(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4281,7 +4281,7 @@ class RunLimitChanges(WireModel):
 
 class RunLineage(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4319,7 +4319,7 @@ class RunModelUsage(WireModel):
 
 class RunNotebookInheritance(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4349,7 +4349,7 @@ class RunOutput(WireModel):
 
 class RunPause(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4366,7 +4366,7 @@ class RunPause(WireModel):
 
 class RunPreflightResponse(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4381,7 +4381,7 @@ class RunPreflightResponse(WireModel):
 
 class RunProgram(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4409,7 +4409,7 @@ class RunProviderCompute(WireModel):
 
 class RunResearchNote(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4557,7 +4557,7 @@ class RunSettlementSummary(WireModel):
 
 class RunTaskPage(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4658,7 +4658,7 @@ class SetSpendAlertsRequest(WireModel):
 
 class SpendAlerts(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4673,7 +4673,7 @@ class SpendAlerts(WireModel):
 
 class SubscriptionChangePreview(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4688,7 +4688,7 @@ class SubscriptionChangePreview(WireModel):
 
 class TopologyCatalogEntry(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4733,7 +4733,7 @@ class UpdateApiKeyRequest(WireModel):
 
 class Upload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4780,7 +4780,7 @@ class UsageKeyBucket(WireModel):
 
 class UsageRecord(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4809,7 +4809,7 @@ class UsageRecord(WireModel):
 
 class UsageSummaryPending(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4822,7 +4822,7 @@ class UsageSummaryPending(WireModel):
 
 class UsageSummarySettling(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4881,7 +4881,7 @@ class ApiKeyPage(WireModel):
 
 class ArtifactoryRevision(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -4907,7 +4907,7 @@ class ArtifactoryRevision(WireModel):
 
 class AutoReloadDisclosure(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5030,7 +5030,7 @@ class FamilyList(WireModel):
 
 class FundingSummary(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5052,7 +5052,7 @@ class FundingSummary(WireModel):
 
 class HostedArtifact(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5073,7 +5073,7 @@ class HostedArtifact(WireModel):
 
 class LaunchChoiceSandbox(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5097,7 +5097,7 @@ class LaunchChoiceSandbox(WireModel):
 
 class LimitList(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5146,7 +5146,7 @@ class PlanCatalog(WireModel):
 
 class ResearchLogEntryList(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5160,7 +5160,7 @@ class ResearchLogEntryList(WireModel):
 
 class ResearchTrialRecord(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5209,7 +5209,7 @@ class ReviseArtifactoryRecordRequest(WireModel):
 
 class RoutingReadback(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5225,7 +5225,7 @@ class RoutingReadback(WireModel):
 
 class RunAllocationActor(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5248,7 +5248,7 @@ class RunAllocationActor(WireModel):
 
 class RunApproval(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5271,7 +5271,7 @@ class RunApproval(WireModel):
 
 class RunAttemptNode(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5354,7 +5354,7 @@ class RunAttemptNode(WireModel):
 
 class RunLimitStatePayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5410,7 +5410,7 @@ class RunLimitsProgress(WireModel):
 
 class RunMessageState(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5462,7 +5462,7 @@ class RunObjective(WireModel):
 
 class RunProfile(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5602,7 +5602,7 @@ class UsageRecordPage(WireModel):
 
 class UsageSummaryBySource(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5616,7 +5616,7 @@ class UsageSummaryBySource(WireModel):
 
 class ArtifactoryRecord(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5647,7 +5647,7 @@ class ArtifactoryRecord(WireModel):
 
 class AutoReload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5678,7 +5678,7 @@ class BillingHistoryPage(WireModel):
 
 class HostedArtifactList(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5692,7 +5692,7 @@ class HostedArtifactList(WireModel):
 
 class LaunchChoices(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5750,7 +5750,7 @@ class LaunchRequest(WireModel):
 
 class NotebookPage(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5766,7 +5766,7 @@ class NotebookPage(WireModel):
 
 class ResearchExperimentRecord(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5789,7 +5789,7 @@ class ResearchExperimentRecord(WireModel):
 
 class RunAllocation(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5805,7 +5805,7 @@ class RunAllocation(WireModel):
 
 class RunApprovalDecisionReceipt(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5833,7 +5833,7 @@ class RunApprovalDecisionReceipt(WireModel):
 
 class RunApprovalPage(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5847,7 +5847,7 @@ class RunApprovalPage(WireModel):
 
 class RunAttemptTreeAvailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5920,7 +5920,7 @@ class RunAttemptTreeAvailable(WireModel):
 
 class RunMessage(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5945,7 +5945,7 @@ class RunMessage(WireModel):
 
 class RunMessageEventPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -5960,7 +5960,7 @@ class RunMessageEventPayload(WireModel):
 
 class RunProfileCatalog(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -6062,7 +6062,7 @@ class RunSnapshot(WireModel):
 
 class UsageSummary(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -6084,7 +6084,7 @@ class UsageSummary(WireModel):
 
 class ArtifactoryRecordList(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -6096,7 +6096,7 @@ class ArtifactoryRecordList(WireModel):
 
 class BillingOverview(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -6113,7 +6113,7 @@ class BillingOverview(WireModel):
 
 class ResearchExperimentList(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -6197,7 +6197,7 @@ class RunEvent(WireModel):
 
 class RunMessagePage(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -6261,7 +6261,7 @@ class RunReport(WireModel):
 
 class RunReviewSurface(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -6276,7 +6276,7 @@ class RunReviewSurface(WireModel):
 
 class RunWait(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
@@ -6304,7 +6304,7 @@ class EventPage(WireModel):
 
 class RunResult(WireModel):
     model_config = ConfigDict(
-        extra="forbid",
+        extra="ignore",
         populate_by_name=True,
         serialize_by_alias=True,
         strict=True,
