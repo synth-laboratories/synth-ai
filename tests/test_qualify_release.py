@@ -99,3 +99,139 @@ def test_a_release_test_step_over_the_cap_fails():
     with pytest.raises(qualify.StepFailed, match="over the 120 s cap"):
         run.tests(("tests/test_x.py",), step)
     assert step.detail["over_cap"] is True and step.detail["files"] == ["tests/test_x.py"]
+
+
+def test_staging_canary_flag_appends_step_when_enabled(tmp_path):
+    wheel = tmp_path / "synth_ai-0.0.0-py3-none-any.whl"
+    wheel.write_bytes(b"wrong bytes")
+    out = tmp_path / "receipt"
+    code = qualify.main(
+        [
+            "--core-checkout",
+            str(tmp_path),
+            "--core-revision",
+            "0" * 40,
+            "--out",
+            str(out),
+            "--wheel",
+            str(wheel),
+            "--expect-sha256",
+            "0" * 64,
+            "--staging-canary",
+        ]
+    )
+    receipt = json.loads((out / "qualification.json").read_text())
+    assert code == 1 and receipt["verdict"] == "fail"
+    assert receipt["steps"][-1]["name"] == "staging_canary"
+    assert receipt["steps"][-1]["status"] == "skipped"
+    assert receipt["staging_canary"] is None
+
+
+class FakeCanaryQualification(qualify.Qualification):
+    """Runs staging_canary() with synthetic 4-way hosted_journey outputs."""
+
+    def __init__(self, out: Path, *, diverge_driver: str | None = None, origin: str | None = None):
+        import argparse
+
+        args = argparse.Namespace(
+            core_checkout=out,
+            core_revision="0" * 40,
+            out=out,
+            wheel=None,
+            expect_sha256=None,
+            sdk_checkout=ROOT,
+            staging_canary=True,
+            staging_origin=origin or "https://core-api-staging-staging-acef.up.railway.app",
+            staging_mcp_url="https://core-api-staging-staging-acef.up.railway.app/mcp",
+            staging_steps="off_whitelist_sku_refusal,unknown_topology_refusal",
+            staging_run_id="run_test123",
+        )
+        super().__init__(args)
+        self.diverge_driver = diverge_driver
+        self.invocations: list[tuple[list[str], dict[str, str] | None]] = []
+
+    def run(self, step, argv, *, cwd=None, env=None):
+        self.invocations.append((argv, env))
+        step.commands.append(argv)
+        driver = argv[argv.index("--driver") + 1]
+        receipt_dir = Path(argv[argv.index("--receipt-dir") + 1])
+        receipt_dir.mkdir(parents=True, exist_ok=True)
+        (receipt_dir / "driver-receipt.json").write_text(
+            json.dumps(
+                {
+                    "schema": "synth.journeys.steps.v1",
+                    "driver": driver,
+                    "verdict": "Pass",
+                    "steps": [
+                        {
+                            "step": "off_whitelist_sku_refusal",
+                            "driver": driver,
+                            "verdict": "Pass",
+                        },
+                        {
+                            "step": "unknown_topology_refusal",
+                            "driver": driver,
+                            "verdict": "Pass",
+                        },
+                    ],
+                },
+                sort_keys=True,
+            )
+        )
+        (receipt_dir / "parity_view.json").write_text(
+            json.dumps(
+                {
+                    "schema": qualify.PARITY_VIEW_SCHEMA,
+                    "driver": driver,
+                    "run_id": "run_test123",
+                    "state": "failed" if driver == self.diverge_driver else "completed",
+                    "charge_usd": "0.50",
+                    "execution_closed": True,
+                    "accounting_final": True,
+                    "cleanup_complete": True,
+                    "attempts": [],
+                },
+                sort_keys=True,
+            )
+        )
+        return json.dumps({"driver": driver, "verdict": "Pass"}) + "\n"
+
+
+def test_staging_canary_verifies_four_way_parity_and_records_digest(tmp_path):
+    q = FakeCanaryQualification(tmp_path)
+    step = qualify.Step("staging_canary")
+    q.staging_canary(step)
+
+    drivers_invoked = [argv[argv.index("--driver") + 1] for argv, _ in q.invocations]
+    assert drivers_invoked == list(qualify.STAGING_CANARY_DRIVERS)
+    for argv, env in q.invocations:
+        driver = argv[argv.index("--driver") + 1]
+        assert ("--mcp-url" in argv) == (driver == "mcp_hosted")
+        assert env is not None
+        assert env["SYNTH_STAGING_API_BASE_URL"] == (
+            "https://core-api-staging-staging-acef.up.railway.app"
+        )
+
+    aggregate = tmp_path / "staging-canary" / "parity_receipt.json"
+    assert aggregate.is_file()
+    expected_digest = qualify.sha256(aggregate)
+    assert step.detail["receipt_sha256"] == expected_digest
+    assert step.detail["parity_views_checked"] == 4
+    assert q.staging_canary_receipt is not None
+    assert q.staging_canary_receipt["receipt_sha256"] == expected_digest
+    assert set(q.staging_canary_receipt["driver_receipt_sha256s"]) == set(
+        qualify.STAGING_CANARY_DRIVERS
+    )
+    assert set(q.staging_canary_receipt["parity_view_sha256s"]) == set(
+        qualify.STAGING_CANARY_DRIVERS
+    )
+
+
+def test_staging_canary_fails_closed_on_parity_mismatch_or_insecure_origin(tmp_path):
+    diverged = FakeCanaryQualification(tmp_path / "div", diverge_driver="mcp_hosted")
+    with pytest.raises(qualify.StepFailed, match="parity_view mismatch"):
+        diverged.staging_canary(qualify.Step("staging_canary"))
+
+    insecure = FakeCanaryQualification(tmp_path / "http", origin="http://127.0.0.1:8092")
+    with pytest.raises(qualify.StepFailed, match="origin must use https"):
+        insecure.staging_canary(qualify.Step("staging_canary"))

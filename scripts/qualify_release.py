@@ -32,6 +32,7 @@ import argparse
 import functools
 import hashlib
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -39,12 +40,31 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = "synth-ai.release-qualification.v1"
+STAGING_CANARY_SCHEMA = "synth-ai.staging-canary.v1"
+PARITY_VIEW_SCHEMA = "synth.j1.parity_view.v1"
+STAGING_CANARY_DRIVERS = ("sdk", "cli", "mcp_stdio", "mcp_hosted")
+STAGING_CANARY_DEFAULT_ORIGIN = "https://core-api-staging-staging-acef.up.railway.app"
+STAGING_CANARY_DEFAULT_STEPS = (
+    "off_whitelist_sku_refusal",
+    "unknown_topology_refusal",
+    "unknown_topology_version_refusal",
+)
+PARITY_CANONICAL_FIELDS = (
+    "run_id",
+    "state",
+    "charge_usd",
+    "execution_closed",
+    "accounting_final",
+    "cleanup_complete",
+    "attempts",
+)
 TEST_CAP_SECONDS = 120
 RELEASE_TESTS = (
     "tests/test_contract.py",
@@ -111,13 +131,26 @@ class Qualification:
         self.steps: list[Step] = []
         self.wheel: Path | None = args.wheel
         self.wheel_sha256 = ""
+        self.staging_canary_receipt: dict[str, object] | None = None
         # The source the artifact was built from; checks run there (python -m puts it first on sys.path).
         self.checkout: Path = args.sdk_checkout.resolve()
 
-    def run(self, step: Step, argv: list[str], *, cwd: Path | None = None) -> str:
+    def run(
+        self,
+        step: Step,
+        argv: list[str],
+        *,
+        cwd: Path | None = None,
+        env: dict[str, str] | None = None,
+    ) -> str:
         step.commands.append(argv)
         done = subprocess.run(
-            argv, cwd=cwd or self.checkout, capture_output=True, text=True, check=False
+            argv,
+            cwd=cwd or self.checkout,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         if done.returncode != 0:
             step.detail["exit"] = done.returncode
@@ -204,6 +237,156 @@ class Qualification:
         if after != self.wheel_sha256:
             raise StepFailed("identity_after_install: wheel bytes changed during qualification")
 
+    def staging_canary(self, step: Step) -> None:
+        origin = (
+            getattr(self.args, "staging_origin", None)
+            or os.environ.get("SYNTH_STAGING_API_BASE_URL")
+            or STAGING_CANARY_DEFAULT_ORIGIN
+        ).rstrip("/")
+        if urlsplit(origin).scheme != "https":
+            raise StepFailed("staging_canary: origin must use https")
+        mcp_url = (
+            getattr(self.args, "staging_mcp_url", None)
+            or os.environ.get("SYNTH_STAGING_MCP_URL")
+            or f"{origin}/mcp"
+        )
+        if urlsplit(mcp_url).scheme != "https":
+            raise StepFailed("staging_canary: mcp_url must use https")
+        raw_steps = getattr(self.args, "staging_steps", None) or ",".join(
+            STAGING_CANARY_DEFAULT_STEPS
+        )
+        selected_steps = tuple(s.strip() for s in raw_steps.split(",") if s.strip())
+        if not selected_steps:
+            raise StepFailed("staging_canary: at least one staging step is required")
+        steps_csv = ",".join(selected_steps)
+        raw_run_id = getattr(self.args, "staging_run_id", None)
+        run_id = str(raw_run_id) if raw_run_id is not None else None
+
+        canary_root = self.out / "staging-canary"
+        canary_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        child_env = {**os.environ, "SYNTH_STAGING_API_BASE_URL": origin}
+
+        drivers_record: dict[str, dict[str, object]] = {}
+        driver_receipt_digests: dict[str, str] = {}
+        parity_view_digests: dict[str, str] = {}
+        parity_baselines: list[tuple[str, dict[str, object]]] = []
+        step_verdict_baselines: list[tuple[str, dict[str, str]]] = []
+
+        for driver in STAGING_CANARY_DRIVERS:
+            driver_dir = canary_root / driver
+            argv = [
+                sys.executable,
+                "-m",
+                "scripts.acceptance.hosted_journey",
+                "--journey",
+                "steps",
+                "--environment",
+                "staging",
+                "--origin",
+                origin,
+                "--driver",
+                driver,
+                "--steps",
+                steps_csv,
+                "--receipt-dir",
+                str(driver_dir),
+                "--execute",
+            ]
+            if driver == "mcp_hosted":
+                argv.extend(["--mcp-url", mcp_url])
+            if run_id is not None:
+                argv.extend(["--run-id", run_id])
+            self.run(step, argv, env=child_env)
+
+            receipt_file = driver_dir / "driver-receipt.json"
+            if not receipt_file.is_file():
+                raise StepFailed(f"staging_canary: missing {driver}/driver-receipt.json")
+            driver_digest = sha256(receipt_file)
+            driver_payload = json.loads(receipt_file.read_text())
+            verdict = driver_payload.get("verdict")
+            if verdict != "Pass":
+                raise StepFailed(f"staging_canary: driver {driver} verdict was {verdict!r}")
+            step_verdicts = {
+                str(item["step"]): str(item["verdict"])
+                for item in driver_payload.get("steps", [])
+                if isinstance(item, dict) and "step" in item and "verdict" in item
+            }
+            step_verdict_baselines.append((driver, step_verdicts))
+
+            parity_file = driver_dir / "parity_view.json"
+            parity_digest: str | None = None
+            if parity_file.is_file():
+                parity_digest = sha256(parity_file)
+                parity_payload = json.loads(parity_file.read_text())
+                if parity_payload.get("schema") != PARITY_VIEW_SCHEMA:
+                    raise StepFailed(
+                        f"staging_canary: unexpected parity_view schema for {driver}: "
+                        f"{parity_payload.get('schema')!r}"
+                    )
+                canonical = {k: parity_payload.get(k) for k in PARITY_CANONICAL_FIELDS}
+                parity_baselines.append((driver, canonical))
+                parity_view_digests[driver] = parity_digest
+
+            driver_receipt_digests[driver] = driver_digest
+            drivers_record[driver] = {
+                "verdict": verdict,
+                "driver_receipt_path": str(receipt_file),
+                "driver_receipt_sha256": driver_digest,
+                "parity_view_path": str(parity_file) if parity_digest is not None else None,
+                "parity_view_sha256": parity_digest,
+            }
+
+        # Verify 4-way cross-driver step verdict parity.
+        first_driver, first_verdicts = step_verdict_baselines[0]
+        for driver, verdicts in step_verdict_baselines[1:]:
+            if verdicts != first_verdicts:
+                raise StepFailed(
+                    f"staging_canary: step verdict mismatch between {first_driver} and {driver}"
+                )
+
+        # Verify canonical parity_view.json agreement whenever emitted.
+        if parity_baselines:
+            base_driver, base_view = parity_baselines[0]
+            for driver, view in parity_baselines[1:]:
+                if view != base_view:
+                    raise StepFailed(
+                        f"staging_canary: parity_view mismatch between {base_driver} and {driver}"
+                    )
+
+        aggregate_path = canary_root / "parity_receipt.json"
+        aggregate_payload = {
+            "schema": STAGING_CANARY_SCHEMA,
+            "origin": origin,
+            "drivers": drivers_record,
+            "steps": list(selected_steps),
+            "parity_views_checked": len(parity_baselines),
+            "parity_verified": True,
+        }
+        aggregate_path.write_text(json.dumps(aggregate_payload, indent=2, sort_keys=True) + "\n")
+        aggregate_path.chmod(0o600)
+        aggregate_digest = sha256(aggregate_path)
+
+        step.detail.update(
+            origin=origin,
+            drivers=list(STAGING_CANARY_DRIVERS),
+            steps=list(selected_steps),
+            receipt_path=str(aggregate_path),
+            receipt_sha256=aggregate_digest,
+            driver_receipt_sha256s=driver_receipt_digests,
+            parity_view_sha256s=parity_view_digests,
+            parity_views_checked=len(parity_baselines),
+        )
+        self.staging_canary_receipt = {
+            "enabled": True,
+            "origin": origin,
+            "drivers": list(STAGING_CANARY_DRIVERS),
+            "steps": list(selected_steps),
+            "receipt_path": str(aggregate_path),
+            "receipt_sha256": aggregate_digest,
+            "driver_receipt_sha256s": driver_receipt_digests,
+            "parity_view_sha256s": parity_view_digests,
+        }
+
     def execute(self) -> dict[str, object]:
         plan: list[tuple[str, Callable[[Step], None]]] = [
             ("artifact_identity", self.identity),
@@ -214,6 +397,8 @@ class Qualification:
             ("package", self.package),
             ("identity_after_install", self.identity_after),
         ]
+        if getattr(self.args, "staging_canary", False):
+            plan.append(("staging_canary", self.staging_canary))
         failure = ""
         for name, action in plan:
             step = Step(name)
@@ -249,6 +434,7 @@ class Qualification:
                 "bytes": self.wheel.stat().st_size if self.wheel and self.wheel.exists() else None,
             },
             "steps": [asdict(step) for step in self.steps],
+            "staging_canary": self.staging_canary_receipt,
             "published": False,
             "tagged": False,
         }
@@ -262,6 +448,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--wheel", type=Path)
     parser.add_argument("--expect-sha256")
     parser.add_argument("--sdk-checkout", type=Path, default=ROOT)
+    parser.add_argument(
+        "--staging-canary",
+        action="store_true",
+        help="Run 4-way SDK/CLI/MCP staging parity check and record its receipt digest.",
+    )
+    parser.add_argument("--staging-origin", default=None)
+    parser.add_argument("--staging-mcp-url", default=None)
+    parser.add_argument("--staging-steps", default=",".join(STAGING_CANARY_DEFAULT_STEPS))
+    parser.add_argument("--staging-run-id", default=None)
     args = parser.parse_args(argv)
     if args.wheel is not None and args.expect_sha256 is None:
         parser.error("--wheel requires --expect-sha256: qualification binds one exact artifact")
