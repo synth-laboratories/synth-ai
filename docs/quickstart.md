@@ -1,8 +1,10 @@
 # Quickstart
 
 Upload a task, launch a run with a budget, wait for completion, then read its
-answer and usage. These examples target synth-ai 0.42.0 and OpenAPI 1.43.0.
-Save the task instructions in `task.md` before running the examples.
+answer and usage. The current published SDK version is listed on
+[PyPI](https://pypi.org/project/synth-ai/); the SDK source records its public
+contract pin in [contracts/SOURCE.toml](../contracts/SOURCE.toml). Save the task
+instructions in `task.md` before running the examples.
 
 Install with `pip install synth-ai` (`pip install "synth-ai[mcp]"` for MCP) and sign
 in with `synth login`, or set `SYNTH_API_KEY`.

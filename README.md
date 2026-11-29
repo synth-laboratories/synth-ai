@@ -4,7 +4,7 @@ Typed Python 3.11+ client for the Synth public API v1. The current published ver
 
 Only the latest release is supported; upgrade with `pip install -U synth-ai`.
 
-Start with the [quickstart](https://github.com/synth-laboratories/synth-ai/blob/main/docs/quickstart.md) (SDK, CLI and MCP) and the
+Start with the [quickstart](https://github.com/synth-laboratories/synth-ai/blob/dev/docs/quickstart.md) (SDK, CLI and MCP) and the
 [error guide](https://github.com/synth-laboratories/synth-ai/blob/main/docs/errors.md).
 
 1. Install the qualified package: `pip install synth-ai`.
