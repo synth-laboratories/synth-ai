@@ -9,7 +9,7 @@
 
 This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
 
-## 0.43.0 — 2026-11-29
+## 0.43.0 — 2026-11-28
 
 Published to PyPI as `synth-ai==0.43.0` (pinned to Core contract 1.47.0 in [contracts/SOURCE.toml](contracts/SOURCE.toml)).
 
