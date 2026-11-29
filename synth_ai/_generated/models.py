@@ -492,6 +492,19 @@ class RunAllocationChoiceState(StrEnum):
     PLANNER_DECIDES = "planner_decides"
 
 
+class RunAllocationInferenceAssignmentState(StrEnum):
+    UNASSIGNED = "unassigned"
+    ASSIGNED = "assigned"
+    LOCKED = "locked"
+
+
+class RunAllocationInferenceStatusState(StrEnum):
+    OBSERVED = "observed"
+    ADMISSION_PENDING = "admission_pending"
+    NOT_DECLARED = "not_declared"
+    UNAVAILABLE = "unavailable"
+
+
 class RunApprovalDecidedPayloadDecision(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
@@ -2201,6 +2214,43 @@ class RunAllocationChoice(WireModel):
     ]
     profile_id: str | None = None
     option_id: str | None = None
+
+
+class RunAllocationInferenceAssignment(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    state: Annotated[
+        RunAllocationInferenceAssignmentState,
+        BeforeValidator(enum_value(RunAllocationInferenceAssignmentState)),
+    ]
+    revision: Annotated[int, Field(ge=0)]
+    profile_id: str | None = None
+    profile_digest: str | None = None
+    model: str | None = None
+    effort: str | None = None
+
+
+class RunAllocationInferenceStatus(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    state: Annotated[
+        RunAllocationInferenceStatusState,
+        BeforeValidator(enum_value(RunAllocationInferenceStatusState)),
+    ]
+    sequence: Annotated[int, Field(ge=0)] | None = None
+    refusal_code: str | None = None
 
 
 class RunApprovalActor(WireModel):
@@ -5196,6 +5246,7 @@ class RunAllocationActor(WireModel):
     actor_id: str
     role: str
     launch: RunAllocationActorLaunch
+    inference_assignment: RunAllocationInferenceAssignment | None = None
     placements: list[RunAllocationActorPlacementsItem]
     replacements: Annotated[int, Field(ge=0)]
     usage: RunUsage
@@ -5743,6 +5794,7 @@ class RunAllocation(WireModel):
     run_id: RunId
     menu_revision: str | None
     final: bool
+    runtime_inference: RunAllocationInferenceStatus | None = None
     actors: list[RunAllocationActor]
 
 
@@ -6338,6 +6390,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "RoutingModelCapability": RoutingModelCapability,
     "RunAllocationActorPlacementsItem": RunAllocationActorPlacementsItem,
     "RunAllocationChoice": RunAllocationChoice,
+    "RunAllocationInferenceAssignment": RunAllocationInferenceAssignment,
+    "RunAllocationInferenceStatus": RunAllocationInferenceStatus,
     "RunApprovalActor": RunApprovalActor,
     "RunApprovalDecisionRequest": RunApprovalDecisionRequest,
     "RunBlocker": RunBlocker,

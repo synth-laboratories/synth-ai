@@ -2281,6 +2281,7 @@ paths:
       x-synth-idempotency-key: false
       summary: Per-actor inference and sandbox allocation, usage and charge.
       description: 'Each declared actor''s launch choice (explicit or default; assigned or planner_decides),
+        its current runtime inference assignment and revision when observed,
         the sandbox frozen for every assignment generation (a later generation is a permitted replacement),
         its sandbox usage and compute charge. final is true once the run is terminal and execution is closed:
         no further generation can be admitted. Financial finality is the run''s accounting_final.'
@@ -11006,10 +11007,44 @@ components:
           description: The menu revision the launch named, or null.
         final:
           type: boolean
+        runtime_inference:
+          $ref: '#/components/schemas/RunAllocationInferenceStatus'
         actors:
           type: array
           items:
             $ref: '#/components/schemas/RunAllocationActor'
+    RunAllocationInferenceStatus:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [observed, admission_pending, not_declared, unavailable]
+        sequence:
+          type: integer
+          minimum: 0
+        refusal_code:
+          type: string
+    RunAllocationInferenceAssignment:
+      type: object
+      additionalProperties: false
+      required: [state, revision]
+      properties:
+        state:
+          type: string
+          enum: [unassigned, assigned, locked]
+        revision:
+          type: integer
+          minimum: 0
+        profile_id:
+          type: string
+        profile_digest:
+          type: string
+        model:
+          type: string
+        effort:
+          type: string
     RunAllocationChoice:
       type: object
       additionalProperties: false
@@ -11043,6 +11078,8 @@ components:
               $ref: '#/components/schemas/RunAllocationChoice'
             sandbox:
               $ref: '#/components/schemas/RunAllocationChoice'
+        inference_assignment:
+          $ref: '#/components/schemas/RunAllocationInferenceAssignment'
         placements:
           type: array
           items:

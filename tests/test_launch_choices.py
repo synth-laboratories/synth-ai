@@ -175,6 +175,38 @@ async def test_allocation_reads_per_actor_placement_and_charge(contract):
         RunAllocation.model_validate(raw)
 
 
+async def test_allocation_reads_runtime_inference_assignments(contract):
+    raw = example(contract, "/v1/runs/{run_id}/allocation")
+    raw["runtime_inference"] = {"state": "observed", "sequence": 17}
+    raw["actors"][0]["inference_assignment"] = {
+        "state": "locked",
+        "revision": 3,
+        "profile_id": "luna-high",
+        "profile_digest": "sha256:" + "a" * 64,
+        "model": "example-model",
+        "effort": "high",
+    }
+
+    def handle(request):
+        assert request.url.path.endswith("/allocation")
+        return httpx.Response(200, json=raw)
+
+    result = await call(handle, lambda api: api.swarms.allocation(raw["run_id"]))
+    assert result.runtime_inference is not None
+    assert result.runtime_inference.state.value == "observed"
+    assert result.runtime_inference.sequence == 17
+    assignment = result.actors[0].inference_assignment
+    assert assignment is not None
+    assert assignment.state.value == "locked"
+    assert assignment.revision == 3
+    assert assignment.profile_id == "luna-high"
+    assert assignment.profile_digest == "sha256:" + "a" * 64
+
+    raw["actors"][0]["inference_assignment"]["provider"] = "unexpected"
+    with pytest.raises(ValidationError):
+        RunAllocation.model_validate(raw)
+
+
 def test_mcp_exposes_choices_allocation_and_launch_fields():
     names = {tool["name"]: tool for tool in TOOLS}
     assert names["swarms_launch_choices"]["operationId"] == "getLaunchChoices"
