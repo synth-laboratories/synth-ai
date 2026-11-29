@@ -40,6 +40,8 @@ async def dispatch(
             return await client.account.get()
         case "getBalance":
             return await client.billing.balance()
+        case "getBillingOverview":
+            return await client.billing.overview()
         case "listRuns":
             return await client.swarms.list(
                 limit=page_limit(arguments),

@@ -10,6 +10,7 @@ from ._generated.models import (
     Balance,
     BillingHistoryEntry,
     BillingHistoryPage,
+    BillingOverview,
     BillingStatement,
     BillingStatementPage,
     CheckoutAttempt,
@@ -42,6 +43,10 @@ class AsyncBilling:
     async def balance(self) -> Balance:
         """Wallet position and funding breakdown (weekly plan allowance, prepaid credits, holds, headroom) as exact USD Money values."""
         return await self._transport.request("getBalance", Balance)
+
+    async def overview(self) -> BillingOverview:
+        """Composite billing overview (balance, subscription, auto-reload, spend alerts, recent statements, and plan catalog) in one request."""
+        return await self._transport.request("getBillingOverview", BillingOverview)
 
     async def plans(self) -> PlanCatalog:
         """price_state is read from Stripe by lookup key (cached 60 s; a failed lookup is not cached).

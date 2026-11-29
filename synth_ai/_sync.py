@@ -19,6 +19,7 @@ from ._generated.models import (
     Balance,
     BillingHistoryEntry,
     BillingHistoryPage,
+    BillingOverview,
     BillingStatement,
     BillingStatementPage,
     CheckoutAttempt,
@@ -834,6 +835,9 @@ class BillingClient:
 
     def balance(self) -> Balance:
         return self._runner.call(self._async.balance())
+
+    def overview(self) -> BillingOverview:
+        return self._runner.call(self._async.overview())
 
     def plans(self) -> PlanCatalog:
         return self._runner.call(self._async.plans())
