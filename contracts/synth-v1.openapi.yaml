@@ -3647,8 +3647,8 @@ paths:
                   - 1.45.0
                   swarms_api_version: 1.0.1
                 client_compatibility:
-                  minimum_synth_ai_version: 0.41.0
-                  recommended_synth_ai_version: 0.42.0
+                  minimum_synth_ai_version: 0.43.0
+                  recommended_synth_ai_version: 0.43.0
                 negotiation:
                   version_header: Synth-API-Version
                   major_header: Synth-API-Major
@@ -3879,6 +3879,113 @@ paths:
       x-synth-legacy-path: /v1/billing/balance
       parameters: []
       x-synth-mcp-name: account_billing_balance
+  /v1/billing/overview:
+    get:
+      tags:
+      - billing
+      operationId: getBillingOverview
+      x-synth-mcp-name: account_billing_overview
+      x-synth-scope: "account:billing:read"
+      x-synth-retry: "safe_read"
+      x-synth-idempotency: "safe_read"
+      x-synth-idempotency-key: false
+      x-synth-status: implemented
+      x-synth-source: core/internal/public/billing/overview.go
+      x-synth-legacy-path: null
+      summary: Composite billing overview (balance, subscription, auto-reload, spend alerts, recent statements, and plan catalog) in one request.
+      parameters: []
+      responses:
+        '200':
+          description: Billing overview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingOverview'
+              example:
+                balance:
+                  org_id: 00000000-0000-4000-8000-000000000001
+                  plan: free
+                  payg_credits_active: false
+                  ledger:
+                    amount: '0.00'
+                    currency: USD
+                  held:
+                    amount: '0.00'
+                    currency: USD
+                  headroom:
+                    amount: '10.00'
+                    currency: USD
+                  available:
+                    amount: '10.00'
+                    currency: USD
+                  purchased_credits:
+                    amount: '0.00'
+                    currency: USD
+                  promotional_credits:
+                    amount: '0.00'
+                    currency: USD
+                  operator_credits:
+                    amount: '0.00'
+                    currency: USD
+                  debt:
+                    amount: '0.00'
+                    currency: USD
+                  included_allowance:
+                    limit:
+                      amount: '10.00'
+                      currency: USD
+                    used:
+                      amount: '0.00'
+                      currency: USD
+                    remaining:
+                      amount: '10.00'
+                      currency: USD
+                    reset_at: '2026-11-11T00:00:00Z'
+                subscription: null
+                auto_reload: null
+                spend_alerts:
+                  enabled: false
+                  monthly_amount: null
+                  thresholds: []
+                  last_notified: null
+                statements:
+                  items: []
+                  has_more: false
+                plans:
+                  policy_version: v023.20261014.weekly-signup
+                  price_checked_at: '2026-11-11T00:00:00Z'
+                  plans: []
+                  credit_packs: []
+                  switchable_plans: []
+                  custom_credit:
+                    min:
+                      amount: '5.00'
+                      currency: USD
+                    max:
+                      amount: '10000.00'
+                      currency: USD
+                    checkout_available: true
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientScope'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/billing/history:
     get:
       tags:
@@ -6904,6 +7011,13 @@ paths:
         required: false
         schema:
           type: string
+      - name: include
+        in: query
+        required: false
+        description: When set to "log" on the first page, includes default_notebook_id and default_log for the newest notebook.
+        schema:
+          type: string
+          enum: [log]
       responses:
         '200':
           description: Notebooks.
@@ -8048,6 +8162,9 @@ components:
         cap:
           type: number
           description: -1 means uncapped.
+        unit:
+          type: string
+          description: Canonical measurement unit for cap (e.g. usd_microcents, usd, runs, requests, tokens, seconds, count).
     Org:
       type: object
       required:
@@ -8130,6 +8247,9 @@ components:
           - member
         access_tier:
           type: string
+        can_manage_billing:
+          type: boolean
+          description: True when this principal satisfies Core's billing admin policy.
     Account:
       type: object
       required:
@@ -8795,8 +8915,8 @@ components:
       type: object
       additionalProperties: false
       description: Public topology controls. Omitted fields keep the server's defaults
-        (for swarms_v2, max_tasks is the larger of 4 and limits.parallel_workers and
-        max_repairs_per_task is 2; for fork_flush, branches is 4, rounds is 3 and
+        (for swarms_v2, max_tasks is the larger of 64 and 4 * limits.parallel_workers
+        + 4, and max_repairs_per_task is 2; for fork_flush, branches is 4, rounds is 3 and
         exploit_bps is 3000). Any field belonging to another topology is refused with
         optimizer_params_unsupported. Spend, time, token and concurrency limits stay
         authoritative.
@@ -8805,8 +8925,8 @@ components:
           type: integer
           minimum: 1
           maximum: 4096
-          description: Most tasks the planner's work plan may hold, 1 to 4096. Default
-            max(4, limits.parallel_workers); must be at least limits.parallel_workers. Only
+          description: Most tasks the planner's work plan may hold, 1 to 4096. The graph
+            counts accepted tasks too. Default max(64, 4 * limits.parallel_workers + 4); must be at least limits.parallel_workers. Only
             on a swarms_v2 pin.
         max_repairs_per_task:
           type: integer
@@ -12803,6 +12923,9 @@ components:
           type: string
         window:
           type: string
+        unit:
+          type: string
+          description: Canonical measurement unit for cap and current.
         cap:
           type: [number, 'null']
           description: Null when the limit is unbounded.
@@ -12938,7 +13061,7 @@ components:
         minimum_version:
           type: string
           description: On 426 client_upgrade_required only, the oldest synth-ai version the API
-            serves. Upgrade with pip install -U synth-ai.
+            serves. Upgrade with uv pip install -U synth-ai.
         client_version:
           type: string
           description: On 426 client_upgrade_required only, the synth-ai version the request
@@ -14528,7 +14651,33 @@ components:
           type: string
         has_more:
           type: boolean
+        default_notebook_id:
+          type: string
+          description: Present when include=log was requested on the first page.
+        default_log:
+          $ref: '#/components/schemas/ResearchLogEntryList'
       required: [items, has_more]
+    BillingOverview:
+      type: object
+      additionalProperties: false
+      required: [balance, subscription, auto_reload, spend_alerts, statements, plans]
+      properties:
+        balance:
+          $ref: '#/components/schemas/Balance'
+        subscription:
+          oneOf:
+            - $ref: '#/components/schemas/Subscription'
+            - type: 'null'
+        auto_reload:
+          oneOf:
+            - $ref: '#/components/schemas/AutoReload'
+            - type: 'null'
+        spend_alerts:
+          $ref: '#/components/schemas/SpendAlerts'
+        statements:
+          $ref: '#/components/schemas/BillingStatementPage'
+        plans:
+          $ref: '#/components/schemas/PlanCatalog'
     ArtifactoryReference:
       type: object
       additionalProperties: false

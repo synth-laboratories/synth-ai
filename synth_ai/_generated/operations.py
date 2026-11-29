@@ -291,6 +291,14 @@ OPERATIONS: dict[str, Operation] = {
         retry="safe_read",
         scope="account:billing:read",
     ),
+    "getBillingOverview": _operation(
+        idempotency="safe_read",
+        method="GET",
+        path="/v1/billing/overview",
+        response_model="BillingOverview",
+        retry="safe_read",
+        scope="account:billing:read",
+    ),
     "getCheckout": _operation(
         idempotency="safe_read",
         method="GET",
@@ -583,7 +591,7 @@ OPERATIONS: dict[str, Operation] = {
         idempotency="safe_read",
         method="GET",
         path="/v1/notebooks",
-        query_params=["limit", "cursor"],
+        query_params=["limit", "cursor", "include"],
         response_model="NotebookPage",
         retry="safe_read",
         scope="swarms:read",

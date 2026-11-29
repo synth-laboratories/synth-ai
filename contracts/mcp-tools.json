@@ -569,7 +569,7 @@
                     "properties": {
                       "params": {
                         "additionalProperties": false,
-                        "description": "Public topology controls. Omitted fields keep the server's defaults (for swarms_v2, max_tasks is the larger of 4 and limits.parallel_workers and max_repairs_per_task is 2; for fork_flush, branches is 4, rounds is 3 and exploit_bps is 3000). Any field belonging to another topology is refused with optimizer_params_unsupported. Spend, time, token and concurrency limits stay authoritative.",
+                        "description": "Public topology controls. Omitted fields keep the server's defaults (for swarms_v2, max_tasks is the larger of 64 and 4 * limits.parallel_workers + 4, and max_repairs_per_task is 2; for fork_flush, branches is 4, rounds is 3 and exploit_bps is 3000). Any field belonging to another topology is refused with optimizer_params_unsupported. Spend, time, token and concurrency limits stay authoritative.",
                         "properties": {
                           "branches": {
                             "description": "Exploratory branches forked per round, 2 to 32. Default 4. Only on a fork_flush pin.",
@@ -590,7 +590,7 @@
                             "type": "integer"
                           },
                           "max_tasks": {
-                            "description": "Most tasks the planner's work plan may hold, 1 to 4096. Default max(4, limits.parallel_workers); must be at least limits.parallel_workers. Only on a swarms_v2 pin.",
+                            "description": "Most tasks the planner's work plan may hold, 1 to 4096. The graph counts accepted tasks too. Default max(64, 4 * limits.parallel_workers + 4); must be at least limits.parallel_workers. Only on a swarms_v2 pin.",
                             "maximum": 4096,
                             "minimum": 1,
                             "type": "integer"
@@ -1235,7 +1235,7 @@
                     "properties": {
                       "params": {
                         "additionalProperties": false,
-                        "description": "Public topology controls. Omitted fields keep the server's defaults (for swarms_v2, max_tasks is the larger of 4 and limits.parallel_workers and max_repairs_per_task is 2; for fork_flush, branches is 4, rounds is 3 and exploit_bps is 3000). Any field belonging to another topology is refused with optimizer_params_unsupported. Spend, time, token and concurrency limits stay authoritative.",
+                        "description": "Public topology controls. Omitted fields keep the server's defaults (for swarms_v2, max_tasks is the larger of 64 and 4 * limits.parallel_workers + 4, and max_repairs_per_task is 2; for fork_flush, branches is 4, rounds is 3 and exploit_bps is 3000). Any field belonging to another topology is refused with optimizer_params_unsupported. Spend, time, token and concurrency limits stay authoritative.",
                         "properties": {
                           "branches": {
                             "description": "Exploratory branches forked per round, 2 to 32. Default 4. Only on a fork_flush pin.",
@@ -1256,7 +1256,7 @@
                             "type": "integer"
                           },
                           "max_tasks": {
-                            "description": "Most tasks the planner's work plan may hold, 1 to 4096. Default max(4, limits.parallel_workers); must be at least limits.parallel_workers. Only on a swarms_v2 pin.",
+                            "description": "Most tasks the planner's work plan may hold, 1 to 4096. The graph counts accepted tasks too. Default max(64, 4 * limits.parallel_workers + 4); must be at least limits.parallel_workers. Only on a swarms_v2 pin.",
                             "maximum": 4096,
                             "minimum": 1,
                             "type": "integer"
@@ -2241,6 +2241,19 @@
       },
       "name": "account_billing_balance",
       "operationId": "getBalance",
+      "scope": "account:billing:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Composite billing overview (balance, subscription, auto-reload, spend alerts, recent statements, and plan catalog) in one request.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "account_billing_overview",
+      "operationId": "getBillingOverview",
       "scope": "account:billing:read"
     },
     {
@@ -4316,6 +4329,12 @@
         "additionalProperties": false,
         "properties": {
           "cursor": {
+            "type": "string"
+          },
+          "include": {
+            "enum": [
+              "log"
+            ],
             "type": "string"
           },
           "limit": {

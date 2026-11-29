@@ -1522,6 +1522,7 @@ class Limit(WireModel):
     metric: str
     window: str
     cap: float
+    unit: str | None = None
 
 
 class LimitMeter(WireModel):
@@ -1905,6 +1906,7 @@ class Principal(WireModel):
         None
     )
     access_tier: str
+    can_manage_billing: bool | None = None
 
 
 class PromoRedeemRequest(WireModel):
@@ -3501,6 +3503,7 @@ class LimitRow(WireModel):
     resource: str
     metric: str
     window: str
+    unit: str | None = None
     cap: float | None
     current: float | None
     reset_at: str | None
@@ -3595,20 +3598,6 @@ class MintedApiKey(WireModel):
     expires_at: str | None = None
     revoked_at: str | None = None
     key: Annotated[str, Field(pattern="^sk_(live|test)_[0-9a-f]{48}$")]
-
-
-class NotebookPage(WireModel):
-    model_config = ConfigDict(
-        extra="forbid",
-        populate_by_name=True,
-        serialize_by_alias=True,
-        strict=True,
-        frozen=True,
-        allow_inf_nan=False,
-    )
-    items: list[NotebookSummary]
-    next_cursor: str | None = None
-    has_more: bool
 
 
 class ObjectiveAnswer(WireModel):
@@ -5759,6 +5748,22 @@ class LaunchRequest(WireModel):
     launch_menu_revision: Annotated[str, Field(pattern="^lcm1_[0-9a-f]{64}$")] | None = None
 
 
+class NotebookPage(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[NotebookSummary]
+    next_cursor: str | None = None
+    has_more: bool
+    default_notebook_id: str | None = None
+    default_log: ResearchLogEntryList | None = None
+
+
 class ResearchExperimentRecord(WireModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -6087,6 +6092,23 @@ class ArtifactoryRecordList(WireModel):
         allow_inf_nan=False,
     )
     items: list[ArtifactoryRecord]
+
+
+class BillingOverview(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    balance: Balance
+    subscription: Subscription | None
+    auto_reload: AutoReload | None
+    spend_alerts: SpendAlerts
+    statements: BillingStatementPage
+    plans: PlanCatalog
 
 
 class ResearchExperimentList(WireModel):
@@ -6468,7 +6490,6 @@ MODELS: dict[str, type[BaseModel]] = {
     "MessageDispositionRecord": MessageDispositionRecord,
     "MintApiKeyRequest": MintApiKeyRequest,
     "MintedApiKey": MintedApiKey,
-    "NotebookPage": NotebookPage,
     "ObjectiveAnswer": ObjectiveAnswer,
     "ObjectiveClaim": ObjectiveClaim,
     "ObjectiveMetricState": ObjectiveMetricState,
@@ -6570,6 +6591,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "HostedArtifactList": HostedArtifactList,
     "LaunchChoices": LaunchChoices,
     "LaunchRequest": LaunchRequest,
+    "NotebookPage": NotebookPage,
     "ResearchExperimentRecord": ResearchExperimentRecord,
     "RunAllocation": RunAllocation,
     "RunApprovalDecisionReceipt": RunApprovalDecisionReceipt,
@@ -6582,6 +6604,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunSnapshot": RunSnapshot,
     "UsageSummary": UsageSummary,
     "ArtifactoryRecordList": ArtifactoryRecordList,
+    "BillingOverview": BillingOverview,
     "ResearchExperimentList": ResearchExperimentList,
     "RunEvent": RunEvent,
     "RunMessagePage": RunMessagePage,
