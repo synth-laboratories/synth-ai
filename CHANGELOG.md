@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Align SDK allocation tests and staging-canary 4-way SDK/CLI/MCP parity checks
+  with deployed contract surfaces (SYN-5957, SYN-6079).
+- Update README, quickstart, and package changelog links to track current `dev`
+  sources and PyPI release references (SYN-5511, SYN-6090).
+
+This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
+
+## 0.43.0 — 2026-11-29
+
+Published to PyPI as `synth-ai==0.43.0` (pinned to Core contract 1.47.0 in [contracts/SOURCE.toml](contracts/SOURCE.toml)).
+
+- SDK/CLI/MCP ergonomics: launch choices, `synth watch` progress, SEP-3415
+  local MCP events, MCP diagnostics, pagination, and billing views (SYN-6039,
+  SYN-6040, SYN-6057, SYN-6058, SYN-6064).
+- Client version headers (`Synth-API-Version` / `X-Synth-Client`), deprecation
+  warning surfacing, `client.version()` / `synth version --server`, and
+  `synth --version` (SYN-5957, SYN-6062).
 - Fork & Flush (`fork_flush`, profile `fork-flush`) is a general profile since
   synth-backend `5519d228`: no `research_task`, family `swarms.fork_flush_public`,
   published on local, staging and production; it stays opt-in and never the
@@ -47,8 +64,6 @@
   idempotency keys, non-empty path IDs, and `--wait --timeout` before file uploads,
   sanitize validation errors with `hide_input_in_errors=True`, and align
   `synth-backend@1e3d493b` / `9b9a2f7d` (`1.43.0`) acceptance pins.
-
-This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
 
 ## 0.42.0 — 2026-11-24
 
