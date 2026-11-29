@@ -38,6 +38,7 @@ Generated from the pinned public OpenAPI and hosted catalog.
 | account_version_get | getVersion |  |
 | account_billing_plans_list | listPlans |  |
 | account_billing_balance | getBalance | account:billing:read |
+| account_billing_overview | getBillingOverview | account:billing:read |
 | account_billing_history | listBillingHistory | account:billing:read |
 | account_billing_statements_list | listStatements | account:billing:read |
 | account_billing_checkout_get | getCheckout | account:billing:read |
