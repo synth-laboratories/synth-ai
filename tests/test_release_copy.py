@@ -20,6 +20,11 @@ def test_changelog_starts_with_unreleased_then_declared_release():
     assert "does not attest publication" in changelog
 
 
-def test_readme_names_the_declared_source_version():
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
-    assert f"declares SDK {version}" in (ROOT / "README.md").read_text()
+def test_readme_links_to_declared_version_sources():
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    readme = (ROOT / "README.md").read_text()
+    assert "https://pypi.org/project/synth-ai/" in readme
+    assert "https://github.com/synth-laboratories/synth-ai/blob/dev/pyproject.toml" in readme
+    assert "https://github.com/synth-laboratories/synth-ai/blob/dev/contracts/SOURCE.toml" in readme
+    assert "blob/main/" not in readme
+    assert "blob/main/" not in pyproject["project"]["urls"]["Changelog"]
