@@ -2,7 +2,7 @@
 
 Upload a task, launch a run with a budget, wait for completion, then read its
 answer and usage. The current published SDK version is listed on
-[PyPI](https://pypi.org/project/synth-ai/); the SDK source records its public
+[PyPI](https://pypi.org/project/synth-ai/). The SDK source records its public
 contract pin in [contracts/SOURCE.toml](../contracts/SOURCE.toml). Save the task
 instructions in `task.md` before running the examples.
 
