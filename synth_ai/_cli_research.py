@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+from mimetypes import guess_type
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, RootModel
 
 from .research import (
+    ArtifactBundleFile,
     ArtifactKind,
     ArtifactOrigin,
     ArtifactShareScope,
@@ -41,6 +44,30 @@ def write_output_bytes(path: str, content: bytes) -> str:
     return str(destination)
 
 
+def read_bundle_files(paths: list[str] | None) -> list[ArtifactBundleFile] | None:
+    if paths is None:
+        return None
+    if len(paths) > 62:
+        raise ValueError("at most 62 --attach files are supported")
+    remaining = 2 * 1024 * 1024
+    files: list[ArtifactBundleFile] = []
+    for name in paths:
+        path = Path(name)
+        with path.open("rb") as stream:
+            content = stream.read(remaining + 1)
+        if len(content) > remaining:
+            raise ValueError("--attach files exceed 2 MiB")
+        remaining -= len(content)
+        files.append(
+            ArtifactBundleFile(
+                path=path.name,
+                media_type=guess_type(path.name)[0] or "application/octet-stream",
+                content_b64=base64.b64encode(content).decode("ascii"),
+            )
+        )
+    return files
+
+
 def add_page_arguments(parser: argparse.ArgumentParser) -> None:
     """Register `--limit` (1-100; server default 20) and `--cursor` on a list subcommand."""
     parser.add_argument("--limit", type=int)
@@ -64,6 +91,7 @@ def configure_research(
     art_content.add_argument("artifact_id")
     art_content.add_argument("--revision")
     art_content.add_argument("--sha256")
+    art_content.add_argument("--asset", metavar="LOGICAL_PATH")
     art_content.add_argument("--out")
     art_create = art.add_parser("create", parents=[common])
     art_create.add_argument("--notebook-id", required=True)
@@ -73,11 +101,13 @@ def configure_research(
     art_create.add_argument("--origin", choices=[o.value for o in ArtifactOrigin], default="human")
     art_create.add_argument("--summary", required=True)
     art_create.add_argument("--file", required=True, metavar="PATH")
+    art_create.add_argument("--attach", action="append", metavar="PATH")
     art_create.add_argument("--idempotency-key")
     art_update = art.add_parser("update", parents=[common])
     art_update.add_argument("artifact_id")
     art_update.add_argument("--summary", required=True)
     art_update.add_argument("--file", required=True, metavar="PATH")
+    art_update.add_argument("--attach", action="append", metavar="PATH")
     art_update.add_argument("--idempotency-key")
     art_share = art.add_parser("share", parents=[common])
     art_share.add_argument("artifact_id")
@@ -161,14 +191,21 @@ async def _execute_artifacts(client: AsyncSynthClient, args: argparse.Namespace)
         case "get":
             return await client.artifacts.get_artifact(args.artifact_id)
         case "content":
-            body = await client.artifacts.get_artifact_content(
-                args.artifact_id, revision_id=args.revision, digest_sha256=args.sha256
-            )
             if args.out is not None:
-                written = await asyncio.to_thread(
-                    write_output_bytes, args.out, body.encode("utf-8")
+                raw = await client.artifacts.get_artifact_bytes(
+                    args.artifact_id,
+                    revision_id=args.revision,
+                    digest_sha256=args.sha256,
+                    asset_path=args.asset,
                 )
+                written = await asyncio.to_thread(write_output_bytes, args.out, raw)
                 return RootModel[str](written)
+            body = await client.artifacts.get_artifact_content(
+                args.artifact_id,
+                revision_id=args.revision,
+                digest_sha256=args.sha256,
+                asset_path=args.asset,
+            )
             return RootModel[str](body)
         case "create":
             content = await asyncio.to_thread(read_utf8_file, args.file)
@@ -180,12 +217,17 @@ async def _execute_artifacts(client: AsyncSynthClient, args: argparse.Namespace)
                 args.summary,
                 origin=args.origin,
                 run_id=args.run_id,
+                files=await asyncio.to_thread(read_bundle_files, args.attach),
                 idempotency_key=args.idempotency_key,
             )
         case "update":
             content = await asyncio.to_thread(read_utf8_file, args.file)
             return await client.artifacts.update_artifact(
-                args.artifact_id, content, args.summary, idempotency_key=args.idempotency_key
+                args.artifact_id,
+                content,
+                args.summary,
+                files=await asyncio.to_thread(read_bundle_files, args.attach),
+                idempotency_key=args.idempotency_key,
             )
         case "share":
             return await client.artifacts.share_artifact(

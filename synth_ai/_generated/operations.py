@@ -262,7 +262,7 @@ OPERATIONS: dict[str, Operation] = {
         method="GET",
         path="/v1/artifacts/{artifact_id}/content",
         path_params=["artifact_id"],
-        query_params=["revision_id", "digest_sha256"],
+        query_params=["revision_id", "digest_sha256", "asset_path"],
         retry="safe_read",
         scope="swarms:read",
     ),

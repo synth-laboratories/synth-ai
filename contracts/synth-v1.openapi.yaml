@@ -6304,7 +6304,7 @@ paths:
       x-synth-idempotency-key: false
       x-synth-mcp-name: swarms_artifact_content
       x-synth-mcp-result: McpOutputContent
-      summary: Download verified artifact revision bytes from object storage.
+      summary: Download verified artifact content or a declared bundle asset.
       x-synth-status: implemented
       x-synth-source: core/internal/public/research/http.go
       x-synth-legacy-path: null
@@ -6324,6 +6324,13 @@ paths:
         required: false
         schema:
           type: string
+      - name: asset_path
+        in: query
+        required: false
+        description: Logical path from the published bundle. Requires revision_id.
+        schema:
+          type: string
+          maxLength: 256
       responses:
         '200':
           description: Verified artifact revision bytes.
@@ -15159,6 +15166,11 @@ components:
           type: string
         summary:
           type: string
+        files:
+          type: array
+          maxItems: 62
+          items:
+            $ref: '#/components/schemas/HostedArtifactBundleFile'
       required: [notebook_id, title, kind, content, summary]
     UpdateHostedArtifactRequest:
       type: object
@@ -15171,7 +15183,28 @@ components:
         author_kind:
           type: string
           enum: [human, local_agent, swarm_actor]
+        files:
+          type: array
+          maxItems: 62
+          items:
+            $ref: '#/components/schemas/HostedArtifactBundleFile'
       required: [content, summary]
+    HostedArtifactBundleFile:
+      type: object
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+          minLength: 1
+          maxLength: 256
+        media_type:
+          type: string
+          minLength: 1
+          maxLength: 128
+        content_b64:
+          type: string
+          description: Standard base64 encoding of the file bytes.
+      required: [path, media_type, content_b64]
     ShareHostedArtifactRequest:
       type: object
       additionalProperties: false

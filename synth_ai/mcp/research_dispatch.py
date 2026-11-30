@@ -36,6 +36,7 @@ async def dispatch_research(
                 body.summary,
                 origin=body.origin.value if body.origin is not None else "agent",
                 run_id=body.run_id,
+                files=body.files,
                 idempotency_key=optional(arguments, "idempotency_key", str),
             )
         case "getArtifact":
@@ -47,6 +48,7 @@ async def dispatch_research(
                 body.content,
                 body.summary,
                 author_kind=body.author_kind.value if body.author_kind is not None else None,
+                files=body.files,
                 idempotency_key=optional(arguments, "idempotency_key", str),
             )
         case "getArtifactContent":
@@ -54,6 +56,7 @@ async def dispatch_research(
                 required(arguments, "artifact_id", str),
                 revision_id=optional(arguments, "revision_id", str),
                 digest_sha256=optional(arguments, "digest_sha256", str),
+                asset_path=optional(arguments, "asset_path", str),
             )
         case "shareArtifact":
             body = required(arguments, "body", ShareHostedArtifactRequest)
