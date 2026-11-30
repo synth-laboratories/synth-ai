@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ._cli_objectives import format_progress_payload
 from ._generated.models import (
     ObjectiveClaimedPayload,
     ObjectiveProgressPayload,
@@ -72,10 +73,7 @@ def watch_item(item: RunEvent | RunMilestone) -> str:
     payload = item.payload
 
     if isinstance(payload, ObjectiveProgressPayload):
-        return (
-            f"{prefix} [progress] {payload.name} {payload.percent}% "
-            f"(current={payload.current}, best={payload.best}, target={payload.target})"
-        )
+        return f"{prefix} {format_progress_payload(payload)}"
     if isinstance(payload, ObjectiveClaimedPayload):
         return (
             f"{prefix} [objective] {payload.objective_id} claimed "
@@ -134,4 +132,6 @@ def watch_item(item: RunEvent | RunMilestone) -> str:
             f"{prefix} [research:{payload.category}] {payload.entry_id} "
             f"by {payload.author_label}{correction}"
         )
+    if item.kind.startswith("objective.") or item.kind.startswith("guidance."):
+        return f"{prefix} [objective] {item.kind}"
     return f"{prefix} [event] {item.kind}"

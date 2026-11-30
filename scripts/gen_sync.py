@@ -47,6 +47,7 @@ def generate() -> str:
         "    LogOrder,",
         "    ResearchLogPage,",
         ")",
+        "from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead",
         "from .swarms import AsyncSwarms",
         "",
         "def _copy_method_docs(delegate: type, source: type) -> None:",

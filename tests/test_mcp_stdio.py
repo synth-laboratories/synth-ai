@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 
+from synth_ai.mcp.objectives import OBJECTIVE_TOOLS
 from synth_ai.mcp.tools import TOOLS
 
 
@@ -23,7 +24,9 @@ async def test_stdio_catalog_and_error_signal(tmp_path, grant):
         async with ClientSession(reader, writer) as session:
             await session.initialize()
             catalog = await session.list_tools()
-            expected: dict[str, Any] = {t["name"]: t["inputSchema"] for t in TOOLS}
+            expected: dict[str, Any] = {
+                t["name"]: t["inputSchema"] for t in (*TOOLS, *OBJECTIVE_TOOLS)
+            }
             if grant:
                 from synth_ai.mcp.directory import NAME, SCHEMA
 

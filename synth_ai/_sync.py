@@ -109,6 +109,7 @@ from .artifactory import (
     AsyncNotebooks,
 )
 from .billing import AsyncBilling
+from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead
 from .research import (
     ArtifactKind,
     ArtifactList,
@@ -645,6 +646,18 @@ class SwarmsClient:
 
     def profiles(self, *, research_task: str | None = None) -> RunProfileCatalog:
         return self._runner.call(self._async.profiles(research_task=research_task))
+
+    def list_objectives(self, run_id: str) -> RunObjectivesRead:
+        return self._runner.call(self._async.list_objectives(run_id))
+
+    def objectives(self, run_id: str) -> RunObjectivesRead:
+        return self._runner.call(self._async.objectives(run_id))
+
+    def get_objective(self, run_id: str, objective_id: str) -> ObjectiveDetail:
+        return self._runner.call(self._async.get_objective(run_id, objective_id))
+
+    def get_objective_answer(self, run_id: str, objective_id: str) -> ObjectiveAnswerExport:
+        return self._runner.call(self._async.get_objective_answer(run_id, objective_id))
 
     def iter_runs(
         self,

@@ -89,6 +89,7 @@ subject to the server's scopes and signed-in-session requirements.
 | Billing | `synth billing balance`, `overview`, `plans`, `history`, `statements`, `checkout --body PATH`, `checkout-status CHECKOUT`, `subscription`, `cancel-subscription`, `resume-subscription`, `preview-plan PLAN`, `change-plan --body PATH`, `payment-method`, `auto-reload`, `set-auto-reload --body PATH`, `spend-alerts`, `set-spend-alerts --body PATH` |
 | Plan requests | `synth plan request --use-case TEXT [--link URL ...]`, `synth plan requests`, `synth plan withdraw REQUEST`. The use case is sent to Synth for owner review and is never printed or logged; a denial cooldown refuses with `plan_request_cooldown` and prints the wait in seconds (`retry_after_seconds` in the `--json` error document) |
 | Run details | `synth inspect RUN --view program\|configuration\|sandboxes\|output\|wait-update\|review`, `synth families` |
+| Objectives | `synth objectives RUN [OBJECTIVE] [--answer]` (supports `--json`; `synth status RUN` and `synth watch RUN` also render objective progress without coercing missing metrics to zero) |
 | Run labels | `synth labels RUN --body PATH` |
 | Pinned bytes | `synth content RUN OUTPUT --out PATH --revision REVISION --sha256 DIGEST` |
 | Artifacts | `synth artifacts create\|get\|update\|content\|list\|share\|revoke-share` |

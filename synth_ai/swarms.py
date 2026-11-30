@@ -6,7 +6,7 @@ from contextlib import aclosing
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from . import _event_stream, _requests
+from . import _event_stream, _objectives_io, _requests
 from ._generated.models import (
     EventPage,
     FamilyList,
@@ -67,6 +67,7 @@ from ._transport import Transport
 from ._uploads import ArtifactUploads
 from ._validation import verify_sha256
 from .errors import ConflictError
+from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead
 
 if TYPE_CHECKING:
     import builtins
@@ -104,11 +105,9 @@ class AsyncSwarms:
         self, run_id: str, *, cursor: str | None = None, limit: int = 20
     ) -> RunMessagePage:
         """Read customer-visible history, preserving typed unavailability."""
+        query = {"cursor": cursor, "limit": limit}
         return await self._transport.request(
-            "listRunMessages",
-            RunMessagePage,
-            path={"run_id": run_id},
-            query={"cursor": cursor, "limit": limit},
+            "listRunMessages", RunMessagePage, path={"run_id": run_id}, query=query
         )
 
     async def iter_messages(
@@ -116,15 +115,14 @@ class AsyncSwarms:
     ) -> AsyncGenerator[RunMessage, None]:
         """Traverse message pages without prefetch; see docs/protocols.md."""
         async for item in _event_stream.iter_available_messages(
-            lambda position: self.messages(run_id, cursor=position, limit=limit), cursor=cursor
+            lambda pos: self.messages(run_id, cursor=pos, limit=limit), cursor=cursor
         ):
             yield item
 
     async def message(self, run_id: str, message_id: str) -> RunMessage:
         """Read one message; a retained body is typed BodyUnavailable."""
-        return await self._transport.request(
-            "getRunMessage", RunMessage, path={"run_id": run_id, "message_id": message_id}
-        )
+        path = {"run_id": run_id, "message_id": message_id}
+        return await self._transport.request("getRunMessage", RunMessage, path=path)
 
     async def follow_messages(self, run_id: str) -> AsyncGenerator[RunMessage, None]:
         """Read history, then live message updates from one feed; see docs/protocols.md."""
@@ -132,7 +130,7 @@ class AsyncSwarms:
             self._transport,
             run_id,
             lambda: self.iter_messages(run_id),
-            lambda message_id: self.message(run_id, message_id),
+            lambda mid: self.message(run_id, mid),
         ):
             yield item
 
@@ -341,9 +339,11 @@ class AsyncSwarms:
         idempotency_key: str | None = None,
     ) -> File:
         """Upload UTF-8 content inline (up to 32 KiB)."""
-        body = _requests.upload_text_body(name=name, media_type=media_type, content=content)
         return await self._transport.request(
-            "uploadFile", File, body=body, idempotency_key=idempotency_key
+            "uploadFile",
+            File,
+            body=_requests.upload_text_body(name=name, media_type=media_type, content=content),
+            idempotency_key=idempotency_key,
         )
 
     async def prepare_upload(
@@ -356,11 +356,13 @@ class AsyncSwarms:
         idempotency_key: str | None = None,
     ) -> Upload:
         """Prepare an immutable file upload."""
-        body = _requests.prepare_upload_body(
-            name=name, media_type=media_type, size_bytes=size_bytes, digest_sha256=digest_sha256
-        )
         return await self._transport.request(
-            "createUpload", Upload, body=body, idempotency_key=idempotency_key
+            "createUpload",
+            Upload,
+            body=_requests.prepare_upload_body(
+                name=name, media_type=media_type, size_bytes=size_bytes, digest_sha256=digest_sha256
+            ),
+            idempotency_key=idempotency_key,
         )
 
     async def finalize_upload(
@@ -389,9 +391,11 @@ class AsyncSwarms:
         self, run_id: str, labels: dict[str, str], *, expected_revision: int
     ) -> RunLabels:
         """Replace run labels with a revision check."""
-        body = RunLabelsRequest(labels=labels, expected_revision=expected_revision)
         return await self._transport.request(
-            "updateRunLabels", RunLabels, path={"run_id": run_id}, body=body
+            "updateRunLabels",
+            RunLabels,
+            path={"run_id": run_id},
+            body=RunLabelsRequest(labels=labels, expected_revision=expected_revision),
         )
 
     async def get(self, run_id: str) -> RunSnapshot:
@@ -431,16 +435,8 @@ class AsyncSwarms:
         created_after: str | None = None,
     ) -> RunPage:
         """List runs (last recorded state; read a single run for live pause state)."""
-        return await self._transport.request(
-            "listRuns",
-            RunPage,
-            query={
-                "limit": limit,
-                "cursor": cursor,
-                "state": state,
-                "created_after": created_after,
-            },
-        )
+        query = {"limit": limit, "cursor": cursor, "state": state, "created_after": created_after}
+        return await self._transport.request("listRuns", RunPage, query=query)
 
     async def pause(self, run_id: str, *, idempotency_key: str | None = None) -> RunControlReceipt:
         """Request pause with an empty body; poll get() to observe the resulting state."""
@@ -549,11 +545,9 @@ class AsyncSwarms:
         limit: int = 20,
     ) -> RunApprovalPage:
         """Read one cursor page of native approval waits and decisions for a run."""
+        query = {"status": status, "cursor": cursor, "limit": limit}
         return await self._transport.request(
-            "listRunApprovals",
-            RunApprovalPage,
-            path={"run_id": run_id},
-            query={"status": status, "cursor": cursor, "limit": limit},
+            "listRunApprovals", RunApprovalPage, path={"run_id": run_id}, query=query
         )
 
     async def decide_approval(
@@ -593,7 +587,7 @@ class AsyncSwarms:
     ) -> AsyncGenerator[RunEvent, None]:
         """Yield retained run events across cursor pages; this is not a live subscription."""
         async for item in paginate(
-            lambda next_cursor: self.events(run_id, cursor=next_cursor, limit=limit), cursor=cursor
+            lambda c: self.events(run_id, cursor=c, limit=limit), cursor=cursor
         ):
             yield item
 
@@ -606,11 +600,10 @@ class AsyncSwarms:
         timeout: float | None = None,
     ) -> AsyncGenerator[RunEvent, None]:
         """Stream run events, resuming from an event ID or checkpoint; see docs/protocols.md."""
-        async with aclosing(
-            self._transport.stream_events(
-                run_id, last_event_id=last_event_id, checkpoint=checkpoint, timeout=timeout
-            )
-        ) as events:
+        stream = self._transport.stream_events(
+            run_id, last_event_id=last_event_id, checkpoint=checkpoint, timeout=timeout
+        )
+        async with aclosing(stream) as events:
             async for event in events:
                 yield event
 
@@ -623,11 +616,10 @@ class AsyncSwarms:
         timeout: float | None = None,
     ) -> AsyncGenerator[RunEvent | RunMilestone, None]:
         """Stream run events and lifecycle closure milestones, resuming from a cursor or checkpoint."""
-        async with aclosing(
-            self._transport.stream_watch(
-                run_id, last_event_id=last_event_id, checkpoint=checkpoint, timeout=timeout
-            )
-        ) as items:
+        stream = self._transport.stream_watch(
+            run_id, last_event_id=last_event_id, checkpoint=checkpoint, timeout=timeout
+        )
+        async with aclosing(stream) as items:
             async for item in items:
                 yield item
 
@@ -644,21 +636,17 @@ class AsyncSwarms:
 
     async def output(self, run_id: str, output_id: str) -> RunOutput:
         """One output record."""
-        return await self._transport.request(
-            "getRunOutput", RunOutput, path={"run_id": run_id, "output_id": output_id}
-        )
+        path = {"run_id": run_id, "output_id": output_id}
+        return await self._transport.request("getRunOutput", RunOutput, path=path)
 
     async def output_content(
         self, run_id: str, output_id: str, *, revision_id: str, digest_sha256: str
     ) -> bytes:
         """Read the pinned output revision and verify its SHA-256 digest (or DataIntegrityError)."""
+        path = {"run_id": run_id, "output_id": output_id}
+        query = {"revision_id": revision_id, "digest_sha256": digest_sha256}
         content = cast(
-            "bytes",
-            await self._transport.invoke(
-                "getRunOutputContent",
-                path={"run_id": run_id, "output_id": output_id},
-                query={"revision_id": revision_id, "digest_sha256": digest_sha256},
-            ),
+            "bytes", await self._transport.invoke("getRunOutputContent", path=path, query=query)
         )
         verify_sha256(content, digest_sha256, label="output")
         return content
@@ -667,11 +655,10 @@ class AsyncSwarms:
         self, run_id: str, output_id: str, *, revision_id: str, digest_sha256: str
     ) -> McpOutputContent:
         """Read a pinned output revision inline (raises OutputContentTooLargeError if oversized)."""
+        path = {"run_id": run_id, "output_id": output_id}
+        query = {"revision_id": revision_id, "digest_sha256": digest_sha256}
         content, media_type = await self._transport.download(
-            "getRunOutputContent",
-            path={"run_id": run_id, "output_id": output_id},
-            query={"revision_id": revision_id, "digest_sha256": digest_sha256},
-            max_bytes=MCP_OUTPUT_CONTENT_MAX_BYTES,
+            "getRunOutputContent", path=path, query=query, max_bytes=MCP_OUTPUT_CONTENT_MAX_BYTES
         )
         return inline_content(content, media_type)
 
@@ -754,6 +741,24 @@ class AsyncSwarms:
         )
         return catalog
 
+    async def list_objectives(self, run_id: str) -> RunObjectivesRead:
+        """Read a run's objectives and guidance coverage, preserving typed unavailability."""
+        return await _objectives_io.list_objectives(self, self._transport, run_id)
+
+    async def objectives(self, run_id: str) -> RunObjectivesRead:
+        """Alias for list_objectives(run_id)."""
+        return await self.list_objectives(run_id)
+
+    async def get_objective(self, run_id: str, objective_id: str) -> ObjectiveDetail:
+        """Read one run objective with metric measurements, claims, verdict, and revision history."""
+        return await _objectives_io.get_objective(self, self._transport, run_id, objective_id)
+
+    async def get_objective_answer(self, run_id: str, objective_id: str) -> ObjectiveAnswerExport:
+        """Read one objective's answer export state and pinned answer payload when available."""
+        return await _objectives_io.get_objective_answer(
+            self, self._transport, run_id, objective_id
+        )
+
     async def iter_runs(
         self,
         *,
@@ -764,9 +769,7 @@ class AsyncSwarms:
     ) -> AsyncGenerator[RunSnapshot, None]:
         """Yield run snapshots across cursor pages, preserving the supplied filters."""
         async for item in paginate(
-            lambda next_cursor: self.list(
-                limit=limit, cursor=next_cursor, state=state, created_after=created_after
-            ),
+            lambda c: self.list(limit=limit, cursor=c, state=state, created_after=created_after),
             cursor=cursor,
         ):
             yield item
@@ -776,7 +779,7 @@ class AsyncSwarms:
     ) -> AsyncGenerator[RunTask, None]:
         """Yield a run's tasks across cursor pages."""
         async for item in paginate(
-            lambda next_cursor: self.tasks(run_id, cursor=next_cursor, limit=limit), cursor=cursor
+            lambda c: self.tasks(run_id, cursor=c, limit=limit), cursor=cursor
         ):
             yield item
 
@@ -785,7 +788,7 @@ class AsyncSwarms:
     ) -> AsyncGenerator[RunOutput, None]:
         """Yield a run's output metadata across cursor pages."""
         async for item in paginate(
-            lambda next_cursor: self.outputs(run_id, cursor=next_cursor, limit=limit), cursor=cursor
+            lambda c: self.outputs(run_id, cursor=c, limit=limit), cursor=cursor
         ):
             yield item
 
@@ -793,7 +796,5 @@ class AsyncSwarms:
         self, *, cursor: str | None = None, limit: int = 20
     ) -> AsyncGenerator[File, None]:
         """Yield uploaded file metadata across cursor pages."""
-        async for item in paginate(
-            lambda next_cursor: self.files(cursor=next_cursor, limit=limit), cursor=cursor
-        ):
+        async for item in paginate(lambda c: self.files(cursor=c, limit=limit), cursor=cursor):
             yield item

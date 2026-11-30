@@ -37,6 +37,7 @@ EXPECTED_COMMANDS = [
     "logs",
     "message",
     "messages",
+    "objectives",
     "tasks",
     "ls",
     "pause",

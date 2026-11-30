@@ -299,3 +299,59 @@ select another local path. Success returns the ordered file records and batch ke
 partial failure or cancellation returns an MCP error containing completed files,
 the current file name and both retry keys. Hosted MCP and stdio without the grant
 retain the generated public catalog with no local filesystem authority.
+
+## Objectives and structured guidance
+
+Attach open-ended questions (`kind="question"`, OEQ) and empirical outcomes
+(`kind="outcome"`, DEO) with optional platform-measured metrics via `guidance`
+in the SDK or `--guidance PATH` in the CLI.
+
+`guidance.json`:
+
+```json
+[
+  {
+    "id": "q-failure-modes",
+    "kind": "question",
+    "priority": "must",
+    "text": "Which failure modes dominate the baseline policy?",
+    "evidence": "Cite exact trace IDs and failure counts."
+  },
+  {
+    "id": "m-heldout-score",
+    "kind": "outcome",
+    "priority": "must",
+    "text": "Reach at least 0.75 held-out rollout score.",
+    "metric": {
+      "name": "heldout_score",
+      "direction": "maximize",
+      "target": "0.75",
+      "source": "rollout_score"
+    }
+  }
+]
+```
+
+Launch with `--guidance` and inspect objective progress and exported answers:
+
+```sh
+synth run "Analyze baseline failures and beat 0.75 held-out score" \
+  --budget 5.00 --guidance ./guidance.json --profile swarms-v2
+synth objectives RUN_ID
+synth objectives RUN_ID q-failure-modes --answer
+synth objectives RUN_ID --json
+```
+
+In Python (`SynthClient` or `AsyncSynthClient`), read typed objective records,
+metric measurements (preserving `None`/unsampled/unavailable distinct from `0.0`),
+guidance coverage, verdicts, revision history, and answer exports:
+
+```python
+read = client.swarms.list_objectives(run.run_id)
+detail = client.swarms.get_objective(run.run_id, "m-heldout-score")
+answer = client.swarms.get_objective_answer(run.run_id, "q-failure-modes")
+```
+
+The stdio MCP server (`synth-ai-mcp`) exposes `swarms_run_objectives_list`,
+`swarms_run_objective_get`, and `swarms_run_objective_answer` over the same
+typed client methods.

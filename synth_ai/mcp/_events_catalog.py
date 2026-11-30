@@ -101,7 +101,18 @@ IDENTITY_OVERRIDE_KEYS = frozenset(
 MILESTONE_ORDER: tuple[str, ...] = ("execution_closed", "accounting_final", "cleanup_complete")
 MILESTONE_LEVELS: dict[str, int] = {name: idx + 1 for idx, name in enumerate(MILESTONE_ORDER)}
 
-PROGRESS_KINDS: tuple[str, ...] = ("objective.progress", "objective.claimed")
+PROGRESS_KINDS: tuple[str, ...] = (
+    "objective.progress",
+    "objective.claimed",
+    "objective.created",
+    "objective.revised",
+    "objective.verdict_recorded",
+    "objective.answer_written",
+    "objective.answer_exported",
+    "objective.not_applicable",
+    "guidance.covered",
+    "guidance.declined",
+)
 APPROVAL_KINDS: tuple[str, ...] = ("approval.requested", "approval.decided")
 MESSAGE_KINDS: tuple[str, ...] = (
     "run.message.posted",

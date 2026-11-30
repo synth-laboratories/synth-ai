@@ -1,0 +1,308 @@
+"""HTTP read helpers for dedicated objective endpoints and snapshot compatibility (SYN-6118)."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import TYPE_CHECKING
+from urllib.parse import quote
+
+import httpx
+from pydantic import JsonValue, ValidationError
+
+from ._generated.models import ObjectiveAnswer
+from ._operations import retryable_response
+from ._retry import retry_delay
+from ._validation import require_non_empty
+from ._wire import JSON_VALUE
+from .errors import (
+    ConflictError,
+    NotFoundError,
+    ResponseContractError,
+    SwarmsAPIError,
+    TransportFailureError,
+    local_problem,
+    raise_for_response,
+)
+from .objectives import (
+    ObjectiveAnswerExport,
+    ObjectiveAnswerExportState,
+    ObjectiveDetail,
+    ObjectivesReadStatus,
+    RunObjectivesRead,
+    answer_export_from_objective,
+    objective_detail_from_payload,
+    objectives_read_from_payload,
+    objectives_read_from_snapshot,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from ._transport import Transport
+    from .swarms import AsyncSwarms
+
+__all__ = ["get_objective", "get_objective_answer", "list_objectives"]
+
+_ROUTE_ABSENT_CODES = frozenset({"route_not_found", "not_found", "method_not_allowed"})
+_RESOURCE_NOT_FOUND_CODES = frozenset({"run_not_found", "objective_not_found"})
+
+
+def _is_route_absent(error: SwarmsAPIError) -> bool:
+    """True only when the responding Core server does not implement the dedicated objectives route."""
+    if error.problem.code in _RESOURCE_NOT_FOUND_CODES:
+        return False
+    if error.problem.status in {405, 501}:
+        return True
+    return error.problem.status == 404 and error.problem.code in _ROUTE_ABSENT_CODES
+
+
+async def _get_json(
+    transport: Transport,
+    operation_id: str,
+    route: str,
+) -> Mapping[str, JsonValue]:
+    """Execute one bounded GET against a dedicated objective read route."""
+    headers = transport.headers(auth=True)
+    request_id = headers["X-Request-Id"]
+    deadline = transport.clock() + transport.retry_policy.deadline_seconds
+    response: httpx.Response | None = None
+    attempt = 0
+    while attempt < transport.retry_policy.attempts:
+        try:
+            remaining = deadline - transport.clock()
+            async with asyncio.timeout(max(0, remaining)):
+                response = await transport.client.request(
+                    "GET",
+                    transport.base_url + route,
+                    follow_redirects=False,
+                    headers=headers,
+                    timeout=min(transport.timeout, max(0, remaining)),
+                )
+        except (httpx.TransportError, TimeoutError) as error:
+            raise TransportFailureError(
+                local_problem("transport_failed", operation_id, unknown=False),
+                request_id=request_id,
+            ) from error
+        if response.status_code in {429, 503} and retryable_response(response):
+            attempt += 1
+            if attempt < transport.retry_policy.attempts:
+                delay = retry_delay(response.headers.get("Retry-After"), attempt)
+                if delay is not None and transport.clock() + delay < deadline:
+                    await transport.sleep(delay)
+                    continue
+        break
+    assert response is not None
+    if response.status_code >= 400:
+        raise_for_response(response)
+    try:
+        decoded: JsonValue = JSON_VALUE.validate_json(response.content)
+    except ValidationError as error:
+        raise ResponseContractError(
+            local_problem(
+                "invalid_response_json",
+                operation_id,
+                status=response.status_code,
+                detail="objective read response was not valid JSON",
+            ),
+            request_id=request_id,
+        ) from error
+    if not isinstance(decoded, dict):
+        raise ResponseContractError(
+            local_problem(
+                "invalid_response_shape",
+                operation_id,
+                status=response.status_code,
+                detail="objective read response must be a JSON object",
+            ),
+            request_id=request_id,
+        )
+    return decoded
+
+
+async def list_objectives(
+    swarms: AsyncSwarms, transport: Transport, run_id: str
+) -> RunObjectivesRead:
+    """Read run objectives from GET /v1/runs/{run_id}/objectives or RunSnapshot on older servers."""
+    validated = require_non_empty("run_id", run_id)
+    route = f"/v1/runs/{quote(validated, safe='')}/objectives"
+    try:
+        payload = await _get_json(transport, "listRunObjectives", route)
+    except SwarmsAPIError as error:
+        if not _is_route_absent(error):
+            raise
+        snapshot = await swarms.get(validated)
+        return objectives_read_from_snapshot(snapshot)
+    try:
+        return objectives_read_from_payload(validated, payload)
+    except ValidationError as error:
+        raise ResponseContractError(
+            local_problem(
+                "invalid_response_shape",
+                "listRunObjectives",
+                status=200,
+                detail=str(error),
+            )
+        ) from error
+
+
+async def get_objective(
+    swarms: AsyncSwarms, transport: Transport, run_id: str, objective_id: str
+) -> ObjectiveDetail:
+    """Read one objective from GET /v1/runs/{run_id}/objectives/{objective_id} or snapshot fallback."""
+    validated_run = require_non_empty("run_id", run_id)
+    validated_objective = require_non_empty("objective_id", objective_id)
+    route = (
+        f"/v1/runs/{quote(validated_run, safe='')}/objectives/{quote(validated_objective, safe='')}"
+    )
+    try:
+        payload = await _get_json(transport, "getRunObjective", route)
+    except SwarmsAPIError as error:
+        if not _is_route_absent(error):
+            raise
+        listed = await list_objectives(swarms, transport, validated_run)
+        if listed.read_status is ObjectivesReadStatus.UNAVAILABLE:
+            raise SwarmsAPIError(
+                local_problem(
+                    "objectives_unavailable",
+                    "getRunObjective",
+                    status=503,
+                    detail=listed.unavailable_reason or "run objectives unavailable",
+                )
+            ) from error
+        for item in listed.objectives:
+            if item.id == validated_objective:
+                return item
+        raise NotFoundError(
+            local_problem(
+                "objective_not_found",
+                "getRunObjective",
+                status=404,
+                detail=f"objective {validated_objective} not found on run {validated_run}",
+            )
+        ) from error
+    try:
+        return objective_detail_from_payload(payload, read_source="detail_endpoint")
+    except ValidationError as error:
+        raise ResponseContractError(
+            local_problem(
+                "invalid_response_shape",
+                "getRunObjective",
+                status=200,
+                detail=str(error),
+            )
+        ) from error
+
+
+async def get_objective_answer(
+    swarms: AsyncSwarms, transport: Transport, run_id: str, objective_id: str
+) -> ObjectiveAnswerExport:
+    """Resolve one objective's answer export state and pinned answer payload when available."""
+    validated_run = require_non_empty("run_id", run_id)
+    validated_objective = require_non_empty("objective_id", objective_id)
+    detail = await get_objective(swarms, transport, validated_run, validated_objective)
+    export = answer_export_from_objective(detail)
+
+    if export.answer is not None:
+        return export
+
+    if (
+        export.output_id is not None
+        and export.revision_id is not None
+        and export.digest_sha256 is not None
+    ):
+        raw_bytes = await swarms.output_content(
+            validated_run,
+            export.output_id,
+            revision_id=export.revision_id,
+            digest_sha256=export.digest_sha256,
+        )
+        return _enrich_export_from_bytes(detail, export, raw_bytes)
+
+    if detail.read_source == "run_snapshot":
+        try:
+            result = await swarms.result(validated_run)
+        except ConflictError:
+            result = None
+        if (
+            result is not None
+            and result.objective_answer is not None
+            and result.objective_answer.objective_id == validated_objective
+        ):
+            ans = result.objective_answer
+            out = result.answer_output
+            ref = out.reference if out is not None and out.reference is not None else {}
+            state = _export_state_for_revision(detail.definition_revision, ans.definition_revision)
+            return ObjectiveAnswerExport(
+                objective_id=validated_objective,
+                state=state,
+                definition_revision=ans.definition_revision,
+                answer_revision=ans.answer.revision,
+                output_id=out.output_id if out is not None else None,
+                revision_id=ref.get("revision_id"),
+                digest_sha256=ref.get("digest_sha256"),
+                filename=out.filename if out is not None else None,
+                answer=ans,
+                answer_text=ans.answer.text,
+            )
+    return export
+
+
+def _export_state_for_revision(
+    current_revision: int | None, answer_revision: int | None
+) -> ObjectiveAnswerExportState:
+    if (
+        current_revision is not None
+        and answer_revision is not None
+        and answer_revision != current_revision
+    ):
+        return ObjectiveAnswerExportState.SUPERSEDED
+    return ObjectiveAnswerExportState.AVAILABLE
+
+
+def _enrich_export_from_bytes(
+    detail: ObjectiveDetail,
+    export: ObjectiveAnswerExport,
+    raw_bytes: bytes,
+) -> ObjectiveAnswerExport:
+    try:
+        decoded = ObjectiveAnswer.model_validate_json(raw_bytes, strict=True)
+    except ValidationError as error:
+        raise ResponseContractError(
+            local_problem(
+                "invalid_objective_answer",
+                "getRunObjectiveAnswer",
+                status=200,
+                detail=str(error),
+            )
+        ) from error
+    if decoded.objective_id != detail.id:
+        raise ResponseContractError(
+            local_problem(
+                "objective_answer_mismatch",
+                "getRunObjectiveAnswer",
+                status=200,
+                detail=f"answer output targeted {decoded.objective_id}, expected {detail.id}",
+            )
+        )
+    state = (
+        ObjectiveAnswerExportState.SUPERSEDED
+        if export.state is ObjectiveAnswerExportState.SUPERSEDED
+        else _export_state_for_revision(detail.definition_revision, decoded.definition_revision)
+    )
+    return ObjectiveAnswerExport(
+        objective_id=detail.id,
+        state=state,
+        definition_revision=decoded.definition_revision
+        if decoded.definition_revision is not None
+        else export.definition_revision,
+        answer_revision=decoded.answer.revision
+        if decoded.answer.revision is not None
+        else export.answer_revision,
+        output_id=export.output_id,
+        revision_id=export.revision_id,
+        digest_sha256=export.digest_sha256,
+        filename=export.filename,
+        answer=decoded,
+        answer_text=decoded.answer.text,
+        reason=export.reason,
+    )

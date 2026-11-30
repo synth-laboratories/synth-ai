@@ -48,7 +48,7 @@ from synth_ai.errors import (
     local_problem,
 )
 
-from . import directory, events, skills
+from . import directory, events, objectives, skills
 from ._arguments import required
 from .dispatch import dispatch
 from .elicitation import client_supports_elicitation
@@ -81,6 +81,8 @@ def resolve_and_validate(
 ) -> tuple[str, ToolSchema]:
     tool = next((tool for tool in TOOLS if tool["name"] == name), None)
     if tool is None:
+        tool = objectives.find_objective_tool(name)
+    if tool is None:
         raise ValueError("Unknown tool")
     schema = tool["inputSchema"]
     unexpected = sorted(set(arguments) - set(schema["properties"]))
@@ -106,7 +108,10 @@ async def call_tool(
     if name == directory.NAME and upload_descriptor is not None:
         return await directory.upload(client, upload_descriptor, arguments)
     operation_id, _ = resolve_and_validate(name, arguments)
-    result = await dispatch(client, operation_id, arguments)
+    if objectives.find_objective_tool(name) is not None:
+        result = await objectives.dispatch_objective_tool(client, operation_id, arguments)
+    else:
+        result = await dispatch(client, operation_id, arguments)
     if result is None:
         return "null"  # The public operation has no representation or a nullable result.
     if isinstance(result, BaseModel):
@@ -423,7 +428,7 @@ def build_server(client: AsyncSynthClient, *, upload_descriptor: int | None) -> 
                 if t["name"] in TASK_SUPPORTED_TOOLS
                 else None,
             )
-            for t in TOOLS
+            for t in (*TOOLS, *objectives.OBJECTIVE_TOOLS)
         ]
         if upload_descriptor is not None:
             catalog_tools.append(

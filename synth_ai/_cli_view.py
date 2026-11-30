@@ -10,6 +10,7 @@ from ._cli_checkpoint import checkpoint_path as checkpoint_path
 from ._cli_checkpoint import load_checkpoint as load_checkpoint
 from ._cli_checkpoint import save_checkpoint as save_checkpoint
 from ._cli_checkpoint import state_dir as state_dir
+from ._cli_objectives import status_objectives_block as _status_objectives_block
 from ._cli_table import facts as facts
 from ._cli_table import money as money
 from ._cli_table import table as table
@@ -91,7 +92,9 @@ def snapshot(value: RunSnapshot) -> str:
             ("starts", value.queue.estimated_start_at),
             ("expires", value.queue.expires_at),
         ]
-    return facts(rows)
+    base = facts(rows)
+    obj_block = _status_objectives_block(value)
+    return f"{base}\n\n{obj_block}" if obj_block is not None else base
 
 
 def receipt(value: RunControlReceipt) -> str:

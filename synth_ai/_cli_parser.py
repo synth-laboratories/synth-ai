@@ -43,6 +43,7 @@ COMMANDS: dict[str, str] = {
     "logs": "Run events",
     "message": "Send a run message",
     "messages": "Run messages",
+    "objectives": "Run objectives",
     "tasks": "Run tasks",
     "ls": "Recent runs",
     "pause": "Pause a run",
@@ -289,6 +290,14 @@ def _configure_run_operations(created: Mapping[str, argparse.ArgumentParser]) ->
         command.add_argument("run_id", metavar="RUN")
         command.add_argument("--limit", type=int, default=20)
         command.add_argument("--cursor")
+    objectives = created["objectives"]
+    objectives.add_argument("run_id", metavar="RUN")
+    objectives.add_argument("objective_id", nargs="?", metavar="OBJECTIVE")
+    objectives.add_argument(
+        "--answer",
+        action="store_true",
+        help="read the objective's answer export state and text (requires OBJECTIVE)",
+    )
     message = created["message"]
     message.add_argument("run_id", metavar="RUN")
     message.add_argument("text", metavar="TEXT")

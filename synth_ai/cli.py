@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, TypeVar
 import httpx
 from pydantic import BaseModel, TypeAdapter
 
+from . import _cli_objectives as objectives_view
 from . import _cli_view as view
 from ._cli_artifactory import ARTIFACTORY_COMMANDS, execute_artifactory, render_artifactory
 from ._cli_parser import (
@@ -307,6 +308,24 @@ async def execute(
             out.record(
                 await swarms.tasks(args.run_id, cursor=args.cursor, limit=args.limit), view.tasks
             )
+        elif command == "objectives":
+            if args.answer:
+                if args.objective_id is None:
+                    raise UsageError("objectives --answer requires OBJECTIVE")
+                out.record(
+                    await swarms.get_objective_answer(args.run_id, args.objective_id),
+                    objectives_view.objective_answer,
+                )
+            elif args.objective_id is not None:
+                out.record(
+                    await swarms.get_objective(args.run_id, args.objective_id),
+                    objectives_view.objective_detail,
+                )
+            else:
+                out.record(
+                    await swarms.list_objectives(args.run_id),
+                    objectives_view.objectives_list,
+                )
         elif command == "message":
             out.record(
                 await swarms.send_message(
