@@ -7087,7 +7087,7 @@ paths:
                   schema_version: synth.decision.hypothesis.v1
                   statement: Batch size above 64 does not improve reward per USD.
                   target_lever_ids: [batch_size]
-                  target_sensor_ids: [rhodes.reward]
+                  target_sensor_ids: [eval.reward]
                   depends_on: []
                 provenance:
                   source: human_artifactory
@@ -7107,7 +7107,7 @@ paths:
                     schema_version: synth.decision.hypothesis.v1
                     statement: Batch size above 64 does not improve reward per USD.
                     target_lever_ids: [batch_size]
-                    target_sensor_ids: [rhodes.reward]
+                    target_sensor_ids: [eval.reward]
                     depends_on: []
                   provenance:
                     source: human_artifactory
@@ -7220,7 +7220,7 @@ paths:
                   schema_version: synth.decision.hypothesis.v1
                   statement: Batch size above 64 does not improve reward per USD.
                   target_lever_ids: [batch_size]
-                  target_sensor_ids: [rhodes.reward]
+                  target_sensor_ids: [eval.reward]
                   depends_on: []
                 provenance:
                   source: human_artifactory
@@ -7240,7 +7240,7 @@ paths:
                     schema_version: synth.decision.hypothesis.v1
                     statement: Batch size above 64 does not improve reward per USD.
                     target_lever_ids: [batch_size]
-                    target_sensor_ids: [rhodes.reward]
+                    target_sensor_ids: [eval.reward]
                     depends_on: []
                   provenance:
                     source: human_artifactory
@@ -7295,7 +7295,7 @@ paths:
                   schema_version: synth.decision.hypothesis.v1
                   statement: Batch size above 64 does not improve reward per USD.
                   target_lever_ids: [batch_size]
-                  target_sensor_ids: [rhodes.reward]
+                  target_sensor_ids: [eval.reward]
                   depends_on: []
                 provenance:
                   source: human_artifactory
@@ -7315,7 +7315,7 @@ paths:
                     schema_version: synth.decision.hypothesis.v1
                     statement: Batch size above 64 does not improve reward per USD.
                     target_lever_ids: [batch_size]
-                    target_sensor_ids: [rhodes.reward]
+                    target_sensor_ids: [eval.reward]
                     depends_on: []
                   provenance:
                     source: human_artifactory
@@ -7378,7 +7378,7 @@ paths:
                   schema_version: synth.decision.hypothesis.v1
                   statement: Batch size above 64 does not improve reward per USD.
                   target_lever_ids: [batch_size]
-                  target_sensor_ids: [rhodes.reward]
+                  target_sensor_ids: [eval.reward]
                   depends_on: []
                 provenance:
                   source: human_artifactory
@@ -7398,7 +7398,7 @@ paths:
                     schema_version: synth.decision.hypothesis.v1
                     statement: Batch size above 64 does not improve reward per USD.
                     target_lever_ids: [batch_size]
-                    target_sensor_ids: [rhodes.reward]
+                    target_sensor_ids: [eval.reward]
                     depends_on: []
                   provenance:
                     source: human_artifactory
@@ -8943,8 +8943,8 @@ components:
         rounds:
           type: integer
           minimum: 1
-          maximum: 16
-          description: Exploit-fork-flush rounds, 1 to 16. Default 3. Only on a fork_flush
+          maximum: 64
+          description: Exploit-fork-flush rounds, 1 to 64. Default 3. Only on a fork_flush
             pin.
         exploit_bps:
           type: integer
@@ -9674,6 +9674,8 @@ components:
         failure:
           description: Open failure projection or null. Reasons include launch_not_dispatched (the worker
             found a queued run that never reached the execution service; the hold was refunded).
+        stop_reason:
+          $ref: '#/components/schemas/RunStopReason'
         created_at:
           type: string
           format: date-time
@@ -9692,12 +9694,59 @@ components:
           format: date-time
         profile:
           $ref: '#/components/schemas/RunProfilePin'
+        profile_overrides:
+          $ref: '#/components/schemas/ProfileOverrideReadback'
+          description: Launch and single-run reads only, when the launch pinned per-role profile choices
+            (inference profiles, role assignments or a local cache profile); omitted otherwise and on list
+            pages. `requested` is the frozen choice and `resolution` the one resolution pinned before
+            execution.
         selection:
           $ref: '#/components/schemas/RunSelection'
         routing:
           $ref: '#/components/schemas/RoutingReadback'
         queue:
           $ref: '#/components/schemas/RunQueueStanding'
+    RunStopReason:
+      type: object
+      additionalProperties: false
+      readOnly: true
+      description: Who ended (or is ending) the run and why. Present on single-run and list reads of a
+        terminal or cancelling run, absent while the run is live. Derived from the run's durable facts only,
+        in this order - a recorded failure, the limit or planner pause the run was stopped out of, a customer
+        cancel, a program conclusion; otherwise `by` is `unrecorded`.
+      required:
+      - by
+      - code
+      - text
+      properties:
+        by:
+          type: string
+          description: Known values listed; unknown values are forwarded verbatim. `customer` (cancel),
+            `limit` (a run or actor limit paused it), `planner` (the planner gave up or concluded),
+            `execution` (the run's execution failed), `launch` (the launch failed), `program` (the program concluded
+            the run), `unrecorded` (no stop cause was recorded).
+          examples:
+          - customer
+          - limit
+          - planner
+          - execution
+          - launch
+          - program
+          - unrecorded
+        code:
+          type: string
+          maxLength: 240
+          description: Stable code for the cause, for example customer_cancel, limit_reached:execution_ms,
+            planner_give_up, program_concluded or the failure's reason. Empty when a recorded failure carried
+            no code.
+          examples:
+          - limit_reached:execution_ms
+        text:
+          type: string
+          maxLength: 240
+          description: One bounded sentence naming the cause, for people; not a stable identifier.
+          examples:
+          - cancelled by the customer while paused on its execution_ms limit (execution_ms reached)
     RunQueueStanding:
       type: object
       additionalProperties: false
@@ -13778,27 +13827,19 @@ components:
       additionalProperties: false
     ProfileChoice:
       type: object
+      description: A recorded per-role profile choice (read only; launches choose named run profiles). Values
+        are reported as the launch recorded them, so they are open strings, not the launch-time option lists.
       properties:
         preset:
           type: string
-          enum:
-          - hosted.openrouter_zdr_us
-          - hosted.openai_direct
-          - test.codex_pool
+          description: Provider preset, e.g. hosted.openrouter_zdr_us or hosted.openai_direct.
         upstream_model:
           type: string
-          enum:
-          - gpt-6-luna
-          - openai/gpt-6-luna
         canonical_model:
           type: string
         effort:
           type: string
-          enum:
-          - low
-          - medium
-          - high
-          - xhigh
+          description: Reasoning effort, e.g. low, medium, high or xhigh.
       required: []
       additionalProperties: false
     ProfileOverrides:

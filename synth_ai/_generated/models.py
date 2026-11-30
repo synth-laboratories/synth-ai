@@ -1785,7 +1785,7 @@ class OptimizerParams(WireModel):
     max_tasks: Annotated[int, Field(ge=1, le=4096)] | None = None
     max_repairs_per_task: Annotated[int, Field(ge=0, le=32)] | None = None
     branches: Annotated[int, Field(ge=2, le=32)] | None = None
-    rounds: Annotated[int, Field(ge=1, le=16)] | None = None
+    rounds: Annotated[int, Field(ge=1, le=64)] | None = None
     exploit_bps: Annotated[int, Field(ge=1000, le=6000)] | None = None
 
 
@@ -1907,6 +1907,21 @@ class Principal(WireModel):
     )
     access_tier: str
     can_manage_billing: bool | None = None
+
+
+class ProfileChoice(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    preset: str | None = None
+    upstream_model: str | None = None
+    canonical_model: str | None = None
+    effort: str | None = None
 
 
 class PromoRedeemRequest(WireModel):
@@ -2108,6 +2123,28 @@ class ResearchTrialMeasurement(WireModel):
     value: float | None
     unit: str
     uncertainty: float | None
+
+
+class ResolvedActor(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    provider_preset: str | None = None
+    provider_source: str | None = None
+    actor_id: str
+    actor_type: str
+    base_profile_digest: str
+    profile_digest: str
+    canonical_model: str
+    effort: str
+    model_source: str
+    effort_source: str
+    evaluated: bool
 
 
 class ReviseResearchExperimentRequest(WireModel):
@@ -2708,6 +2745,20 @@ class RunScoreMeasurement(WireModel):
     value: float | None
     unit: Annotated[str, Field(pattern="^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")]
     uncertainty: Annotated[float, Field(ge=0)] | None
+
+
+class RunStopReason(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    by: str
+    code: Annotated[str, Field(max_length=240)]
+    text: Annotated[str, Field(max_length=240)]
 
 
 class RunTask(WireModel):
@@ -3668,6 +3719,22 @@ class OptimizerPin(WireModel):
     params: OptimizerParams | None = None
 
 
+class OverrideResolution(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_version: str
+    declaration_digest: str
+    request_digest: str
+    actors: list[ResolvedActor]
+    evaluated_system_changed: bool
+
+
 class OwnerResourceRequest(WireModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3766,6 +3833,19 @@ class Problem(WireModel):
     reason: str | None = None
     minimum_budget_micros: Annotated[int, Field(ge=1)] | None = None
     budget_floor: BudgetFloor | None = None
+
+
+class ProfileOverrides(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    launch: ProfileChoice | None = None
+    roles: dict[str, ProfileChoice] | None = None
 
 
 class PromoRedemption(WireModel):
@@ -5144,6 +5224,19 @@ class PlanCatalog(WireModel):
     switchable_plans: list[str]
 
 
+class ProfileOverrideReadback(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    requested: ProfileOverrides
+    resolution: OverrideResolution
+
+
 class ResearchLogEntryList(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -6030,10 +6123,12 @@ class RunSnapshot(WireModel):
     settlement_blockers: Annotated[list[RunBlocker], Field(max_length=1)] | None = None
     cleanup_blockers: Annotated[list[RunBlocker], Field(max_length=66)] | None = None
     failure: JsonValue | None = None
+    stop_reason: RunStopReason | None = None
     created_at: str
     started_at: str | None
     closed_at: str | None
     profile: RunProfilePin | None = None
+    profile_overrides: ProfileOverrideReadback | None = None
     selection: RunSelection | None = None
     routing: RoutingReadback | None = None
     queue: RunQueueStanding | None = None
@@ -6395,6 +6490,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "PlanRequest": PlanRequest,
     "PoolSelection": PoolSelection,
     "Principal": Principal,
+    "ProfileChoice": ProfileChoice,
     "PromoRedeemRequest": PromoRedeemRequest,
     "PromoTrialGrant": PromoTrialGrant,
     "RefundDetailRunUsage1": RefundDetailRunUsage1,
@@ -6406,6 +6502,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "ResearchLogSummary": ResearchLogSummary,
     "ResearchTrialEventPayload": ResearchTrialEventPayload,
     "ResearchTrialMeasurement": ResearchTrialMeasurement,
+    "ResolvedActor": ResolvedActor,
     "ReviseResearchExperimentRequest": ReviseResearchExperimentRequest,
     "RoleAssignment": RoleAssignment,
     "RoutingActor": RoutingActor,
@@ -6439,6 +6536,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunRecordReference": RunRecordReference,
     "RunResultFileReference": RunResultFileReference,
     "RunScoreMeasurement": RunScoreMeasurement,
+    "RunStopReason": RunStopReason,
     "RunTask": RunTask,
     "SandboxImage": SandboxImage,
     "SandboxMoment": SandboxMoment,
@@ -6494,10 +6592,12 @@ MODELS: dict[str, type[BaseModel]] = {
     "ObjectiveClaim": ObjectiveClaim,
     "ObjectiveMetricState": ObjectiveMetricState,
     "OptimizerPin": OptimizerPin,
+    "OverrideResolution": OverrideResolution,
     "OwnerResourceRequest": OwnerResourceRequest,
     "Plan": Plan,
     "PlanRequestList": PlanRequestList,
     "Problem": Problem,
+    "ProfileOverrides": ProfileOverrides,
     "PromoRedemption": PromoRedemption,
     "PromotionalGrant": PromotionalGrant,
     "RefundDetail": RefundDetail,
@@ -6566,6 +6666,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "LimitList": LimitList,
     "OutputPage": OutputPage,
     "PlanCatalog": PlanCatalog,
+    "ProfileOverrideReadback": ProfileOverrideReadback,
     "ResearchLogEntryList": ResearchLogEntryList,
     "ResearchTrialRecord": ResearchTrialRecord,
     "ReviseArtifactoryRecordRequest": ReviseArtifactoryRecordRequest,

@@ -596,8 +596,8 @@
                             "type": "integer"
                           },
                           "rounds": {
-                            "description": "Exploit-fork-flush rounds, 1 to 16. Default 3. Only on a fork_flush pin.",
-                            "maximum": 16,
+                            "description": "Exploit-fork-flush rounds, 1 to 64. Default 3. Only on a fork_flush pin.",
+                            "maximum": 64,
                             "minimum": 1,
                             "type": "integer"
                           }
@@ -1262,8 +1262,8 @@
                             "type": "integer"
                           },
                           "rounds": {
-                            "description": "Exploit-fork-flush rounds, 1 to 16. Default 3. Only on a fork_flush pin.",
-                            "maximum": 16,
+                            "description": "Exploit-fork-flush rounds, 1 to 64. Default 3. Only on a fork_flush pin.",
+                            "maximum": 64,
                             "minimum": 1,
                             "type": "integer"
                           }

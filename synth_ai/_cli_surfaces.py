@@ -50,6 +50,7 @@ _RESOURCE_GROUPS = {
     ),
     "billing": (
         "balance",
+        "overview",
         "plans",
         "history",
         "statements",
@@ -268,6 +269,8 @@ async def _execute_billing(client: AsyncSynthClient, args: argparse.Namespace) -
     match args.resource_action:
         case None | "balance":
             return await client.billing.balance()
+        case "overview":
+            return await client.billing.overview()
         case "plans":
             return await client.billing.plans()
         case "history":
