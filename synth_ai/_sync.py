@@ -1111,6 +1111,7 @@ class ArtifactsClient:
         *,
         origin: ArtifactOrigin | str = ArtifactOrigin.AGENT,
         run_id: str | None = None,
+        files: Sequence[ArtifactBundleFile] | None = None,
         idempotency_key: str | None = None,
     ) -> HostedArtifact:
         return self._runner.call(
@@ -1122,6 +1123,7 @@ class ArtifactsClient:
                 summary,
                 origin=origin,
                 run_id=run_id,
+                files=files,
                 idempotency_key=idempotency_key,
             )
         )
@@ -1133,6 +1135,7 @@ class ArtifactsClient:
         summary: str,
         *,
         author_kind: AuthorKind | str | None = None,
+        files: Sequence[ArtifactBundleFile] | None = None,
         idempotency_key: str | None = None,
     ) -> HostedArtifact:
         return self._runner.call(
@@ -1141,6 +1144,7 @@ class ArtifactsClient:
                 content,
                 summary,
                 author_kind=author_kind,
+                files=files,
                 idempotency_key=idempotency_key,
             )
         )
@@ -1171,21 +1175,54 @@ class ArtifactsClient:
     def get_artifact(self, artifact_id: str) -> HostedArtifact:
         return self._runner.call(self._async.get_artifact(artifact_id))
 
+    def get_artifact_bytes(
+        self,
+        artifact_id: str,
+        *,
+        revision_id: str | None = None,
+        digest_sha256: str | None = None,
+        asset_path: str | None = None,
+    ) -> bytes:
+        return self._runner.call(
+            self._async.get_artifact_bytes(
+                artifact_id,
+                revision_id=revision_id,
+                digest_sha256=digest_sha256,
+                asset_path=asset_path,
+            )
+        )
+
     def get_artifact_content(
-        self, artifact_id: str, *, revision_id: str | None = None, digest_sha256: str | None = None
+        self,
+        artifact_id: str,
+        *,
+        revision_id: str | None = None,
+        digest_sha256: str | None = None,
+        asset_path: str | None = None,
     ) -> str:
         return self._runner.call(
             self._async.get_artifact_content(
-                artifact_id, revision_id=revision_id, digest_sha256=digest_sha256
+                artifact_id,
+                revision_id=revision_id,
+                digest_sha256=digest_sha256,
+                asset_path=asset_path,
             )
         )
 
     def get_artifact_content_inline(
-        self, artifact_id: str, *, revision_id: str | None = None, digest_sha256: str | None = None
+        self,
+        artifact_id: str,
+        *,
+        revision_id: str | None = None,
+        digest_sha256: str | None = None,
+        asset_path: str | None = None,
     ) -> McpOutputContent:
         return self._runner.call(
             self._async.get_artifact_content_inline(
-                artifact_id, revision_id=revision_id, digest_sha256=digest_sha256
+                artifact_id,
+                revision_id=revision_id,
+                digest_sha256=digest_sha256,
+                asset_path=asset_path,
             )
         )
 

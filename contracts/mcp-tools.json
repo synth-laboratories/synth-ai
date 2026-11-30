@@ -3526,6 +3526,35 @@
               "content": {
                 "type": "string"
               },
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content_b64": {
+                      "description": "Standard base64 encoding of the file bytes.",
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "path": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "media_type",
+                    "content_b64"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 62,
+                "type": "array"
+              },
               "kind": {
                 "enum": [
                   "html",
@@ -3627,6 +3656,35 @@
               "content": {
                 "type": "string"
               },
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content_b64": {
+                      "description": "Standard base64 encoding of the file bytes.",
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "path": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "media_type",
+                    "content_b64"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 62,
+                "type": "array"
+              },
               "summary": {
                 "type": "string"
               }
@@ -3656,11 +3714,15 @@
     },
     {
       "access": "scoped",
-      "description": "Download verified artifact revision bytes from object storage.",
+      "description": "Download verified artifact content or a declared bundle asset.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "artifact_id": {
+            "type": "string"
+          },
+          "asset_path": {
+            "maxLength": 256,
             "type": "string"
           },
           "digest_sha256": {

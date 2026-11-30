@@ -7,6 +7,7 @@ CLI, and canonical OpenAPI 1.43.0 MCP tool dispatch.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 from typing import TYPE_CHECKING
@@ -30,6 +31,7 @@ from synth_ai.mcp.research_dispatch import dispatch_research
 from synth_ai.mcp.server import call_tool
 from synth_ai.mcp.tools import TOOLS
 from synth_ai.research import (
+    ArtifactBundleFile,
     ArtifactsClient,
     ExperimentsClient,
     ReferenceSource,
@@ -49,6 +51,7 @@ def _digest(text: str) -> str:
 def _make_backend() -> httpx.MockTransport:
     artifacts: dict[str, dict[str, JsonValue]] = {}
     artifact_bodies: dict[tuple[str, str], str] = {}
+    artifact_assets: dict[tuple[str, str, str], bytes] = {}
     experiments: dict[str, dict[str, JsonValue]] = {}
     logs: list[dict[str, JsonValue]] = []
 
@@ -114,6 +117,10 @@ def _make_backend() -> httpx.MockTransport:
             }
             artifacts[art_id] = record
             artifact_bodies[(art_id, rev_id)] = body["content"]
+            for file in body.get("files", []):
+                artifact_assets[(art_id, rev_id, file["path"])] = base64.b64decode(
+                    file["content_b64"]
+                )
             return httpx.Response(201, json=record)
 
         if method == "POST" and path.startswith("/v1/artifacts/") and path.endswith("/revisions"):
@@ -151,11 +158,20 @@ def _make_backend() -> httpx.MockTransport:
             record["current_revision"] = next_num
             record["revisions"] = revisions
             artifact_bodies[(art_id, rev_id)] = body["content"]
+            for file in body.get("files", []):
+                artifact_assets[(art_id, rev_id, file["path"])] = base64.b64decode(
+                    file["content_b64"]
+                )
             return httpx.Response(200, json=record)
 
         if method == "GET" and path.startswith("/v1/artifacts/") and path.endswith("/content"):
             art_id = path.split("/")[3]
             rev_id = request.url.params.get("revision_id")
+            if asset_path := request.url.params.get("asset_path"):
+                asset = artifact_assets.get((art_id, rev_id or "", asset_path))
+                if asset is None:
+                    return problem(404, "not_found", "artifact asset not found")
+                return httpx.Response(200, content=asset, headers={"Content-Type": "text/plain"})
             if not rev_id and art_id in artifacts:
                 raw_revs = artifacts[art_id]["revisions"]
                 assert isinstance(raw_revs, list) and raw_revs
@@ -414,7 +430,14 @@ async def test_async_artifacts_experiments_and_research_logs_lifecycle() -> None
             assert created.current_revision == 1
             assert created.notebook_id == "nb_alpha"
             updated = await client.artifacts.update_artifact(
-                created.artifact_id, "<main>v2</main>", "add uncertainty bands"
+                created.artifact_id,
+                "<main>v2</main>",
+                "add uncertainty bands",
+                files=[
+                    ArtifactBundleFile(
+                        path="trace.bin", media_type="application/octet-stream", content_b64="/wA="
+                    )
+                ],
             )
             assert updated.current_revision == 2
             assert len(updated.revisions) == 2
@@ -426,6 +449,13 @@ async def test_async_artifacts_experiments_and_research_logs_lifecycle() -> None
                 digest_sha256=rev2.digest_sha256,
             )
             assert raw == "<main>v2</main>"
+            asset = await client.artifacts.get_artifact_bytes(
+                created.artifact_id,
+                revision_id=rev2.revision_id,
+                digest_sha256=hashlib.sha256(b"\xff\x00").hexdigest(),
+                asset_path="trace.bin",
+            )
+            assert asset == b"\xff\x00"
 
             inline = await client.artifacts.get_artifact_content_inline(
                 created.artifact_id,

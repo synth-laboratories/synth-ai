@@ -1310,33 +1310,6 @@ class ControlRef(WireModel):
     state: str
 
 
-class CreateHostedArtifactRequest(WireModel):
-    model_config = ConfigDict(
-        extra="forbid",
-        populate_by_name=True,
-        serialize_by_alias=True,
-        strict=True,
-        frozen=True,
-        allow_inf_nan=False,
-    )
-    notebook_id: str
-    run_id: str | None = None
-    title: str
-    kind: Annotated[
-        CreateHostedArtifactRequestKind,
-        BeforeValidator(enum_value(CreateHostedArtifactRequestKind)),
-    ]
-    origin: (
-        Annotated[
-            CreateHostedArtifactRequestOrigin,
-            BeforeValidator(enum_value(CreateHostedArtifactRequestOrigin)),
-        ]
-        | None
-    ) = None
-    content: str
-    summary: str
-
-
 class CreateResearchExperimentRequest(WireModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -1407,6 +1380,20 @@ class File(WireModel):
     size_bytes: Annotated[int, Field(ge=0)]
     digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
     created_at: str
+
+
+class HostedArtifactBundleFile(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    path: Annotated[str, Field(min_length=1, max_length=256)]
+    media_type: Annotated[str, Field(min_length=1, max_length=128)]
+    content_b64: str
 
 
 class HostedArtifactShareGrant(WireModel):
@@ -2994,26 +2981,6 @@ class TopologyParamBounds(WireModel):
     default: int
 
 
-class UpdateHostedArtifactRequest(WireModel):
-    model_config = ConfigDict(
-        extra="forbid",
-        populate_by_name=True,
-        serialize_by_alias=True,
-        strict=True,
-        frozen=True,
-        allow_inf_nan=False,
-    )
-    content: str
-    summary: str
-    author_kind: (
-        Annotated[
-            UpdateHostedArtifactRequestAuthorKind,
-            BeforeValidator(enum_value(UpdateHostedArtifactRequestAuthorKind)),
-        ]
-        | None
-    ) = None
-
-
 class UploadCreateRequest(WireModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -3402,6 +3369,34 @@ class CorrectResearchLogEntryRequest(WireModel):
     text: str
     sources: list[ResearchExactReference] | None = None
     artifact_ids: list[str] | None = None
+
+
+class CreateHostedArtifactRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    notebook_id: str
+    run_id: str | None = None
+    title: str
+    kind: Annotated[
+        CreateHostedArtifactRequestKind,
+        BeforeValidator(enum_value(CreateHostedArtifactRequestKind)),
+    ]
+    origin: (
+        Annotated[
+            CreateHostedArtifactRequestOrigin,
+            BeforeValidator(enum_value(CreateHostedArtifactRequestOrigin)),
+        ]
+        | None
+    ) = None
+    content: str
+    summary: str
+    files: Annotated[list[HostedArtifactBundleFile], Field(max_length=62)] | None = None
 
 
 class CreditPack(WireModel):
@@ -4809,6 +4804,27 @@ class UpdateApiKeyRequest(WireModel):
     ]
     expected_version: Annotated[int, Field(ge=1)]
     name: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+
+
+class UpdateHostedArtifactRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    content: str
+    summary: str
+    author_kind: (
+        Annotated[
+            UpdateHostedArtifactRequestAuthorKind,
+            BeforeValidator(enum_value(UpdateHostedArtifactRequestAuthorKind)),
+        ]
+        | None
+    ) = None
+    files: Annotated[list[HostedArtifactBundleFile], Field(max_length=62)] | None = None
 
 
 class Upload(WireModel):
@@ -6456,11 +6472,11 @@ MODELS: dict[str, type[BaseModel]] = {
     "BudgetFloor": BudgetFloor,
     "ChargeUsageUnits": ChargeUsageUnits,
     "ControlRef": ControlRef,
-    "CreateHostedArtifactRequest": CreateHostedArtifactRequest,
     "CreateResearchExperimentRequest": CreateResearchExperimentRequest,
     "Exclude": Exclude,
     "Family": Family,
     "File": File,
+    "HostedArtifactBundleFile": HostedArtifactBundleFile,
     "HostedArtifactShareGrant": HostedArtifactShareGrant,
     "InitResearchLogRequest": InitResearchLogRequest,
     "InputFile": InputFile,
@@ -6553,7 +6569,6 @@ MODELS: dict[str, type[BaseModel]] = {
     "TermsAcceptance": TermsAcceptance,
     "TermsAcceptanceRequest": TermsAcceptanceRequest,
     "TopologyParamBounds": TopologyParamBounds,
-    "UpdateHostedArtifactRequest": UpdateHostedArtifactRequest,
     "UploadCreateRequest": UploadCreateRequest,
     "UploadFileRequest": UploadFileRequest,
     "UploadGrant": UploadGrant,
@@ -6575,6 +6590,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "CheckoutRequest": CheckoutRequest,
     "CheckoutSession": CheckoutSession,
     "CorrectResearchLogEntryRequest": CorrectResearchLogEntryRequest,
+    "CreateHostedArtifactRequest": CreateHostedArtifactRequest,
     "CreditPack": CreditPack,
     "CustomCreditBounds": CustomCreditBounds,
     "FilePage": FilePage,
@@ -6644,6 +6660,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "SubscriptionChangePreview": SubscriptionChangePreview,
     "TopologyCatalogEntry": TopologyCatalogEntry,
     "UpdateApiKeyRequest": UpdateApiKeyRequest,
+    "UpdateHostedArtifactRequest": UpdateHostedArtifactRequest,
     "Upload": Upload,
     "UsageDayBucket": UsageDayBucket,
     "UsageKeyBucket": UsageKeyBucket,

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from ._generated.models import (
     HostedArtifact,
+    HostedArtifactBundleFile,
     HostedArtifactKind,
     HostedArtifactList,
     HostedArtifactOrigin,
@@ -68,6 +69,7 @@ ExactReference = ResearchExactReference
 ArtifactRevision = HostedArtifactRevision
 ArtifactShareGrant = HostedArtifactShareGrant
 ArtifactList = HostedArtifactList
+ArtifactBundleFile = HostedArtifactBundleFile
 TrialMeasurement = ResearchTrialMeasurement
 TrialScore = ResearchTrialScore
 TrialCharge = ResearchTrialCharge
@@ -77,6 +79,7 @@ ExperimentList = ResearchExperimentList
 ResearchLogPage = ResearchLogEntryList
 
 __all__ = [
+    "ArtifactBundleFile",
     "ArtifactByteState",
     "ArtifactKind",
     "ArtifactList",
@@ -160,6 +163,7 @@ class AsyncArtifacts:
         *,
         origin: ArtifactOrigin | str = ArtifactOrigin.AGENT,
         run_id: str | None = None,
+        files: Sequence[ArtifactBundleFile] | None = None,
         idempotency_key: str | None = None,
     ) -> HostedArtifact:
         """Create a versioned interactive artifact (`v1`) for a notebook or run."""
@@ -173,6 +177,8 @@ class AsyncArtifacts:
         }
         if run_id is not None:
             payload["run_id"] = run_id
+        if files is not None:
+            payload["files"] = [file.model_dump(mode="json") for file in files]
         return await self._transport.request(
             "createArtifact",
             HostedArtifact,
@@ -187,12 +193,15 @@ class AsyncArtifacts:
         summary: str,
         *,
         author_kind: AuthorKind | str | None = None,
+        files: Sequence[ArtifactBundleFile] | None = None,
         idempotency_key: str | None = None,
     ) -> HostedArtifact:
         """Append a new immutable revision (`v2`, `v3`, ...) to an existing artifact."""
         payload: dict[str, JsonValue] = {"content": content, "summary": summary}
         if author_kind is not None:
             payload["author_kind"] = AuthorKind(author_kind).value
+        if files is not None:
+            payload["files"] = [file.model_dump(mode="json") for file in files]
         return await self._transport.request(
             "updateArtifact",
             HostedArtifact,
@@ -246,21 +255,39 @@ class AsyncArtifacts:
             verify_sha256(raw, digest_sha256, label="artifact")
         return raw
 
+    async def get_artifact_bytes(
+        self,
+        artifact_id: str,
+        *,
+        revision_id: str | None = None,
+        digest_sha256: str | None = None,
+        asset_path: str | None = None,
+    ) -> bytes:
+        """Fetch the entry point or an attachment at a logical path for an exact revision."""
+        return self._verified_artifact_bytes(
+            await self._transport.invoke(
+                "getArtifactContent",
+                path={"artifact_id": artifact_id},
+                query={
+                    "revision_id": revision_id,
+                    "digest_sha256": digest_sha256,
+                    "asset_path": asset_path,
+                },
+            ),
+            digest_sha256,
+        )
+
     async def get_artifact_content(
         self,
         artifact_id: str,
         *,
         revision_id: str | None = None,
         digest_sha256: str | None = None,
+        asset_path: str | None = None,
     ) -> str:
-        """Fetch the verified UTF-8 source payload for an artifact revision."""
-        raw = self._verified_artifact_bytes(
-            await self._transport.invoke(
-                "getArtifactContent",
-                path={"artifact_id": artifact_id},
-                query={"revision_id": revision_id, "digest_sha256": digest_sha256},
-            ),
-            digest_sha256,
+        """Fetch verified UTF-8 artifact content."""
+        raw = await self.get_artifact_bytes(
+            artifact_id, revision_id=revision_id, digest_sha256=digest_sha256, asset_path=asset_path
         )
         try:
             return raw.decode("utf-8", errors="strict")
@@ -273,15 +300,11 @@ class AsyncArtifacts:
         *,
         revision_id: str | None = None,
         digest_sha256: str | None = None,
+        asset_path: str | None = None,
     ) -> McpOutputContent:
         """Fetch an artifact revision payload as the contract's McpOutputContent."""
-        raw = self._verified_artifact_bytes(
-            await self._transport.invoke(
-                "getArtifactContent",
-                path={"artifact_id": artifact_id},
-                query={"revision_id": revision_id, "digest_sha256": digest_sha256},
-            ),
-            digest_sha256,
+        raw = await self.get_artifact_bytes(
+            artifact_id, revision_id=revision_id, digest_sha256=digest_sha256, asset_path=asset_path
         )
         return inline_content(raw, "text/plain; charset=utf-8")
 
