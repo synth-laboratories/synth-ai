@@ -111,6 +111,7 @@ from .artifactory import (
 from .billing import AsyncBilling
 from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead
 from .research import (
+    ArtifactBundleFile,
     ArtifactKind,
     ArtifactList,
     ArtifactOrigin,

@@ -31,6 +31,7 @@ def generate() -> str:
         " ArtifactoryPayload, AsyncArtifactory, AsyncNotebooks)",
         "from .billing import AsyncBilling",
         "from .research import (",
+        "    ArtifactBundleFile,",
         "    ArtifactKind,",
         "    ArtifactList,",
         "    ArtifactOrigin,",

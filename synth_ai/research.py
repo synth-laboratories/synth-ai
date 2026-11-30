@@ -303,8 +303,17 @@ class AsyncArtifacts:
         asset_path: str | None = None,
     ) -> McpOutputContent:
         """Fetch an artifact revision payload as the contract's McpOutputContent."""
-        raw = await self.get_artifact_bytes(
-            artifact_id, revision_id=revision_id, digest_sha256=digest_sha256, asset_path=asset_path
+        raw = self._verified_artifact_bytes(
+            await self._transport.invoke(
+                "getArtifactContent",
+                path={"artifact_id": artifact_id},
+                query={
+                    "revision_id": revision_id,
+                    "digest_sha256": digest_sha256,
+                    "asset_path": asset_path,
+                },
+            ),
+            digest_sha256,
         )
         return inline_content(raw, "text/plain; charset=utf-8")
 
