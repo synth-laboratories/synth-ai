@@ -6,7 +6,20 @@ from typing import assert_type
 
 from pydantic import JsonValue
 
-from synth_ai import AsyncSynthClient, CompletionMilestone, RunState, SynthClient
+from synth_ai import (
+    AsyncSynthClient,
+    BundleMount,
+    CompletionMilestone,
+    CredentialPurpose,
+    Image,
+    RegistryCredential,
+    RunState,
+    SandboxEnvironmentImage,
+    SandboxVolume,
+    SynthClient,
+    Volume,
+    VolumeMount,
+)
 from synth_ai._generated.models import Balance, File, RunEvent, RunSnapshot
 from synth_ai.diagnostics import OperationDiagnostic
 from synth_ai.errors import WaitTimeoutError
@@ -78,3 +91,33 @@ async def typed_iterators(client: AsyncSynthClient) -> None:
         assert_type(snapshot, RunSnapshot)
     async for file in client.swarms.iter_files():
         assert_type(file, File)
+
+
+async def sandbox_primitives_contract(
+    async_client: AsyncSynthClient, sync_client: SynthClient
+) -> None:
+    img = (
+        Image.from_base("ubuntu:24.04")
+        .apt_install("git")
+        .pip_install("numpy==2.1.3")
+        .uv_install("pytest==8.3.4")
+        .add_bundle("art_1", "rev_1", "/workspace/data")
+        .run_commands("python3 --version")
+        .env({"ALPHA": "1"})
+    )
+    assert_type(img, Image)
+    assert_type(await img.build(async_client), SandboxEnvironmentImage)
+    assert_type(
+        await async_client.registry_credentials.create_registry_pull("ghcr", "robot", "pw"),
+        RegistryCredential,
+    )
+    assert_type(
+        (
+            await async_client.registry_credentials.list(purpose=CredentialPurpose.REGISTRY_PULL)
+        ).items,
+        list[RegistryCredential],
+    )
+    vol = await Volume.create(async_client, "scratch")
+    assert_type(vol.mount("/data", read_only=True), VolumeMount)
+    assert_type(BundleMount.from_artifact("art_1", "rev_1", "/opt/data"), BundleMount)
+    assert_type(sync_client.volumes.create("sync-scratch"), SandboxVolume)

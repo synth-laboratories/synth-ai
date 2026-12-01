@@ -105,3 +105,15 @@ Generated from the pinned public OpenAPI and hosted catalog.
 | swarms_artifactory_record_get | getArtifactoryRecord | swarms:read |
 | swarms_artifactory_record_revise | reviseArtifactoryRecord | swarms:write |
 | swarms_run_review | getRunReview | swarms:read |
+| swarms_registry_credential_create | createRegistryCredential | swarms:write |
+| swarms_registry_credentials_list | listRegistryCredentials | swarms:read |
+| swarms_registry_credential_revoke | revokeRegistryCredential | swarms:write |
+| swarms_image_create | createSandboxImage | swarms:write |
+| swarms_images_list | listSandboxImages | swarms:read |
+| swarms_image_get | getSandboxImage | swarms:read |
+| swarms_image_delete | deleteSandboxImage | swarms:write |
+| swarms_volume_create | createSandboxVolume | swarms:write |
+| swarms_volumes_list | listSandboxVolumes | swarms:read |
+| swarms_volume_get | getSandboxVolume | swarms:read |
+| swarms_volume_delete | deleteSandboxVolume | swarms:write |
+| swarms_volume_snapshot_create | createSandboxVolumeSnapshot | swarms:write |

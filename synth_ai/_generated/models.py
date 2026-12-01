@@ -155,6 +155,18 @@ class CreateHostedArtifactRequestOrigin(StrEnum):
     HUMAN = "human"
 
 
+class CredentialPurpose(StrEnum):
+    REGISTRY_PULL = "registry_pull"
+    BUCKET_MOUNT = "bucket_mount"
+    SANDBOX_ENV = "sandbox_env"
+    OUTBOUND_HEADER = "outbound_header"
+
+
+class CredentialStatus(StrEnum):
+    ACTIVE = "active"
+    REVOKED = "revoked"
+
+
 class GuidanceCoverageItemPriority(StrEnum):
     MUST = "must"
     SHOULD = "should"
@@ -203,6 +215,30 @@ class HostedArtifactRevisionByteState(StrEnum):
 class HostedArtifactShareGrantScope(StrEnum):
     ORG = "org"
     LINK = "link"
+
+
+class ImageDefinitionKind(StrEnum):
+    LAYERS = "layers"
+    DOCKERFILE_ARTIFACT = "dockerfile_artifact"
+    REGISTRY_REF = "registry_ref"
+
+
+class ImageLayerKind(StrEnum):
+    APT_INSTALL = "apt_install"
+    PIP_INSTALL = "pip_install"
+    UV_INSTALL = "uv_install"
+    ADD_BUNDLE = "add_bundle"
+    RUN_COMMANDS = "run_commands"
+    ENV = "env"
+
+
+class ImagePlatform(StrEnum):
+    LINUX_AMD64 = "linux/amd64"
+    LINUX_ARM64 = "linux/arm64"
+
+
+class ImageVisibility(StrEnum):
+    PRIVATE = "private"
 
 
 class LaunchChoiceExclusionCause(StrEnum):
@@ -432,6 +468,18 @@ class RefundDetailRefundCause(StrEnum):
     RUN_FAILED = "run_failed"
     RUN_EXPIRED = "run_expired"
     LAUNCH_FAILED = "launch_failed"
+
+
+class RegistryAuthScheme(StrEnum):
+    OCI_BASIC = "oci_basic"
+    AWS_ECR_IAM = "aws_ecr_iam"
+    AWS_ECR_OIDC = "aws_ecr_oidc"
+    GCP_ARTIFACT_SA = "gcp_artifact_sa"
+    S3_STATIC = "s3_static"
+    S3_OIDC = "s3_oidc"
+    GCS_HMAC = "gcs_hmac"
+    ENV_MAP = "env_map"
+    HTTP_HEADERS = "http_headers"
 
 
 class ResearchArtifactEventPayloadAuthorKind(StrEnum):
@@ -1025,6 +1073,14 @@ class RunWaitOutcome(StrEnum):
     PAUSED = "paused"
 
 
+class SandboxEnvironmentImageStatus(StrEnum):
+    PENDING = "pending"
+    BUILDING = "building"
+    READY = "ready"
+    FAILED = "failed"
+    DELETED = "deleted"
+
+
 class SandboxImageStatus(StrEnum):
     PENDING = "pending"
     RESOLVED = "resolved"
@@ -1055,6 +1111,20 @@ class SandboxProfileDomicile(StrEnum):
 class SandboxProfileGpuKind(StrEnum):
     T4 = "t4"
     L4 = "l4"
+
+
+class SandboxVolumeKind(StrEnum):
+    PERSISTENT = "persistent"
+    BUNDLE_CACHE = "bundle_cache"
+    BYO_BUCKET = "byo_bucket"
+
+
+class SandboxVolumeStatus(StrEnum):
+    CREATING = "creating"
+    READY = "ready"
+    COMMITTING = "committing"
+    DELETING = "deleting"
+    DELETED = "deleted"
 
 
 class Scope(StrEnum):
@@ -1137,6 +1207,17 @@ class UsageRecordSessionKind(StrEnum):
     RUN = "run"
     SESSION = "session"
     UNKNOWN = "unknown"
+
+
+class VolumeLifecycleClass(StrEnum):
+    PREPARATION = "preparation"
+    SANDBOX = "sandbox"
+    RETAINED_ARTIFACT = "retained_artifact"
+
+
+class VolumeShareScope(StrEnum):
+    ORG = "org"
+    LINK = "link"
 
 
 class AccountTerms(WireModel):
@@ -2301,6 +2382,9 @@ class RefundDetailRunUsage1(WireModel):
     compute: dict[str, dict[str, JsonValue]] | None = None
 
 
+RegistryCredentialId: TypeAlias = Annotated[str, Field(pattern="^sec_[a-z0-9]{20,48}$")]
+
+
 class ResearchArtifactEventPayload(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -3176,6 +3260,9 @@ class RunTask(WireModel):
     state: str
 
 
+SandboxEnvironmentImageId: TypeAlias = Annotated[str, Field(pattern="^img_[a-z0-9]{20,48}$")]
+
+
 class SandboxImage(WireModel):
     model_config = ConfigDict(
         extra="allow",
@@ -3241,6 +3328,9 @@ class SandboxProfile(WireModel):
         | None
     ) = None
     gpu_count: Annotated[int, Field(ge=1)] | None = None
+
+
+SandboxVolumeId: TypeAlias = Annotated[str, Field(pattern="^vol_[a-z0-9]{20,64}$")]
 
 
 class SelectionFile(WireModel):
@@ -3514,6 +3604,20 @@ class UsageMeter(WireModel):
     kind: str
     quantity: int
     unit: str
+
+
+class VolumeSnapshotFileInput(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    path: Annotated[str, Field(min_length=1, max_length=512)]
+    media_type: str | None = None
+    content_b64: str
 
 
 class ActorLimitsProgress(WireModel):
@@ -3834,6 +3938,69 @@ class CreateHostedArtifactRequest(WireModel):
     files: Annotated[list[HostedArtifactBundleFile], Field(max_length=62)] | None = None
 
 
+class CreateRegistryCredentialRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    name: Annotated[str, Field(min_length=1, max_length=128)]
+    purpose: Annotated[CredentialPurpose, BeforeValidator(enum_value(CredentialPurpose))]
+    auth_scheme: Annotated[RegistryAuthScheme, BeforeValidator(enum_value(RegistryAuthScheme))]
+    allowed_hosts: Annotated[list[str], Field(max_length=32)] | None = None
+    allowed_repo_prefix: Annotated[str, Field(max_length=256)] | None = None
+    secret_payload: dict[str, str]
+
+
+class CreateSandboxVolumeRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    run_id: RunId | None = None
+    name: Annotated[str, Field(min_length=1, max_length=128)]
+    kind: Annotated[SandboxVolumeKind, BeforeValidator(enum_value(SandboxVolumeKind))] | None = None
+    quota_bytes: Annotated[int, Field(ge=1)] | None = None
+    lifecycle_class: (
+        Annotated[VolumeLifecycleClass, BeforeValidator(enum_value(VolumeLifecycleClass))] | None
+    ) = None
+    authorized_writers: list[str] | None = None
+    bucket_name: Annotated[str, Field(max_length=255)] | None = None
+    bucket_endpoint_url: Annotated[str, Field(max_length=512)] | None = None
+    bucket_key_prefix: Annotated[str, Field(max_length=512)] | None = None
+    bucket_credential_id: RegistryCredentialId | None = None
+    oidc_auth_role_arn: Annotated[str, Field(max_length=256)] | None = None
+    expires_at: str | None = None
+
+
+class CreateSandboxVolumeSnapshotRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    name: Annotated[str, Field(max_length=128)] | None = None
+    expected_revision: Annotated[int, Field(ge=0)] | None = None
+    require_digest: bool | None = None
+    share_scope: (
+        Annotated[VolumeShareScope, BeforeValidator(enum_value(VolumeShareScope))] | None
+    ) = None
+    files: list[VolumeSnapshotFileInput] | None = None
+
+
 class CreditPack(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -3921,6 +4088,26 @@ class HostedArtifactRevision(WireModel):
         BeforeValidator(enum_value(HostedArtifactRevisionByteState)),
     ]
     provenance: ResearchExactReference
+
+
+class ImageLayer(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    kind: Annotated[ImageLayerKind, BeforeValidator(enum_value(ImageLayerKind))]
+    packages: list[str] | None = None
+    artifact_id: str | None = None
+    revision_id: str | None = None
+    publication_id: str | None = None
+    manifest_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+    mount_path: str | None = None
+    commands: list[str] | None = None
+    vars: dict[str, str] | None = None
 
 
 class IncludedAllowance(WireModel):
@@ -4392,6 +4579,29 @@ class RefundDetail(WireModel):
     held: Money
     charged: Money
     refunded: Money
+
+
+class RegistryCredential(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    id: RegistryCredentialId
+    name: str
+    purpose: Annotated[CredentialPurpose, BeforeValidator(enum_value(CredentialPurpose))]
+    auth_scheme: Annotated[RegistryAuthScheme, BeforeValidator(enum_value(RegistryAuthScheme))]
+    allowed_hosts: list[str]
+    allowed_repo_prefix: str | None = None
+    key_version: str
+    aad_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")]
+    status: Annotated[CredentialStatus, BeforeValidator(enum_value(CredentialStatus))]
+    created_at: str
+    updated_at: str
+    revoked_at: str | None = None
 
 
 class ResearchLogEntry(WireModel):
@@ -5217,6 +5427,70 @@ class RunUsage(WireModel):
     model_time_ms: Annotated[int, Field(ge=0)]
 
 
+class SandboxVolume(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    volume_id: SandboxVolumeId
+    run_id: RunId | None = None
+    name: str
+    kind: Annotated[SandboxVolumeKind, BeforeValidator(enum_value(SandboxVolumeKind))]
+    status: Annotated[SandboxVolumeStatus, BeforeValidator(enum_value(SandboxVolumeStatus))]
+    quota_bytes: Annotated[int, Field(ge=1)]
+    used_bytes: Annotated[int, Field(ge=0)]
+    fence_version: Annotated[int, Field(ge=1)]
+    current_revision: Annotated[int, Field(ge=0)]
+    last_content_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+    last_snapshot_id: str | None = None
+    last_snapshot_publication_id: str | None = None
+    last_snapshot_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+    lifecycle_class: Annotated[
+        VolumeLifecycleClass, BeforeValidator(enum_value(VolumeLifecycleClass))
+    ]
+    bucket_name: str | None = None
+    bucket_endpoint_url: str | None = None
+    bucket_key_prefix: str | None = None
+    bucket_credential_id: RegistryCredentialId | None = None
+    oidc_auth_role_arn: str | None = None
+    expires_at: str | None = None
+    created_at: str
+    updated_at: str
+    deleted_at: str | None = None
+
+
+class SandboxVolumeSnapshot(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    snapshot_id: Annotated[str, Field(pattern="^volsnp_[0-9a-f]{64}$")]
+    volume_id: SandboxVolumeId
+    run_id: RunId | None = None
+    volume_revision: Annotated[int, Field(ge=0)]
+    volume_content_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    used_bytes: Annotated[int, Field(ge=0)]
+    artifact_id: str
+    collection_id: str
+    publication_id: str
+    publication_revision: Annotated[int, Field(ge=1)]
+    manifest_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    share_id: str | None = None
+    lifecycle_class: Annotated[
+        VolumeLifecycleClass, BeforeValidator(enum_value(VolumeLifecycleClass))
+    ]
+    retained_after_teardown: bool
+    created_at: str
+
+
 class SelectionCandidate(WireModel):
     model_config = ConfigDict(
         extra="allow",
@@ -5647,6 +5921,38 @@ class CreateArtifactoryRecordRequest(WireModel):
     finding: ArtifactoryFinding | None = None
 
 
+class CreateSandboxEnvironmentImageRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    name: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    definition_kind: Annotated[
+        ImageDefinitionKind, BeforeValidator(enum_value(ImageDefinitionKind))
+    ]
+    platform: Annotated[ImagePlatform, BeforeValidator(enum_value(ImagePlatform))] | None = None
+    visibility: Annotated[ImageVisibility, BeforeValidator(enum_value(ImageVisibility))] | None = (
+        None
+    )
+    base_image_ref: Annotated[str, Field(max_length=512)] | None = None
+    base_image_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+    image_ref: Annotated[str, Field(max_length=512)] | None = None
+    expected_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+    require_immutable_pin: bool | None = None
+    spec_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+    registry_credential_id: RegistryCredentialId | None = None
+    source_publication_id: str | None = None
+    source_manifest_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+    dockerfile_path: Annotated[str, Field(max_length=256)] | None = None
+    build_args: dict[str, str] | None = None
+    layers: list[ImageLayer] | None = None
+
+
 class FamilyList(WireModel):
     model_config = ConfigDict(
         extra="allow",
@@ -5788,6 +6094,20 @@ class ProfileOverrideReadback(WireModel):
     )
     requested: ProfileOverrides
     resolution: OverrideResolution
+
+
+class RegistryCredentialPage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[RegistryCredential]
+    next_cursor: str | None = None
+    has_more: bool
 
 
 class ResearchLogEntryList(WireModel):
@@ -6298,6 +6618,61 @@ class RunSelection(WireModel):
     ]
     incumbent: SelectionCandidate | None
     evaluated: list[SelectionCandidate]
+
+
+class SandboxEnvironmentImage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    id: SandboxEnvironmentImageId
+    name: str | None = None
+    spec_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")]
+    definition_kind: Annotated[
+        ImageDefinitionKind, BeforeValidator(enum_value(ImageDefinitionKind))
+    ]
+    platform: Annotated[ImagePlatform, BeforeValidator(enum_value(ImagePlatform))]
+    visibility: Annotated[ImageVisibility, BeforeValidator(enum_value(ImageVisibility))]
+    base_image_ref: str | None = None
+    base_image_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+    layers: list[ImageLayer]
+    source_publication_id: str | None = None
+    source_manifest_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+    dockerfile_path: str | None = None
+    registry_credential_id: RegistryCredentialId | None = None
+    status: Annotated[
+        SandboxEnvironmentImageStatus, BeforeValidator(enum_value(SandboxEnvironmentImageStatus))
+    ]
+    failure_code: str | None = None
+    oci_repository: str | None = None
+    resolved_image_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+    modal_image_id: str | None = None
+    size_bytes: Annotated[int, Field(ge=0)] | None = None
+    build_duration_ms: Annotated[int, Field(ge=0)] | None = None
+    gc_pinned: bool
+    cache_hit: bool | None = None
+    last_used_at: str
+    created_at: str
+    updated_at: str
+    deleted_at: str | None = None
+
+
+class SandboxVolumePage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[SandboxVolume]
+    next_cursor: str | None = None
+    has_more: bool
 
 
 class UsageRecordPage(WireModel):
@@ -6897,6 +7272,20 @@ class RunSnapshot(WireModel):
         return self.result_available
 
 
+class SandboxEnvironmentImagePage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[SandboxEnvironmentImage]
+    next_cursor: str | None = None
+    has_more: bool
+
+
 class UsageSummary(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -7330,6 +7719,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "UsageExport": UsageExport,
     "UsageExportRequest": UsageExportRequest,
     "UsageMeter": UsageMeter,
+    "VolumeSnapshotFileInput": VolumeSnapshotFileInput,
     "ActorLimitsProgress": ActorLimitsProgress,
     "ApiKey": ApiKey,
     "ApiVersionInfo": ApiVersionInfo,
@@ -7346,11 +7736,15 @@ MODELS: dict[str, type[BaseModel]] = {
     "CheckoutSession": CheckoutSession,
     "CorrectResearchLogEntryRequest": CorrectResearchLogEntryRequest,
     "CreateHostedArtifactRequest": CreateHostedArtifactRequest,
+    "CreateRegistryCredentialRequest": CreateRegistryCredentialRequest,
+    "CreateSandboxVolumeRequest": CreateSandboxVolumeRequest,
+    "CreateSandboxVolumeSnapshotRequest": CreateSandboxVolumeSnapshotRequest,
     "CreditPack": CreditPack,
     "CustomCreditBounds": CustomCreditBounds,
     "FilePage": FilePage,
     "HostedArtifactDiff": HostedArtifactDiff,
     "HostedArtifactRevision": HostedArtifactRevision,
+    "ImageLayer": ImageLayer,
     "IncludedAllowance": IncludedAllowance,
     "LaunchChoiceInference": LaunchChoiceInference,
     "LaunchChoiceSandboxOptionsItem": LaunchChoiceSandboxOptionsItem,
@@ -7375,6 +7769,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "PromoRedemption": PromoRedemption,
     "PromotionalGrant": PromotionalGrant,
     "RefundDetail": RefundDetail,
+    "RegistryCredential": RegistryCredential,
     "ResearchLogEntry": ResearchLogEntry,
     "ResearchTrialCharge": ResearchTrialCharge,
     "ResearchTrialScore": ResearchTrialScore,
@@ -7412,6 +7807,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunTaskPage": RunTaskPage,
     "RunTimings": RunTimings,
     "RunUsage": RunUsage,
+    "SandboxVolume": SandboxVolume,
+    "SandboxVolumeSnapshot": SandboxVolumeSnapshot,
     "SelectionCandidate": SelectionCandidate,
     "SendRunMessage": SendRunMessage,
     "SetSpendAlertsRequest": SetSpendAlertsRequest,
@@ -7435,6 +7832,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "BillingHistoryEntry": BillingHistoryEntry,
     "BillingStatementPage": BillingStatementPage,
     "CreateArtifactoryRecordRequest": CreateArtifactoryRecordRequest,
+    "CreateSandboxEnvironmentImageRequest": CreateSandboxEnvironmentImageRequest,
     "FamilyList": FamilyList,
     "FundingSummary": FundingSummary,
     "HostedArtifact": HostedArtifact,
@@ -7443,6 +7841,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "OutputPage": OutputPage,
     "PlanCatalog": PlanCatalog,
     "ProfileOverrideReadback": ProfileOverrideReadback,
+    "RegistryCredentialPage": RegistryCredentialPage,
     "ResearchLogEntryList": ResearchLogEntryList,
     "ResearchTrialRecord": ResearchTrialRecord,
     "ReviseArtifactoryRecordRequest": ReviseArtifactoryRecordRequest,
@@ -7463,6 +7862,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunReportSandbox": RunReportSandbox,
     "RunSandboxes": RunSandboxes,
     "RunSelection": RunSelection,
+    "SandboxEnvironmentImage": SandboxEnvironmentImage,
+    "SandboxVolumePage": SandboxVolumePage,
     "UsageRecordPage": UsageRecordPage,
     "UsageSummaryBySource": UsageSummaryBySource,
     "ArtifactoryRecord": ArtifactoryRecord,
@@ -7488,6 +7889,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunQuestionReplyReceipt": RunQuestionReplyReceipt,
     "RunReward": RunReward,
     "RunSnapshot": RunSnapshot,
+    "SandboxEnvironmentImagePage": SandboxEnvironmentImagePage,
     "UsageSummary": UsageSummary,
     "ArtifactoryRecordList": ArtifactoryRecordList,
     "BillingOverview": BillingOverview,

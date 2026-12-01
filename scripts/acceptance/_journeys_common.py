@@ -100,6 +100,7 @@ MATRIX_BODIES: Mapping[str, Mapping[str, JsonValue]] = {
         "hypothesis": {"statement": "Tenant-isolation fixture probe."},
     },
     "reviseArtifactoryRecord": {"summary": "Tenant-isolation fixture probe."},
+    "createSandboxVolumeSnapshot": {"name": "Tenant-isolation snapshot probe."},
 }
 
 

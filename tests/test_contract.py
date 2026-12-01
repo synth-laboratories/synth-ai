@@ -100,8 +100,8 @@ def test_generated_mcp_name_scope_and_argument_parity():
     hosted = json.loads((ROOT / "contracts/mcp-tools.json").read_text())
     by_name = {tool["name"]: tool for tool in TOOLS}
     assert (
-        len(by_name) == len(hosted["tools"]) == 101
-    )  # 1.47.0 f70b0f85 adds diffArtifact (swarms_artifact_diff)
+        len(by_name) == len(hosted["tools"]) == 113
+    )  # 1.47.0 + sandbox primitives adds 12 ops (registry-credentials, images, volumes)
     assert {
         "swarms_run_pause",
         "swarms_run_resume",

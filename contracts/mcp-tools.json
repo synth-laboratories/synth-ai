@@ -5555,6 +5555,629 @@
       "name": "swarms_run_review",
       "operationId": "getRunReview",
       "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Store a purpose-typed, envelope-encrypted credential without returning secret material.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "allowed_hosts": {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 32,
+                "type": "array"
+              },
+              "allowed_repo_prefix": {
+                "maxLength": 256,
+                "type": "string"
+              },
+              "auth_scheme": {
+                "enum": [
+                  "oci_basic",
+                  "aws_ecr_iam",
+                  "aws_ecr_oidc",
+                  "gcp_artifact_sa",
+                  "s3_static",
+                  "s3_oidc",
+                  "gcs_hmac",
+                  "env_map",
+                  "http_headers"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "operation_id": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "purpose": {
+                "enum": [
+                  "registry_pull",
+                  "bucket_mount",
+                  "sandbox_env",
+                  "outbound_header"
+                ],
+                "type": "string"
+              },
+              "secret_payload": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "name",
+              "purpose",
+              "auth_scheme",
+              "secret_payload"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_registry_credential_create",
+      "operationId": "createRegistryCredential",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "List active encrypted credentials for the caller's organization without secret material.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "purpose": {
+            "enum": [
+              "registry_pull",
+              "bucket_mount",
+              "sandbox_env",
+              "outbound_header"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "swarms_registry_credentials_list",
+      "operationId": "listRegistryCredentials",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Revoke an organization credential so it can no longer be resolved or bound.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "credential_id": {
+            "pattern": "^sec_[a-z0-9]{20,48}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_registry_credential_revoke",
+      "operationId": "revokeRegistryCredential",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Register an immutable external registry image or queue a private layered image build.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "base_image_digest": {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "base_image_ref": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "build_args": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "definition_kind": {
+                "enum": [
+                  "layers",
+                  "dockerfile_artifact",
+                  "registry_ref"
+                ],
+                "type": "string"
+              },
+              "dockerfile_path": {
+                "maxLength": 256,
+                "type": "string"
+              },
+              "expected_digest": {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "image_ref": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "layers": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "artifact_id": {
+                      "type": "string"
+                    },
+                    "commands": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "kind": {
+                      "enum": [
+                        "apt_install",
+                        "pip_install",
+                        "uv_install",
+                        "add_bundle",
+                        "run_commands",
+                        "env"
+                      ],
+                      "type": "string"
+                    },
+                    "manifest_digest": {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    "mount_path": {
+                      "type": "string"
+                    },
+                    "packages": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "publication_id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "revision_id": {
+                      "type": "string"
+                    },
+                    "vars": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "name": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "operation_id": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "platform": {
+                "enum": [
+                  "linux/amd64",
+                  "linux/arm64"
+                ],
+                "type": "string"
+              },
+              "registry_credential_id": {
+                "pattern": "^sec_[a-z0-9]{20,48}$",
+                "type": "string"
+              },
+              "require_immutable_pin": {
+                "type": "boolean"
+              },
+              "source_manifest_digest": {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "source_publication_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "spec_digest": {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "visibility": {
+                "enum": [
+                  "private"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "definition_kind"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_image_create",
+      "operationId": "createSandboxImage",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "List private sandbox images owned by the caller's organization.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "building",
+              "ready",
+              "failed",
+              "deleted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "swarms_images_list",
+      "operationId": "listSandboxImages",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Read one private sandbox image owned by the caller's organization.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "image_id": {
+            "pattern": "^img_[a-z0-9]{20,48}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_image_get",
+      "operationId": "getSandboxImage",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Soft-delete a private sandbox image when no running sandbox references it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "image_id": {
+            "pattern": "^img_[a-z0-9]{20,48}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_image_delete",
+      "operationId": "deleteSandboxImage",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Create a tenant-isolated persistent or external BYO-bucket volume.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "authorized_writers": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "bucket_credential_id": {
+                "pattern": "^sec_[a-z0-9]{20,48}$",
+                "type": "string"
+              },
+              "bucket_endpoint_url": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "bucket_key_prefix": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "bucket_name": {
+                "maxLength": 255,
+                "type": "string"
+              },
+              "expires_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "persistent",
+                  "bundle_cache",
+                  "byo_bucket"
+                ],
+                "type": "string"
+              },
+              "lifecycle_class": {
+                "enum": [
+                  "preparation",
+                  "sandbox",
+                  "retained_artifact"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "oidc_auth_role_arn": {
+                "maxLength": 256,
+                "type": "string"
+              },
+              "operation_id": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "quota_bytes": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "run_id": {
+                "examples": [
+                  "run_AAAAAAAAAAAAAAAAAAAAAA"
+                ],
+                "pattern": "^run_[A-Za-z0-9_-]{22}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_volume_create",
+      "operationId": "createSandboxVolume",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "List active sandbox volumes owned by the caller's organization.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "persistent",
+              "bundle_cache",
+              "byo_bucket"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "swarms_volumes_list",
+      "operationId": "listSandboxVolumes",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Read one sandbox volume owned by the caller's organization.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "volume_id": {
+            "pattern": "^vol_[a-z0-9]{20,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "volume_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_volume_get",
+      "operationId": "getSandboxVolume",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Soft-delete a volume when not mounted by any running sandbox. Retained snapshots survive.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "volume_id": {
+            "pattern": "^vol_[a-z0-9]{20,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "volume_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_volume_delete",
+      "operationId": "deleteSandboxVolume",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Snapshot a volume into an immutable retained publication receipt.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "expected_revision": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content_b64": {
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "maxLength": 512,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "content_b64"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "name": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "operation_id": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "require_digest": {
+                "type": "boolean"
+              },
+              "share_scope": {
+                "enum": [
+                  "org",
+                  "link"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "volume_id": {
+            "pattern": "^vol_[a-z0-9]{20,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "volume_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_volume_snapshot_create",
+      "operationId": "createSandboxVolumeSnapshot",
+      "scope": "swarms:write"
     }
   ]
 }

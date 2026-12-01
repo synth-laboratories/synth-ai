@@ -325,7 +325,12 @@ def absent_like(foreign: str) -> str:
         if len(tail) == 22:  # Core public IDs: prefix + unpadded base64url of a UUID.
             encoded = base64.urlsafe_b64encode(uuid.uuid4().bytes).decode().rstrip("=")
             return str(match.group("prefix")) + encoded
-        alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+        if all(ch in "0123456789abcdef" for ch in tail):
+            alphabet = "0123456789abcdef"
+        elif tail.islower():
+            alphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
+        else:
+            alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
         return str(match.group("prefix")) + "".join(secrets.choice(alphabet) for _ in tail)
     try:
         uuid.UUID(foreign)

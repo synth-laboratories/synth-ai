@@ -92,6 +92,7 @@ from ._cli_run import (
 from ._cli_run import (
     watch as watch,
 )
+from ._cli_sandbox import SANDBOX_COMMANDS, execute_sandbox
 from ._cli_surfaces import execute_resource
 from ._generated.models import MessageKind
 from ._generated.operations import CONTRACT_MAJOR, CONTRACT_VERSION
@@ -227,6 +228,9 @@ async def execute(
             record = await execute_artifactory(client, args)
             human = None if args.json else render_artifactory(record)
             print(human or record.model_dump_json(exclude_unset=True), flush=True)
+        elif command in SANDBOX_COMMANDS:
+            value = await execute_sandbox(client, args)
+            print(value.model_dump_json(exclude_unset=True), flush=True)
         elif (
             command in _RESOURCE_COMMANDS
             or (command == "billing" and args.resource_action is not None)

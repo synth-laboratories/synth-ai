@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import builtins
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from decimal import Decimal
 from inspect import getdoc
 from pathlib import Path
 from types import FunctionType
+
+from pydantic import JsonValue
 
 from ._blocking import Runner
 from ._generated.models import (
@@ -25,6 +27,7 @@ from ._generated.models import (
     CheckoutAttempt,
     CheckoutRequestPackId,
     CheckoutSession,
+    CredentialPurpose,
     EventPage,
     FamilyList,
     File,
@@ -50,6 +53,9 @@ from ._generated.models import (
     PlanRequest,
     PlanRequestList,
     PromoRedemption,
+    RegistryAuthScheme,
+    RegistryCredential,
+    RegistryCredentialPage,
     ResearchLogEntry,
     ResearchLogExport,
     ResearchLogSummary,
@@ -91,6 +97,13 @@ from ._generated.models import (
     RunTask,
     RunTaskPage,
     RunWait,
+    SandboxEnvironmentImage,
+    SandboxEnvironmentImagePage,
+    SandboxEnvironmentImageStatus,
+    SandboxVolume,
+    SandboxVolumeKind,
+    SandboxVolumePage,
+    SandboxVolumeSnapshot,
     Scope,
     SetSpendAlertsRequest,
     SharedArtifactAsset,
@@ -103,6 +116,9 @@ from ._generated.models import (
     UsageRecord,
     UsageRecordPage,
     UsageSummary,
+    VolumeLifecycleClass,
+    VolumeShareScope,
+    VolumeSnapshotFileInput,
 )
 from ._limits import MESSAGE_REPLY_TIMEOUT_SECONDS_DEFAULT
 from ._protocol import CompletionMilestone
@@ -137,6 +153,12 @@ from .research import (
     LogCategory,
     LogOrder,
     ResearchLogPage,
+)
+from .sandbox_primitives import (
+    AsyncImages,
+    AsyncRegistryCredentials,
+    AsyncVolumes,
+    Image,
 )
 from .swarms import AsyncSwarms
 
@@ -1505,3 +1527,250 @@ class ResearchLogsClient:
 
 
 _copy_method_docs(ResearchLogsClient, AsyncResearchLogs)
+
+
+class RegistryCredentialsClient:
+    def __init__(self, runner: Runner, source: AsyncRegistryCredentials) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create(
+        self,
+        name: str,
+        purpose: CredentialPurpose | str,
+        auth_scheme: RegistryAuthScheme | str,
+        secret_payload: Mapping[str, str],
+        *,
+        allowed_hosts: Sequence[str] | None = None,
+        allowed_repo_prefix: str | None = None,
+        operation_id: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> RegistryCredential:
+        return self._runner.call(
+            self._async.create(
+                name,
+                purpose,
+                auth_scheme,
+                secret_payload,
+                allowed_hosts=allowed_hosts,
+                allowed_repo_prefix=allowed_repo_prefix,
+                operation_id=operation_id,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def create_registry_pull(
+        self,
+        name: str,
+        username: str,
+        password: str,
+        *,
+        allowed_hosts: Sequence[str] | None = None,
+        allowed_repo_prefix: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> RegistryCredential:
+        return self._runner.call(
+            self._async.create_registry_pull(
+                name,
+                username,
+                password,
+                allowed_hosts=allowed_hosts,
+                allowed_repo_prefix=allowed_repo_prefix,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def create_bucket_mount(
+        self,
+        name: str,
+        access_key_id: str,
+        secret_access_key: str,
+        *,
+        allowed_hosts: Sequence[str] | None = None,
+        allowed_repo_prefix: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> RegistryCredential:
+        return self._runner.call(
+            self._async.create_bucket_mount(
+                name,
+                access_key_id,
+                secret_access_key,
+                allowed_hosts=allowed_hosts,
+                allowed_repo_prefix=allowed_repo_prefix,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def create_sandbox_env(
+        self, name: str, env_vars: Mapping[str, str], *, idempotency_key: str | None = None
+    ) -> RegistryCredential:
+        return self._runner.call(
+            self._async.create_sandbox_env(name, env_vars, idempotency_key=idempotency_key)
+        )
+
+    def list(
+        self,
+        *,
+        purpose: CredentialPurpose | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> RegistryCredentialPage:
+        return self._runner.call(self._async.list(purpose=purpose, limit=limit, cursor=cursor))
+
+    def iter(
+        self,
+        *,
+        purpose: CredentialPurpose | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> Iterator[RegistryCredential]:
+        return self._runner.iterate(self._async.iter(purpose=purpose, limit=limit, cursor=cursor))
+
+    def delete(self, credential_id: str) -> RegistryCredential:
+        return self._runner.call(self._async.delete(credential_id))
+
+    def revoke(self, credential_id: str) -> RegistryCredential:
+        return self._runner.call(self._async.revoke(credential_id))
+
+
+_copy_method_docs(RegistryCredentialsClient, AsyncRegistryCredentials)
+
+
+class ImagesClient:
+    def __init__(self, runner: Runner, source: AsyncImages) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create_raw(
+        self, body: Mapping[str, JsonValue], *, idempotency_key: str | None = None
+    ) -> SandboxEnvironmentImage:
+        return self._runner.call(self._async.create_raw(body, idempotency_key=idempotency_key))
+
+    def create_from_builder(
+        self, image: Image, *, idempotency_key: str | None = None
+    ) -> SandboxEnvironmentImage:
+        return self._runner.call(
+            self._async.create_from_builder(image, idempotency_key=idempotency_key)
+        )
+
+    def list(
+        self,
+        *,
+        status: SandboxEnvironmentImageStatus | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> SandboxEnvironmentImagePage:
+        return self._runner.call(self._async.list(status=status, limit=limit, cursor=cursor))
+
+    def iter(
+        self,
+        *,
+        status: SandboxEnvironmentImageStatus | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> Iterator[SandboxEnvironmentImage]:
+        return self._runner.iterate(self._async.iter(status=status, limit=limit, cursor=cursor))
+
+    def get(self, image_id: str) -> SandboxEnvironmentImage:
+        return self._runner.call(self._async.get(image_id))
+
+    def delete(self, image_id: str) -> SandboxEnvironmentImage:
+        return self._runner.call(self._async.delete(image_id))
+
+
+_copy_method_docs(ImagesClient, AsyncImages)
+
+
+class VolumesClient:
+    def __init__(self, runner: Runner, source: AsyncVolumes) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create(
+        self,
+        name: str,
+        *,
+        kind: SandboxVolumeKind | str = SandboxVolumeKind.PERSISTENT,
+        run_id: str | None = None,
+        quota_bytes: int | None = None,
+        lifecycle_class: VolumeLifecycleClass | str | None = None,
+        authorized_writers: Sequence[str] | None = None,
+        bucket_name: str | None = None,
+        bucket_endpoint_url: str | None = None,
+        bucket_key_prefix: str | None = None,
+        bucket_credential_id: str | None = None,
+        oidc_auth_role_arn: str | None = None,
+        expires_at: str | None = None,
+        operation_id: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> SandboxVolume:
+        return self._runner.call(
+            self._async.create(
+                name,
+                kind=kind,
+                run_id=run_id,
+                quota_bytes=quota_bytes,
+                lifecycle_class=lifecycle_class,
+                authorized_writers=authorized_writers,
+                bucket_name=bucket_name,
+                bucket_endpoint_url=bucket_endpoint_url,
+                bucket_key_prefix=bucket_key_prefix,
+                bucket_credential_id=bucket_credential_id,
+                oidc_auth_role_arn=oidc_auth_role_arn,
+                expires_at=expires_at,
+                operation_id=operation_id,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def list(
+        self,
+        *,
+        kind: SandboxVolumeKind | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> SandboxVolumePage:
+        return self._runner.call(self._async.list(kind=kind, limit=limit, cursor=cursor))
+
+    def iter(
+        self,
+        *,
+        kind: SandboxVolumeKind | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> Iterator[SandboxVolume]:
+        return self._runner.iterate(self._async.iter(kind=kind, limit=limit, cursor=cursor))
+
+    def get(self, volume_id: str) -> SandboxVolume:
+        return self._runner.call(self._async.get(volume_id))
+
+    def delete(self, volume_id: str) -> SandboxVolume:
+        return self._runner.call(self._async.delete(volume_id))
+
+    def snapshot(
+        self,
+        volume_id: str,
+        *,
+        name: str | None = None,
+        expected_revision: int | None = None,
+        require_digest: bool | None = None,
+        share_scope: VolumeShareScope | str | None = None,
+        files: Sequence[VolumeSnapshotFileInput] | None = None,
+        operation_id: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> SandboxVolumeSnapshot:
+        return self._runner.call(
+            self._async.snapshot(
+                volume_id,
+                name=name,
+                expected_revision=expected_revision,
+                require_digest=require_digest,
+                share_scope=share_scope,
+                files=files,
+                operation_id=operation_id,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+
+_copy_method_docs(VolumesClient, AsyncVolumes)

@@ -160,6 +160,21 @@ def message_page_argv(call: Call, _directory: Path) -> Sequence[str]:
     return argv
 
 
+def _sandbox_body_argv(prefix: Sequence[str], call: Call, directory: Path) -> Sequence[str]:
+    argv: list[str] = [*prefix, "--body", body_file(directory, call.body or {})]
+    if call.idempotency_key is not None:
+        argv += ["--idempotency-key", call.idempotency_key]
+    return argv
+
+
+def _registry_credentials_list_argv(call: Call, _directory: Path) -> Sequence[str]:
+    argv: list[str] = ["registry-credentials", "list"]
+    purpose = call.query.get("purpose")
+    if isinstance(purpose, str):
+        argv += ["--purpose", purpose]
+    return argv
+
+
 # Real `synth` commands. An operation absent here is uncovered for the CLI.
 CLI_ARGV: Mapping[str, ArgvBuilder] = {
     "getAccount": lambda a, d: ["organization", "get"],
@@ -456,4 +471,24 @@ CLI_ARGV: Mapping[str, ArgvBuilder] = {
         "--idempotency-key",
         str(a.idempotency_key),
     ],
+    "createRegistryCredential": lambda a, d: _sandbox_body_argv(
+        ("registry-credentials", "create"), a, d
+    ),
+    "listRegistryCredentials": _registry_credentials_list_argv,
+    "revokeRegistryCredential": lambda a, d: [
+        "registry-credentials",
+        "revoke",
+        a.path["credential_id"],
+    ],
+    "createSandboxImage": lambda a, d: _sandbox_body_argv(("images", "create"), a, d),
+    "listSandboxImages": lambda a, d: ["images", "list"],
+    "getSandboxImage": lambda a, d: ["images", "get", a.path["image_id"]],
+    "deleteSandboxImage": lambda a, d: ["images", "delete", a.path["image_id"]],
+    "createSandboxVolume": lambda a, d: _sandbox_body_argv(("volumes", "create"), a, d),
+    "listSandboxVolumes": lambda a, d: ["volumes", "list"],
+    "getSandboxVolume": lambda a, d: ["volumes", "get", a.path["volume_id"]],
+    "deleteSandboxVolume": lambda a, d: ["volumes", "delete", a.path["volume_id"]],
+    "createSandboxVolumeSnapshot": lambda a, d: _sandbox_body_argv(
+        ("volumes", "snapshot", a.path["volume_id"]), a, d
+    ),
 }

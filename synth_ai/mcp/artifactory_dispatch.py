@@ -10,9 +10,10 @@ from synth_ai._generated.models import (
 )
 from synth_ai.aclient import AsyncSynthClient
 from synth_ai.artifactory import ArtifactoryOrigin, ArtifactoryPayload, payload_category
-from synth_ai.errors import InvalidRequestError, ResponseContractError, local_problem
+from synth_ai.errors import InvalidRequestError, local_problem
 
 from ._arguments import optional, page_limit, required
+from .sandbox_dispatch import dispatch_sandbox
 
 __all__ = ["dispatch_artifactory"]
 
@@ -112,6 +113,4 @@ async def dispatch_artifactory(
                 idempotency_key=optional(arguments, "idempotency_key", str),
             )
         case _:
-            raise ResponseContractError(
-                local_problem("mcp_operation_unbound", "mcp_dispatch", detail=operation)
-            )
+            return await dispatch_sandbox(client, operation, arguments)

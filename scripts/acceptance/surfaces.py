@@ -25,10 +25,14 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from synth_ai import ArtifactoryHypothesis, SynthClient
 from synth_ai._generated.models import (
+    CreateRegistryCredentialRequest,
+    CreateSandboxVolumeRequest,
+    CreateSandboxVolumeSnapshotRequest,
     RunApprovalCreateRequest,
     RunApprovalDecisionRequest,
     RunQuestionCancelRequest,
     RunQuestionReplyRequest,
+    SandboxVolumeKind,
 )
 from synth_ai.errors import SwarmsAPIError, SynthError
 from synth_ai.models import MessageKind, Money, OptimizerRequest, RunLimitUpdate
@@ -286,6 +290,62 @@ def output_content(client: SynthClient, call: Call) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
+def _create_registry_credential(client: SynthClient, call: Call) -> object:
+    body = CreateRegistryCredentialRequest.model_validate(
+        call.body
+        or {
+            "name": "probe-cred",
+            "purpose": "registry_pull",
+            "auth_scheme": "oci_basic",
+            "secret_payload": {"username": "probe", "password": "secret"},
+        }
+    )
+    return client.registry_credentials.create(
+        body.name,
+        body.purpose,
+        body.auth_scheme,
+        body.secret_payload,
+        allowed_hosts=body.allowed_hosts,
+        allowed_repo_prefix=body.allowed_repo_prefix,
+        operation_id=body.operation_id,
+        idempotency_key=call.idempotency_key,
+    )
+
+
+def _create_sandbox_volume(client: SynthClient, call: Call) -> object:
+    body = CreateSandboxVolumeRequest.model_validate(call.body or {"name": "probe-volume"})
+    return client.volumes.create(
+        body.name,
+        kind=body.kind if body.kind is not None else SandboxVolumeKind.PERSISTENT,
+        run_id=body.run_id,
+        quota_bytes=body.quota_bytes,
+        lifecycle_class=body.lifecycle_class,
+        authorized_writers=body.authorized_writers,
+        bucket_name=body.bucket_name,
+        bucket_endpoint_url=body.bucket_endpoint_url,
+        bucket_key_prefix=body.bucket_key_prefix,
+        bucket_credential_id=body.bucket_credential_id,
+        oidc_auth_role_arn=body.oidc_auth_role_arn,
+        expires_at=body.expires_at,
+        operation_id=body.operation_id,
+        idempotency_key=call.idempotency_key,
+    )
+
+
+def _create_sandbox_volume_snapshot(client: SynthClient, call: Call) -> object:
+    body = CreateSandboxVolumeSnapshotRequest.model_validate(call.body or {})
+    return client.volumes.snapshot(
+        call.path["volume_id"],
+        name=body.name,
+        expected_revision=body.expected_revision,
+        require_digest=body.require_digest,
+        share_scope=body.share_scope,
+        files=body.files,
+        operation_id=body.operation_id,
+        idempotency_key=call.idempotency_key,
+    )
+
+
 # Public SDK methods only. An operation absent here is uncovered for the SDK.
 SDK_CALLS: Mapping[str, SdkCall] = {
     "getAccount": lambda c, a: c.account.get(),
@@ -484,6 +544,32 @@ SDK_CALLS: Mapping[str, SdkCall] = {
         run_id=cast("Optional[str]", a.query.get("run_id")),
         fmt=str(a.query.get("format") or "markdown"),
     ),
+    "createRegistryCredential": lambda c, a: _create_registry_credential(c, a),
+    "listRegistryCredentials": lambda c, a: c.registry_credentials.list(
+        purpose=cast("Optional[str]", a.query.get("purpose")),
+        limit=cast("int", a.query.get("limit", 20)),
+        cursor=cast("Optional[str]", a.query.get("cursor")),
+    ),
+    "revokeRegistryCredential": lambda c, a: c.registry_credentials.delete(a.path["credential_id"]),
+    "createSandboxImage": lambda c, a: c.images.create_raw(
+        dict(a.body or {}), idempotency_key=a.idempotency_key
+    ),
+    "listSandboxImages": lambda c, a: c.images.list(
+        status=cast("Optional[str]", a.query.get("status")),
+        limit=cast("int", a.query.get("limit", 20)),
+        cursor=cast("Optional[str]", a.query.get("cursor")),
+    ),
+    "getSandboxImage": lambda c, a: c.images.get(a.path["image_id"]),
+    "deleteSandboxImage": lambda c, a: c.images.delete(a.path["image_id"]),
+    "createSandboxVolume": lambda c, a: _create_sandbox_volume(c, a),
+    "listSandboxVolumes": lambda c, a: c.volumes.list(
+        kind=cast("Optional[str]", a.query.get("kind")),
+        limit=cast("int", a.query.get("limit", 20)),
+        cursor=cast("Optional[str]", a.query.get("cursor")),
+    ),
+    "getSandboxVolume": lambda c, a: c.volumes.get(a.path["volume_id"]),
+    "deleteSandboxVolume": lambda c, a: c.volumes.delete(a.path["volume_id"]),
+    "createSandboxVolumeSnapshot": lambda c, a: _create_sandbox_volume_snapshot(c, a),
 }
 
 

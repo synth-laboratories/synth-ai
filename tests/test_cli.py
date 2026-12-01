@@ -59,6 +59,9 @@ EXPECTED_COMMANDS = [
     "research-log",
     "notebooks",
     "artifactory",
+    "registry-credentials",
+    "images",
+    "volumes",
     "version",
 ]
 

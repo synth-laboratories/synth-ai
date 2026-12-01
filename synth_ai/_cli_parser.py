@@ -65,6 +65,9 @@ COMMANDS: dict[str, str] = {
     "research-log": "Project research log",
     "notebooks": "Notebooks in your organization",
     "artifactory": "Human Artifactory preferences, hypotheses and findings",
+    "registry-credentials": "Purpose-typed encrypted registry and bucket credentials",
+    "images": "Private content-addressed sandbox images",
+    "volumes": "Persistent and BYO-bucket sandbox volumes",
     "version": "Client and server version",
 }
 

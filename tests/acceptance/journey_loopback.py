@@ -170,6 +170,9 @@ def matrix_ids():
         "approval_id": "apr_" + "F" * 22,
         "objective_id": "obj_" + "F" * 22,
         "question_id": "q_" + "F" * 22,
+        "credential_id": "sec_" + "f" * 24,
+        "image_id": "img_" + "f" * 24,
+        "volume_id": "vol_" + "f" * 24,
     }
 
 

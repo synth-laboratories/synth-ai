@@ -11,9 +11,12 @@ from ._sync import (
     ArtifactsClient,
     BillingClient,
     ExperimentsClient,
+    ImagesClient,
     NotebooksClient,
+    RegistryCredentialsClient,
     ResearchLogsClient,
     SwarmsClient,
+    VolumesClient,
 )
 from .aclient import AsyncSynthClient
 
@@ -69,6 +72,11 @@ class SynthClient:
         self.research_logs = ResearchLogsClient(self._runner, self._async.research_logs)
         self.notebooks = NotebooksClient(self._runner, self._async.notebooks)
         self.artifactory = ArtifactoryClient(self._runner, self._async.artifactory)
+        self.registry_credentials = RegistryCredentialsClient(
+            self._runner, self._async.registry_credentials
+        )
+        self.images = ImagesClient(self._runner, self._async.images)
+        self.volumes = VolumesClient(self._runner, self._async.volumes)
 
     def version(self) -> ApiVersionInfo:
         """Return the server's SemVer, public API contract version, and compatibility bounds."""

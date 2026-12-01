@@ -50,6 +50,15 @@ def generate() -> str:
         ")",
         "from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead",
         "from .interactions import AsyncRunInteractions",
+        "from .sandbox_primitives import (",
+        "    AsyncImages,",
+        "    AsyncRegistryCredentials,",
+        "    AsyncVolumes,",
+        "    BundleMount,",
+        "    Image,",
+        "    Volume,",
+        "    VolumeMount,",
+        ")",
         "from .swarms import AsyncSwarms",
         "",
         "def _copy_method_docs(delegate: type, source: type) -> None:",
@@ -59,7 +68,15 @@ def generate() -> str:
         "",
     ]
     model_imports = set()
-    for module in ["swarms", "interactions", "account", "billing", "artifactory", "research"]:
+    for module in [
+        "swarms",
+        "interactions",
+        "account",
+        "billing",
+        "artifactory",
+        "research",
+        "sandbox_primitives",
+    ]:
         tree = ast.parse((ROOT / "synth_ai" / f"{module}.py").read_text())
         for node in tree.body:
             if isinstance(node, ast.ImportFrom) and node.module == "_generated.models":

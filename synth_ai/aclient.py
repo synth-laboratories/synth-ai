@@ -12,6 +12,7 @@ from .auth import credentials
 from .billing import AsyncBilling
 from .environments import Environment, resolve_base_url
 from .research import AsyncArtifacts, AsyncExperiments, AsyncResearchLogs
+from .sandbox_primitives import AsyncImages, AsyncRegistryCredentials, AsyncVolumes
 from .swarms import AsyncSwarms
 
 if TYPE_CHECKING:
@@ -62,6 +63,9 @@ class AsyncSynthClient:
         self.research_logs = AsyncResearchLogs(self._transport)
         self.notebooks = AsyncNotebooks(self._transport)
         self.artifactory = AsyncArtifactory(self._transport)
+        self.registry_credentials = AsyncRegistryCredentials(self._transport)
+        self.images = AsyncImages(self._transport)
+        self.volumes = AsyncVolumes(self._transport)
 
     async def version(self) -> ApiVersionInfo:
         """Return the server's SemVer, public API contract version, and compatibility bounds."""
