@@ -4,6 +4,14 @@
 
 This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
 
+## 0.44.1 — 2026-12-01
+
+Release `synth-ai==0.44.1` for PyPI, pinned to Core contract 1.47.0 at synth-backend `a1c7e6c1` (see [contracts/SOURCE.toml](contracts/SOURCE.toml)). The tag workflow publishes it only after owner approval; this entry does not attest that publication happened.
+
+- Contract 1.47.0 sync to synth-backend `a1c7e6c1`: customer-facing objective OpenAPI/MCP documentation cleanup with zero wire changes (SYN-6158).
+- Bundled stdio MCP objective skills (`swarms-launch`, `swarms-supervise`) updated for mixed OEQ/DEO guidance and objective read tools, with built-wheel stdio objective E2E coverage and answer-export staleness, scoped-refusal, and stream deduplication fixes (SYN-6121).
+- Lazy-import `mcp` in stdio elicitation and task modules so running bare `synth-ai-mcp` without the `[mcp]` extra reports clear install guidance (SYN-6121).
+
 ## 0.44.0 — 2026-11-30
 
 Release `synth-ai==0.44.0` for PyPI, pinned to Core contract 1.47.0 at synth-backend `af91b0e8` (see [contracts/SOURCE.toml](contracts/SOURCE.toml)). The tag workflow publishes it only after owner approval; this entry does not attest that publication happened.
