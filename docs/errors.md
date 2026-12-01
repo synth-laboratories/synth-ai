@@ -195,9 +195,26 @@ One line per code: what it means, then what the caller should do.
 
 - `unauthenticated` (401): the request supplies no credential. Sign in or
   configure an API key for the intended organization.
-- `api_key_invalid` (401): the API key was rejected. Invalid, expired, rotated-out
-  and revoked keys receive the same code. Configure a valid key.
+- `api_key_invalid` (401): Core does not know the key, or the key's user,
+  organization, membership or grant is gone. Core discloses nothing further.
+  Configure a valid key.
+- `api_key_expired` (401) and `api_key_revoked` (401): Core recognised the key
+  but no longer accepts it. The Problem names the key without its secret:
+  `key_last4`, `credential_name` when set, `next_action`, and `expired_at`
+  (UTC, expired only). Mint a new key, or use the revoked or rotated-out key's
+  replacement.
 - `authentication_required` (401): the operation requires valid authentication.
+
+| Code | HTTP | Error class | Next action |
+| --- | --- | --- | --- |
+| `api_key_invalid` | 401 | `ApiKeyInvalidError` | Configure a valid key. |
+| `api_key_expired` | 401 | `ApiKeyExpiredError` | Mint a new key; `expired_at` says when this one expired. |
+| `api_key_revoked` | 401 | `ApiKeyRevokedError` | Use the key's replacement; `key_last4` names the refused key. |
+
+All three subclass `UnauthenticatedError`. `ApiKeyExpiredError` and
+`ApiKeyRevokedError` share `ApiKeyRefusedError`, which exposes `key_last4`,
+`credential_name` and `next_action`.
+
 - `insufficient_scope` (403): the credential does not grant the operation's
   scope. Use a credential with the required grant or ask an organization admin.
 - `launch_requires_sdk_or_mcp` (403): a signed-in browser session cannot launch

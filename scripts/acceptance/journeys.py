@@ -62,7 +62,13 @@ from ._journeys_common import (
     ADMIN_ROLES as ADMIN_ROLES,
 )
 from ._journeys_common import (
+    API_KEY_EXPIRED as API_KEY_EXPIRED,
+)
+from ._journeys_common import (
     API_KEY_INVALID as API_KEY_INVALID,
+)
+from ._journeys_common import (
+    API_KEY_REVOKED as API_KEY_REVOKED,
 )
 from ._journeys_common import (
     ID_PARAMETERS,
@@ -107,7 +113,7 @@ from ._journeys_common import (
     SurfaceFactory as SurfaceFactory,
 )
 from ._journeys_common import (
-    api_key_refused as api_key_refused,
+    api_key_revoked as api_key_revoked,
 )
 from ._journeys_common import (
     credential_works as credential_works,

@@ -45,8 +45,8 @@
       "kind": "free",
       "price_cents": 0,
       "interval": null,
-      "weekly_included_microcents": 1000000000,
-      "included_usage_limit_microcents": 1000000000,
+      "weekly_included_microcents": 2000000000,
+      "included_usage_limit_microcents": 2000000000,
       "stripe_lookup_key": null,
       "purchasable": false,
       "switchable": false,
@@ -54,7 +54,7 @@
       "limits": {
         "concurrent_runs": 10,
         "concurrent_rollouts": 10,
-        "daily_spend_usd": 5,
+        "daily_spend_usd": 10,
         "weekly_spend_usd": null
       },
       "rhodes_job_caps": {

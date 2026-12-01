@@ -169,6 +169,45 @@ class UnauthenticatedError(SwarmsAPIError):
     pass
 
 
+class ApiKeyInvalidError(UnauthenticatedError):
+    """401 api_key_invalid: an unknown key, or one whose user, org, membership or grant is gone.
+
+    Core discloses nothing further about the key. Configure a valid key.
+    """
+
+
+class ApiKeyRefusedError(UnauthenticatedError):
+    """A 401 for a key Core recognised but no longer accepts (expired or revoked).
+
+    The Problem names the key without its secret: `key_last4`, `credential_name`
+    when the key has one, and `next_action`.
+    """
+
+    @property
+    def key_last4(self) -> str | None:
+        return self.problem.key_last4
+
+    @property
+    def credential_name(self) -> str | None:
+        return self.problem.credential_name
+
+    @property
+    def next_action(self) -> str | None:
+        return self.problem.next_action
+
+
+class ApiKeyExpiredError(ApiKeyRefusedError):
+    """401 api_key_expired: the key passed its expiry (`expired_at`, UTC). Mint a new key."""
+
+    @property
+    def expired_at(self) -> str | None:
+        return self.problem.expired_at
+
+
+class ApiKeyRevokedError(ApiKeyRefusedError):
+    """401 api_key_revoked: the key was revoked or rotated out. Use its replacement."""
+
+
 class PaymentRequiredError(SwarmsAPIError):
     pass
 
@@ -556,6 +595,9 @@ _BY_STATUS: dict[int, type[SwarmsAPIError]] = {
 
 
 _BY_CODE: dict[str, type[SwarmsAPIError]] = {
+    "api_key_invalid": ApiKeyInvalidError,
+    "api_key_expired": ApiKeyExpiredError,
+    "api_key_revoked": ApiKeyRevokedError,
     "continue_from_not_found": ContinueFromNotFoundError,
     "continue_from_not_terminal": ContinueFromNotTerminalError,
     "continue_from_inputs_unavailable": ContinueFromInputsUnavailableError,

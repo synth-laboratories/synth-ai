@@ -323,10 +323,15 @@ def credential_works(context: JourneyContext, secret: str) -> Outcome:
 
 
 API_KEY_INVALID = "api_key_invalid"
+# Core names a key it recognised but no longer accepts: expired, or revoked and
+# rotated-out (one code for both). Unknown keys stay api_key_invalid.
+API_KEY_EXPIRED = "api_key_expired"
+API_KEY_REVOKED = "api_key_revoked"
 
 
-def api_key_refused(outcome: Outcome) -> bool:
-    return not outcome.accepted and outcome.status == 401 and outcome.code == API_KEY_INVALID
+def api_key_revoked(outcome: Outcome) -> bool:
+    """The exact refusal of a key after its rotation or revocation."""
+    return not outcome.accepted and outcome.status == 401 and outcome.code == API_KEY_REVOKED
 
 
 def covered(surface: Surface | RefreshingSurface, operation: str) -> bool:

@@ -72,9 +72,12 @@ RELEASE_TESTS = (
     "tests/test_mcp_stdio.py",
     "tests/acceptance/test_journeys_access.py",
     "tests/acceptance/test_journeys_isolation.py",
+    "tests/acceptance/test_journeys_isolation_matrix.py",
     "tests/acceptance/test_journeys_isolation_owner.py",
+    "tests/acceptance/test_journeys_isolation_owner_controls.py",
     "tests/acceptance/test_journeys_money.py",
     "tests/acceptance/test_journeys_refusals.py",
+    "tests/acceptance/test_journeys_refusals_overload.py",
 )
 # One pytest step per test file, each under its own TEST_CAP_SECONDS: a step
 # that ran several files would let their sum pass one cap unnoticed.
