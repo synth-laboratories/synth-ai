@@ -44,13 +44,13 @@ from ._events_catalog import (
     UPSTREAM_PAGE_LIMIT,
     EventCursor,
     EventError,
-    catalog_for_run_event,
+    catalog_for_run_event_item,
     decode_cursor,
     encode_cursor,
     envelope_from_milestone,
     envelope_from_run_event,
     list_events_payload,
-    matches_catalog,
+    matches_run_event_item,
     parse_input,
     parse_int_param,
     snapshot_milestone_level,
@@ -84,6 +84,12 @@ def _translate_api_error(error: SwarmsAPIError, run_id: str) -> EventError:
             CREDENTIAL_REVOKED,
             "The credential is no longer authorized.",
             data={"code": "credential_revoked"},
+        )
+    if error.problem.status == 403 and error.problem.code == "insufficient_scope":
+        return EventError(
+            CREDENTIAL_REVOKED,
+            error.problem.detail or "Credential lacks the required swarms:read scope.",
+            data={"code": "insufficient_scope", "required_scope": "swarms:read"},
         )
     if isinstance(error, NotFoundError) or error.problem.status in {403, 404}:
         return EventError(RESOURCE_NOT_FOUND, "Run not found.", data={"run_id": run_id})
@@ -207,7 +213,7 @@ async def poll_events(
         next_skip = len(page.items)
         for idx in range(cur_skip, len(page.items)):
             item = page.items[idx]
-            if not matches_catalog(event_name, item.kind, filt):
+            if not matches_run_event_item(event_name, item, filt):
                 continue
             if item.event_id in seen_ids:
                 continue
@@ -320,6 +326,7 @@ async def stream_events(
         last_event_id=parsed_cursor.stream_resume_id or None,
     )
     delivered = 0
+    seen_stream_ids: set[str] = set()
     status = "completed"
     now_iso = datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
@@ -348,9 +355,14 @@ async def stream_events(
                         delivered += 1
                     continue
 
-                matched_catalog = catalog_for_run_event(requested, item.kind, filt)
+                matched_catalog = catalog_for_run_event_item(requested, item, filt)
                 if matched_catalog is None:
                     continue
+                if item.event_id:
+                    if item.event_id in seen_stream_ids:
+                        continue
+                    if len(seen_stream_ids) < 4096:
+                        seen_stream_ids.add(item.event_id)
                 env = envelope_from_run_event(matched_catalog, item, now_iso)
                 env["cursor"] = encode_cursor(
                     EventCursor(

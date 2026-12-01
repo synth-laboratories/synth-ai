@@ -321,6 +321,36 @@ def _priority_for_objective(
     return best
 
 
+def _apply_revision_staleness(
+    definition_revision: int | None, answer_export: ObjectiveAnswerExport | None
+) -> ObjectiveAnswerExport | None:
+    if answer_export is None or answer_export.state is ObjectiveAnswerExportState.ABSENT:
+        return answer_export
+    if (
+        definition_revision is not None
+        and answer_export.definition_revision is not None
+        and answer_export.definition_revision != definition_revision
+        and answer_export.state is not ObjectiveAnswerExportState.SUPERSEDED
+    ):
+        return ObjectiveAnswerExport(
+            objective_id=answer_export.objective_id,
+            state=ObjectiveAnswerExportState.SUPERSEDED,
+            definition_revision=answer_export.definition_revision,
+            answer_revision=answer_export.answer_revision,
+            artifact_id=answer_export.artifact_id,
+            output_id=answer_export.output_id,
+            revision_id=answer_export.revision_id,
+            digest_sha256=answer_export.digest_sha256,
+            filename=answer_export.filename,
+            by=answer_export.by,
+            sources=list(answer_export.sources),
+            answer=answer_export.answer,
+            answer_text=answer_export.answer_text,
+            reason=answer_export.reason,
+        )
+    return answer_export
+
+
 def _is_stale_export(
     definition_revision: int | None, answer_export: ObjectiveAnswerExport | None
 ) -> bool:
@@ -346,7 +376,9 @@ def objective_detail_from_snapshot(
     raw_export = extra.get("answer_export")
     if raw_export is None:
         raw_export = extra.get("answer")
-    resolved_export = answer_export or _decode_answer_export(objective.id, raw_export)
+    resolved_export = _apply_revision_staleness(
+        definition_revision, answer_export or _decode_answer_export(objective.id, raw_export)
+    )
     raw_revisions = extra.get("revisions")
     parsed_revisions = list(revisions)
     if not parsed_revisions and isinstance(raw_revisions, list):
@@ -418,8 +450,10 @@ def objective_detail_from_payload(
         raw_export = record.get("answer")
     if raw_export is None:
         raw_export = payload.get("answer_export")
-    answer_export = _decode_answer_export(base.id, raw_export)
     definition_revision = _opt_int(record.get("definition_revision"))
+    answer_export = _apply_revision_staleness(
+        definition_revision, _decode_answer_export(base.id, raw_export)
+    )
     priority = _parse_priority(record.get("guidance_priority")) or _priority_for_objective(
         base.id, guidance_coverage
     )
@@ -639,6 +673,8 @@ def parse_objective_event(
             if progress is not None
             else claimed.objective_id
             if claimed is not None
+            else _opt_str(payload_dict.get("objective_id"))
+            if isinstance(payload_dict, Mapping)
             else None
         )
         return ObjectiveEventRecord(

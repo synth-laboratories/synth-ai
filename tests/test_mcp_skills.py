@@ -238,6 +238,36 @@ async def test_stdio_subprocess_serves_skills_and_capabilities(tmp_path):
             assert isinstance(read.contents[0], TextResourceContents)
             assert "account_billing_balance" in read.contents[0].text
 
+            launch_read = await session.read_resource(AnyUrl("skill://swarms-launch/SKILL.md"))
+            assert isinstance(launch_read.contents[0], TextResourceContents)
+            for snippet in (
+                "supports_guidance",
+                '"kind": "question"',
+                '"kind": "outcome"',
+                '"rollout_score"',
+                "swarms_run_objectives_list",
+                "swarms_run_objective_get",
+                "swarms_run_objective_answer",
+            ):
+                assert snippet in launch_read.contents[0].text
+
+            supervise_read = await session.read_resource(
+                AnyUrl("skill://swarms-supervise/SKILL.md")
+            )
+            assert isinstance(supervise_read.contents[0], TextResourceContents)
+            for snippet in (
+                "guidance_coverage",
+                "waiver_status",
+                "Claim vs Independent Verdict",
+                "unsampled",
+                "swarms_run_objectives_list",
+                "swarms_run_objective_get",
+                "swarms_run_objective_answer",
+                "objective.revision_approved",
+                "objective.verified",
+            ):
+                assert snippet in supervise_read.contents[0].text
+
     # Verify custom SEP-2640 JSON-RPC requests over real stdio transport
     from mcp.shared.message import SessionMessage
     from mcp.types import JSONRPCMessage, JSONRPCRequest

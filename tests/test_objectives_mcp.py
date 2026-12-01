@@ -265,3 +265,92 @@ async def test_syn6108_exact_core_wire_shape_round_trips() -> None:
         assert answer.output_id == "out_AAAAAAAAAAAAAAAAAAAAAA"
         assert answer.answer_text == "Regression stems from lock contention."
         assert len(answer.sources) == 1
+
+
+async def test_stdio_mcp_events_poll_objective_id_filter_and_lifecycle_kinds() -> None:
+    from synth_ai.mcp import events
+
+    ev_root = {
+        "event_id": "evt_0000000000000000000020",
+        "run_id": RUN_ID,
+        "sequence": 1,
+        "kind": "objective.created",
+        "original_kind": "objective.created",
+        "usage": None,
+        "observed_at": "2026-11-30T15:00:00Z",
+        "approval_id": None,
+        "payload": {
+            "objective_id": "root_cause",
+            "objective_revision": 1,
+            "kind": "oeq",
+            "title": "Root cause",
+            "required": True,
+        },
+    }
+    ev_other = {
+        "event_id": "evt_0000000000000000000021",
+        "run_id": RUN_ID,
+        "sequence": 1,
+        "kind": "objective.created",
+        "original_kind": "objective.created",
+        "usage": None,
+        "observed_at": "2026-11-30T15:00:00Z",
+        "approval_id": None,
+        "payload": {
+            "objective_id": "score_target",
+            "objective_revision": 1,
+            "kind": "deo",
+            "title": "Score target",
+            "required": True,
+        },
+    }
+    ev_verified = {
+        "event_id": "evt_0000000000000000000022",
+        "run_id": RUN_ID,
+        "sequence": 2,
+        "kind": "objective.verified",
+        "original_kind": "objective.verified",
+        "usage": None,
+        "observed_at": "2026-11-30T15:00:05Z",
+        "approval_id": None,
+        "payload": {
+            "objective_id": "root_cause",
+            "objective_revision": 1,
+            "decision": "verified",
+            "by": "reviewer-1",
+            "reason": "verified",
+        },
+    }
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == f"/v1/runs/{RUN_ID}/events":
+            return httpx.Response(
+                200,
+                json={
+                    "items": [ev_root, ev_other, ev_verified],
+                    "has_more": False,
+                    "resume_cursor": "cur-2",
+                },
+            )
+        return httpx.Response(404, json=_problem(404, "route_not_found", "missing"))
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+    async with AsyncSynthClient(
+        "fixture", base_url="http://127.0.0.1:9", http_client=http
+    ) as client:
+        polled = await events.poll_events(
+            client,
+            {
+                "event": "swarms.run.progress",
+                "input": {"run_id": RUN_ID, "objective_id": "root_cause"},
+            },
+        )
+        matched = polled["events"]
+        assert isinstance(matched, list)
+        kinds: list[JsonValue] = []
+        for item in matched:
+            assert isinstance(item, dict)
+            payload = item.get("payload")
+            assert isinstance(payload, dict)
+            kinds.append(payload["kind"])
+        assert kinds == ["objective.created", "objective.verified"]

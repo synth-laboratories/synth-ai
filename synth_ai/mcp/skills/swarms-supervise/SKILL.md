@@ -7,12 +7,27 @@ description: Supervise and steer active Cloud Swarms runs — send messages, dec
 
 Use these workflows to inspect, steer, and control runs while they execute or to branch follow-up work once terminal.
 
-## 1. Observe Progress
+## 1. Observe Progress and Objectives
 
 - `swarms_run_get` (`run_id`): current lifecycle state, queue standing, and summary.
-- `swarms_run_events` (`run_id`, `cursor`, `limit`): ordered run event stream.
+- `swarms_run_events` (`run_id`, `cursor`, `limit`) or `events/poll` / `events/stream` on `swarms.run.progress` (optional `objective_id` and `kinds` filters): ordered run and objective lifecycle events (`objective.created`, `objective.revised`, `objective.revision_approved`, `objective.claimed`, `objective.progress`, `objective.answered`, `objective.answer_exported`, `objective.verified`, `objective.rejected`, `objective.partial`, `objective.not_applicable`).
+- `swarms_run_objectives_list` (`run_id`): complete revision-aware OEQ/DEO objective ledger, `review`, and `guidance_coverage`.
+- `swarms_run_objective_get` (`run_id`, `objective_id`): full criteria, metric measurements, actor claims, independent reviewer verdicts, `verdict_history`, evidence receipts, answer export state, and bounded event history.
+- `swarms_run_objective_answer` (`run_id`, `objective_id`): exact answer export state (`pending`, `available`, `superseded`, `absent`) and digest-verified answer payload when available.
 - `swarms_run_tasks` (`run_id`, `cursor`, `limit`): delegated worker tasks.
 - `swarms_run_sandboxes` / `swarms_run_allocation` (`run_id`): active sandboxes and role allocation.
+
+### Interpreting Coverage, Measurements, and Claim vs Independent Verdict
+
+- **Availability vs Empty:** `availability: "empty"` means no objectives have been written yet; a `503 objectives_unavailable` failure (or `objectives_read: "unavailable"` on `swarms_run_get`) means the read failed and must never be interpreted as zero objectives.
+- **Guidance Coverage:** inspect `guidance_coverage[]` for every configured `must` / `should` / `nice` guidance item (`kind: "question"` or `kind: "outcome"`):
+  - `state: "covered"` maps `guidance_id` to concrete `objective_ids`.
+  - `state: "declined"` carries `reason` and, for `priority: "must"`, `waiver_status` (`"pending"` until independently approved by the reviewer as `"approved"`).
+- **Claim vs Independent Verdict (Verification Trail):**
+  - `claims[]` (`progress` or `achievement`) are actor-reported updates and do **not** establish completion on their own.
+  - On metric DEOs, platform-computed `metric_state` from signed rollout receipts is authoritative (`samples == 0` with `current: null` means **unsampled**, never a measured score of `0`).
+  - Only an independent reviewer `verdict` (`decision: "verified"` vs `"partial"` or `"rejected"`) bound to the current `definition_revision` establishes verification; inspect `verdict.evidence` (SHA-256 receipt digests) and `verdict_history` alongside `revisions` to audit the full verification trail.
+- **Answer Export States:** distinguish `available` (pinned `artifact_id`/`output_id`/`digest_sha256` matching `definition_revision`), `pending` (answer recorded, export artifact not yet finalized), `superseded` (objective revised after the answer), and `absent` (no answer written).
 
 ## 2. Steer with Run Messages
 
