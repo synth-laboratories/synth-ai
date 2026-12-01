@@ -93,9 +93,11 @@ from ._generated.models import (
     RunResult,
     RunReviewSurface,
     RunSandboxes,
+    RunServicesPage,
     RunSnapshot,
     RunTask,
     RunTaskPage,
+    RunTrialComparisonsPage,
     RunWait,
     SandboxEnvironmentImage,
     SandboxEnvironmentImagePage,
@@ -530,6 +532,20 @@ class SwarmsClient:
 
     def sandboxes(self, run_id: str) -> RunSandboxes:
         return self._runner.call(self._async.sandboxes(run_id))
+
+    def services(
+        self, run_id: str, *, resource_after: str | None = None, limit: int = 20
+    ) -> RunServicesPage:
+        return self._runner.call(
+            self._async.services(run_id, resource_after=resource_after, limit=limit)
+        )
+
+    def trial_comparisons(
+        self, run_id: str, *, resource_after: str | None = None, limit: int = 20
+    ) -> RunTrialComparisonsPage:
+        return self._runner.call(
+            self._async.trial_comparisons(run_id, resource_after=resource_after, limit=limit)
+        )
 
     def report(self, run_id: str) -> RunReport:
         return self._runner.call(self._async.report(run_id))

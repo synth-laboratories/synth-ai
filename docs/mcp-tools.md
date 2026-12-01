@@ -19,6 +19,8 @@ Generated from the pinned public OpenAPI and hosted catalog.
 | swarms_run_wait | waitRun | swarms:read |
 | swarms_run_cancel | cancelRun | swarms:control |
 | swarms_run_sandboxes | getRunSandboxes | swarms:read |
+| swarms_run_services_list | listRunServices | swarms:read |
+| swarms_run_trial_comparisons_list | listRunTrialComparisons | swarms:read |
 | swarms_run_report | getRunReport | swarms:read |
 | swarms_run_allocation | getRunAllocation | swarms:read |
 | swarms_run_outputs | listRunOutputs | swarms:read |

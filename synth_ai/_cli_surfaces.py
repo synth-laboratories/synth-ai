@@ -152,10 +152,21 @@ def configure(
     inspect.add_argument("run_id")
     inspect.add_argument(
         "--view",
-        choices=("program", "configuration", "sandboxes", "output", "wait-update", "review"),
+        choices=(
+            "program",
+            "configuration",
+            "sandboxes",
+            "services",
+            "trial-comparisons",
+            "output",
+            "wait-update",
+            "review",
+        ),
         required=True,
     )
     inspect.add_argument("--output-id")
+    inspect.add_argument("--resource-after")
+    inspect.add_argument("--limit", type=int, default=20)
     inspect.add_argument("--timeout-seconds", type=int, default=30)
     configure_research(parsers, common)
     configure_artifactory(parsers, common)
@@ -187,6 +198,14 @@ async def _execute_inspect(client: AsyncSynthClient, args: argparse.Namespace) -
             return await client.swarms.configuration(args.run_id)
         case "sandboxes":
             return await client.swarms.sandboxes(args.run_id)
+        case "services":
+            return await client.swarms.services(
+                args.run_id, resource_after=args.resource_after, limit=args.limit
+            )
+        case "trial-comparisons":
+            return await client.swarms.trial_comparisons(
+                args.run_id, resource_after=args.resource_after, limit=args.limit
+            )
         case "wait-update":
             if args.timeout_seconds <= 0:
                 raise ValueError("--timeout-seconds must be positive")

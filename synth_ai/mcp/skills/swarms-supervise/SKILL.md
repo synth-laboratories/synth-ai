@@ -16,6 +16,8 @@ Use these workflows to inspect, steer, and control runs while they execute or to
 - `swarms_run_objective_answer` (`run_id`, `objective_id`): exact answer export state (`pending`, `available`, `superseded`, `absent`) and digest-verified answer payload when available.
 - `swarms_run_tasks` (`run_id`, `cursor`, `limit`): delegated worker tasks.
 - `swarms_run_sandboxes` / `swarms_run_allocation` (`run_id`): active sandboxes and role allocation.
+- `swarms_run_services_list` (`run_id`, optional `resource_after`, `limit`): published private sandbox services with custody phase, probe health, accounting state, teardown state, provider absence, and bounded invocation receipts (`resource_after` pagination is decoupled from run event cursors).
+- `swarms_run_trial_comparisons_list` (`run_id`, optional `resource_after`, `limit`): retained paired trial comparisons with baseline/candidate scores, terminal state (`improved`, `no_improvement`, `failed`, `timed_out`, `canceled`, `unknown_charge`), `unknown_bound_pico_usd` (never `0` cost when `cost_unknown` is true), and retained digests (`resource_after` pagination is decoupled from run event cursors).
 
 ### Interpreting Coverage, Measurements, and Claim vs Independent Verdict
 

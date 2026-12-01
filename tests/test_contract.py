@@ -100,8 +100,8 @@ def test_generated_mcp_name_scope_and_argument_parity():
     hosted = json.loads((ROOT / "contracts/mcp-tools.json").read_text())
     by_name = {tool["name"]: tool for tool in TOOLS}
     assert (
-        len(by_name) == len(hosted["tools"]) == 113
-    )  # 1.47.0 + sandbox primitives adds 12 ops (registry-credentials, images, volumes)
+        len(by_name) == len(hosted["tools"]) == 115
+    )  # 1.47.0 + sandbox primitives (113) + run services & trial comparisons (2)
     assert {
         "swarms_run_pause",
         "swarms_run_resume",
@@ -112,6 +112,8 @@ def test_generated_mcp_name_scope_and_argument_parity():
         "swarms_run_message_send",
         "swarms_run_messages",
         "swarms_run_message",
+        "swarms_run_services_list",
+        "swarms_run_trial_comparisons_list",
     } <= set(by_name)
     for tool in hosted["tools"]:
         local = by_name.pop(tool["name"])

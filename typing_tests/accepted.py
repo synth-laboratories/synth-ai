@@ -13,7 +13,9 @@ from synth_ai import (
     CredentialPurpose,
     Image,
     RegistryCredential,
+    RunServicesPage,
     RunState,
+    RunTrialComparisonsPage,
     SandboxEnvironmentImage,
     SandboxVolume,
     SynthClient,
@@ -44,6 +46,8 @@ def synchronous(client: SynthClient) -> None:
     assert_type(run.metadata, dict[str, JsonValue])
     assert_type(client.swarms.profiles(), RunProfileCatalog)
     assert_type(client.swarms.upload_text("task"), File)
+    assert_type(client.swarms.services(run.run_id, limit=1), RunServicesPage)
+    assert_type(client.swarms.trial_comparisons(run.run_id, limit=1), RunTrialComparisonsPage)
     assert_type(client.swarms.iter_events(run.run_id), Iterator[RunEvent])
     assert_type(client.swarms.follow(run.run_id, checkpoint=StreamCheckpoint()), Iterator[RunEvent])
     try:
@@ -58,6 +62,10 @@ async def asynchronous(client: AsyncSynthClient) -> None:
     )
     assert_type(await client.swarms.run("Solve the task", budget="1"), RunSnapshot)
     assert_type(await client.swarms.profiles(), RunProfileCatalog)
+    assert_type(await client.swarms.services("run", resource_after=None), RunServicesPage)
+    assert_type(
+        await client.swarms.trial_comparisons("run", resource_after=None), RunTrialComparisonsPage
+    )
     assert_type(await client.billing.balance(), Balance)
     assert_type(client.swarms.follow("run"), AsyncGenerator[RunEvent, None])
     async for event in client.swarms.iter_events("run"):

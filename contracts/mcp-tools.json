@@ -1775,6 +1775,72 @@
     },
     {
       "access": "scoped",
+      "description": "Private sandbox services published during a run, and their custody, probe, accounting, and absence state.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "resource_after": {
+            "pattern": "^svcr_[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_services_list",
+      "operationId": "listRunServices",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Parent and child trial comparison receipts retained for a run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "resource_after": {
+            "pattern": "^tcr_[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_trial_comparisons_list",
+      "operationId": "listRunTrialComparisons",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
       "description": "End-of-run charge, tokens, reward and timings.",
       "inputSchema": {
         "additionalProperties": false,

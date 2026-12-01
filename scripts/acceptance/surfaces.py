@@ -429,6 +429,16 @@ SDK_CALLS: Mapping[str, SdkCall] = {
     "getRunConfiguration": lambda c, a: c.swarms.configuration(run_id(a)),
     "getRunProgram": lambda c, a: c.swarms.program(run_id(a)),
     "getRunSandboxes": lambda c, a: c.swarms.sandboxes(run_id(a)),
+    "listRunServices": lambda c, a: c.swarms.services(
+        run_id(a),
+        resource_after=cast("Optional[str]", a.query.get("resource_after")),
+        limit=cast("int", a.query.get("limit", 20)),
+    ),
+    "listRunTrialComparisons": lambda c, a: c.swarms.trial_comparisons(
+        run_id(a),
+        resource_after=cast("Optional[str]", a.query.get("resource_after")),
+        limit=cast("int", a.query.get("limit", 20)),
+    ),
     "listRunTasks": lambda c, a: c.swarms.tasks(run_id(a)),
     "listRunEvents": event_page,
     "sendRunMessage": send_message,

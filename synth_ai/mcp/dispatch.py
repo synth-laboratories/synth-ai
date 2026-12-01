@@ -166,6 +166,18 @@ async def dispatch(
             )
         case "getRunSandboxes":
             return await client.swarms.sandboxes(required(arguments, "run_id", str))
+        case "listRunServices":
+            return await client.swarms.services(
+                required(arguments, "run_id", str),
+                resource_after=optional(arguments, "resource_after", str),
+                limit=page_limit(arguments),
+            )
+        case "listRunTrialComparisons":
+            return await client.swarms.trial_comparisons(
+                required(arguments, "run_id", str),
+                resource_after=optional(arguments, "resource_after", str),
+                limit=page_limit(arguments),
+            )
         case "getRunReport":
             return await client.swarms.report(required(arguments, "run_id", str))
         case "getRunAllocation":

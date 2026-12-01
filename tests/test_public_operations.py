@@ -20,6 +20,8 @@ async def test_public_operations_through_typed_clients(contract, synchronous):
         "getRunProgram",
         "getRunConfiguration",
         "getRunSandboxes",
+        "listRunServices",
+        "listRunTrialComparisons",
         "getRunReport",
         "listRunTasks",
         "createUsageExport",
@@ -60,6 +62,8 @@ async def test_public_operations_through_typed_clients(contract, synchronous):
                 client.swarms.program(run_id)
                 client.swarms.configuration(run_id)
                 client.swarms.sandboxes(run_id)
+                client.swarms.services(run_id)
+                client.swarms.trial_comparisons(run_id)
                 client.swarms.report(run_id)
                 client.swarms.tasks(run_id, limit=1)
                 client.account.export_usage(
@@ -77,6 +81,8 @@ async def test_public_operations_through_typed_clients(contract, synchronous):
                 await client.swarms.program(run_id)
                 await client.swarms.configuration(run_id)
                 await client.swarms.sandboxes(run_id)
+                await client.swarms.services(run_id)
+                await client.swarms.trial_comparisons(run_id)
                 await client.swarms.report(run_id)
                 await client.swarms.tasks(run_id, limit=1)
                 await client.account.export_usage(

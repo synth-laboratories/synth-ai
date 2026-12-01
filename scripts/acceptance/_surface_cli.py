@@ -306,6 +306,8 @@ CLI_ARGV: Mapping[str, ArgvBuilder] = {
     ],
     "getRunConfiguration": inspect_view("configuration"),
     "getRunSandboxes": inspect_view("sandboxes"),
+    "listRunServices": inspect_view("services"),
+    "listRunTrialComparisons": inspect_view("trial-comparisons"),
     "getFile": lambda a, d: ["files", "get", a.path["file_id"]],
     "getUsageExport": lambda a, d: ["organization", "usage-export-status", a.path["export_id"]],
     "createApiKey": lambda a, d: [

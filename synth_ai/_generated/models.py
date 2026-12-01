@@ -124,6 +124,15 @@ class CheckoutRequestPackId(StrEnum):
     CREDITS_100 = "credits.100"
 
 
+class ChildTrialTerminalState(StrEnum):
+    IMPROVED = "improved"
+    NO_IMPROVEMENT = "no_improvement"
+    FAILED = "failed"
+    TIMED_OUT = "timed_out"
+    CANCELED = "canceled"
+    UNKNOWN_CHARGE = "unknown_charge"
+
+
 class CreateArtifactoryRecordRequestAuthorKind(StrEnum):
     HUMAN = "human"
     LOCAL_AGENT = "local_agent"
@@ -444,6 +453,61 @@ class PrincipalOrgRole(StrEnum):
     MEMBER = "member"
 
 
+class PrivateServiceAccountingState(StrEnum):
+    UNREPORTED = "unreported"
+    PENDING = "pending"
+    FINAL = "final"
+    IN_DOUBT = "in_doubt"
+    UNKNOWN_CHARGE = "unknown_charge"
+
+
+class PrivateServiceCustodyPhase(StrEnum):
+    CREATING = "creating"
+    VERIFYING = "verifying"
+    READY = "ready"
+    SETTLING = "settling"
+    DELETING = "deleting"
+    DESTROYED = "destroyed"
+    CREATE_REFUSED = "create_refused"
+    UNKNOWN = "unknown"
+
+
+class PrivateServiceInvocationState(StrEnum):
+    COMPLETED = "completed"
+    IN_DOUBT = "in_doubt"
+    REFUSED = "refused"
+
+
+class PrivateServiceProbeHealth(StrEnum):
+    UNPROBED = "unprobed"
+    HEALTHY = "healthy"
+    DEGRADED = "degraded"
+    UNHEALTHY = "unhealthy"
+    UNVERIFIED = "unverified"
+    UNAVAILABLE = "unavailable"
+    REFUSED = "refused"
+    STALE = "stale"
+
+
+class PrivateServiceProviderAbsence(StrEnum):
+    UNCONFIRMED = "unconfirmed"
+    PRESENT = "present"
+    CONFIRMED_ABSENT = "confirmed_absent"
+    IN_DOUBT = "in_doubt"
+    REFUSED = "refused"
+
+
+class PrivateServiceTeardownState(StrEnum):
+    UNREPORTED = "unreported"
+    ACTIVE = "active"
+    REVOKED = "revoked"
+    TEARING_DOWN = "tearing_down"
+    TORNDOWN = "torndown"
+    COMPLETE = "complete"
+    FAILED = "failed"
+    REFUSED = "refused"
+
+
 class ProblemOutcome(StrEnum):
     NOT_ACCEPTED = "not_accepted"
     UNKNOWN = "unknown"
@@ -461,6 +525,17 @@ class ProblemWindow(StrEnum):
 class PromoTrialGrantPlanId(StrEnum):
     STANDARD_MONTHLY = "standard.monthly"
     MAX_MONTHLY = "max.monthly"
+
+
+class PublicPrivateServiceProvider(StrEnum):
+    BOAT = "boat"
+    MODAL = "modal"
+
+
+class PublicPrivateServicePublicationStatus(StrEnum):
+    PUBLISHED = "published"
+    REVOKED = "revoked"
+    EXPIRED = "expired"
 
 
 class RefundDetailRefundCause(StrEnum):
@@ -1035,6 +1110,11 @@ class RunSelectionStatus(StrEnum):
     UNAVAILABLE = "unavailable"
 
 
+class RunServicesPageStatus(StrEnum):
+    AVAILABLE = "available"
+    STALE = "stale"
+
+
 class RunSettlementSummaryStatus(StrEnum):
     PENDING = "pending"
     SETTLED = "settled"
@@ -1056,6 +1136,11 @@ class RunState(StrEnum):
     PARTIAL = "partial"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+class RunTrialComparisonsPageStatus(StrEnum):
+    AVAILABLE = "available"
+    STALE = "stale"
 
 
 class RunTrialState(StrEnum):
@@ -1177,6 +1262,11 @@ class TopologyCatalogEntryLabel(StrEnum):
 class TopologyCatalogEntryTopology(StrEnum):
     SWARMS_V2 = "swarms_v2"
     FORK_FLUSH = "fork_flush"
+
+
+class TrialObjectiveDirection(StrEnum):
+    MAXIMIZE = "maximize"
+    MINIMIZE = "minimize"
 
 
 class UpdateHostedArtifactRequestAuthorKind(StrEnum):
@@ -3506,6 +3596,40 @@ class TopologyParamBounds(WireModel):
     default: int
 
 
+class TrialComparisonLimits(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    cost_used_usd: float | None = None
+    cost_usd_max: float | None = None
+    wall_seconds_used: float | None = None
+    wall_time_seconds_max: float | None = None
+    tokens_used: Annotated[int, Field(ge=0)] | None = None
+    tokens_max: Annotated[int, Field(ge=0)] | None = None
+    evaluations_used: Annotated[int, Field(ge=0)] | None = None
+    evaluations_max: Annotated[int, Field(ge=0)] | None = None
+
+
+class TrialEvidenceLink(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    kind: Annotated[str, Field(min_length=1, max_length=128)]
+    id: Annotated[str, Field(min_length=1, max_length=256)]
+    ref: Annotated[str, Field(max_length=512)] | None = None
+    digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+
+
 class UploadCreateRequest(WireModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -4562,6 +4686,30 @@ class PromotionalGrant(WireModel):
     expires_at: str
 
 
+class PublicServiceInvocation(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    invocation_id: Annotated[str, Field(pattern="^svci_[0-9a-f]{64}$")]
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    state: Annotated[
+        PrivateServiceInvocationState, BeforeValidator(enum_value(PrivateServiceInvocationState))
+    ]
+    result_ref: Annotated[str, Field(pattern="^svrr_[0-9a-f]{64}$")] | None = None
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_:-]{1,128}$")] | None = None
+    admitted_at: str
+    finished_at: str | None = None
+    accounting_final: bool | None
+    accounting_state: Annotated[
+        PrivateServiceAccountingState, BeforeValidator(enum_value(PrivateServiceAccountingState))
+    ]
+
+
 class RefundDetail(WireModel):
     model_config = ConfigDict(
         extra="allow",
@@ -5599,6 +5747,27 @@ class TopologyCatalogEntry(WireModel):
     params: dict[str, TopologyParamBounds] | None = None
 
 
+class TrialComparisonObjective(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    name: Annotated[str, Field(min_length=1, max_length=128)]
+    direction: Annotated[
+        TrialObjectiveDirection, BeforeValidator(enum_value(TrialObjectiveDirection))
+    ]
+    baseline_public_score: float | None = None
+    candidate_public_score: float | None = None
+    public_delta: float | None = None
+    baseline_heldout_score: float | None = None
+    candidate_heldout_score: float | None = None
+    heldout_delta: float | None = None
+
+
 class UpdateApiKeyRequest(WireModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -6094,6 +6263,104 @@ class ProfileOverrideReadback(WireModel):
     )
     requested: ProfileOverrides
     resolution: OverrideResolution
+
+
+class PublicPrivateService(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")]
+    provider: Annotated[
+        PublicPrivateServiceProvider, BeforeValidator(enum_value(PublicPrivateServiceProvider))
+    ]
+    owner_actor_id: Annotated[str, Field(min_length=1, max_length=128)]
+    name: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,62}$")]
+    port: Annotated[int, Field(ge=1, le=65535)]
+    publication_status: Annotated[
+        PublicPrivateServicePublicationStatus,
+        BeforeValidator(enum_value(PublicPrivateServicePublicationStatus)),
+    ]
+    custody_phase: (
+        Annotated[
+            PrivateServiceCustodyPhase, BeforeValidator(enum_value(PrivateServiceCustodyPhase))
+        ]
+        | None
+    )
+    probe_health: Annotated[
+        PrivateServiceProbeHealth, BeforeValidator(enum_value(PrivateServiceProbeHealth))
+    ]
+    probe_refusal: Annotated[str, Field(pattern="^[a-z0-9_:-]{1,128}$")] | None = None
+    probe_observed_at: str | None = None
+    accounting_final: bool | None
+    accounting_state: Annotated[
+        PrivateServiceAccountingState, BeforeValidator(enum_value(PrivateServiceAccountingState))
+    ]
+    provider_absence: Annotated[
+        PrivateServiceProviderAbsence, BeforeValidator(enum_value(PrivateServiceProviderAbsence))
+    ]
+    provider_absence_checked_at: str | None = None
+    teardown_state: Annotated[
+        PrivateServiceTeardownState, BeforeValidator(enum_value(PrivateServiceTeardownState))
+    ]
+    teardown_confirmed_at: str | None = None
+    created_at: str
+    expires_at: str
+    revoked_at: str | None = None
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_:-]{1,128}$")] | None = None
+    invocations: Annotated[list[PublicServiceInvocation], Field(max_length=100)]
+
+
+class PublicTrialComparison(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    trial_id: Annotated[str, Field(pattern="^tcr_[0-9a-f]{64}$")]
+    comparison_id: Annotated[str, Field(pattern="^tcr_[0-9a-f]{64}$")]
+    parent_trial_id: Annotated[str, Field(min_length=1, max_length=128)]
+    parent_run_id: Annotated[str, Field(pattern="^run_[A-Za-z0-9_-]{22}$")]
+    child_run_id: Annotated[str, Field(max_length=128)] | None = None
+    experiment_id: Annotated[str, Field(min_length=1, max_length=128)]
+    parent_status: Annotated[str, Field(min_length=1, max_length=128)]
+    child_status: Annotated[str, Field(min_length=1, max_length=128)]
+    terminal_state: Annotated[
+        ChildTrialTerminalState, BeforeValidator(enum_value(ChildTrialTerminalState))
+    ]
+    promotion_verdict: Annotated[str, Field(min_length=1, max_length=64)]
+    promoted: bool
+    winner: Annotated[str, Field(max_length=128)] | None = None
+    refusal_reason: Annotated[str, Field(max_length=240)] | None = None
+    accounting_final: bool
+    cleanup_complete: bool
+    best_verified_improvement_within_budget: float | None = None
+    time_to_first_promotion_seconds: float | None = None
+    cost_to_first_promotion_pico_usd: Annotated[int, Field(ge=0)] | None = None
+    setup_cost_pico_usd: Annotated[int, Field(ge=0)] | None = None
+    baseline_execution_cost_pico_usd: Annotated[int, Field(ge=0)] | None = None
+    candidate_execution_cost_pico_usd: Annotated[int, Field(ge=0)] | None = None
+    total_cost_pico_usd: Annotated[int, Field(ge=0)] | None
+    cost_unknown: bool
+    unknown_bound_pico_usd: Annotated[int, Field(ge=0)]
+    baseline_cases: str
+    candidate_cases: str
+    baseline_score: float | None = None
+    candidate_score: float | None = None
+    objective: TrialComparisonObjective
+    limits: TrialComparisonLimits
+    retained_digests: dict[str, str | None]
+    evidence_links: list[TrialEvidenceLink]
+    retained_at: str
+    updated_at: str
 
 
 class RegistryCredentialPage(WireModel):
@@ -7195,6 +7462,25 @@ class RunReward(WireModel):
     rollouts: list[RunReportRollout]
 
 
+class RunServicesPage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    status: (
+        Annotated[RunServicesPageStatus, BeforeValidator(enum_value(RunServicesPageStatus))] | None
+    ) = None
+    stale: bool | None = None
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_:-]{1,128}$")] | None = None
+    items: Annotated[list[PublicPrivateService], Field(max_length=100)]
+    truncated: bool
+    next_after: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")] | None = None
+
+
 class RunSnapshot(WireModel):
     model_config = ConfigDict(
         extra="allow",
@@ -7270,6 +7556,29 @@ class RunSnapshot(WireModel):
         if milestone is CompletionMilestone.EXECUTION_CLOSED:
             return self.execution_closed
         return self.result_available
+
+
+class RunTrialComparisonsPage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    status: (
+        Annotated[
+            RunTrialComparisonsPageStatus,
+            BeforeValidator(enum_value(RunTrialComparisonsPageStatus)),
+        ]
+        | None
+    ) = None
+    stale: bool | None = None
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_:-]{1,128}$")] | None = None
+    items: Annotated[list[PublicTrialComparison], Field(max_length=100)]
+    truncated: bool
+    next_after: Annotated[str, Field(pattern="^tcr_[0-9a-f]{64}$")] | None = None
 
 
 class SandboxEnvironmentImagePage(WireModel):
@@ -7713,6 +8022,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "TermsAcceptance": TermsAcceptance,
     "TermsAcceptanceRequest": TermsAcceptanceRequest,
     "TopologyParamBounds": TopologyParamBounds,
+    "TrialComparisonLimits": TrialComparisonLimits,
+    "TrialEvidenceLink": TrialEvidenceLink,
     "UploadCreateRequest": UploadCreateRequest,
     "UploadFileRequest": UploadFileRequest,
     "UploadGrant": UploadGrant,
@@ -7768,6 +8079,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "ProfileOverrides": ProfileOverrides,
     "PromoRedemption": PromoRedemption,
     "PromotionalGrant": PromotionalGrant,
+    "PublicServiceInvocation": PublicServiceInvocation,
     "RefundDetail": RefundDetail,
     "RegistryCredential": RegistryCredential,
     "ResearchLogEntry": ResearchLogEntry,
@@ -7815,6 +8127,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "SpendAlerts": SpendAlerts,
     "SubscriptionChangePreview": SubscriptionChangePreview,
     "TopologyCatalogEntry": TopologyCatalogEntry,
+    "TrialComparisonObjective": TrialComparisonObjective,
     "UpdateApiKeyRequest": UpdateApiKeyRequest,
     "UpdateHostedArtifactRequest": UpdateHostedArtifactRequest,
     "Upload": Upload,
@@ -7841,6 +8154,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "OutputPage": OutputPage,
     "PlanCatalog": PlanCatalog,
     "ProfileOverrideReadback": ProfileOverrideReadback,
+    "PublicPrivateService": PublicPrivateService,
+    "PublicTrialComparison": PublicTrialComparison,
     "RegistryCredentialPage": RegistryCredentialPage,
     "ResearchLogEntryList": ResearchLogEntryList,
     "ResearchTrialRecord": ResearchTrialRecord,
@@ -7888,7 +8203,9 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunQuestionPage": RunQuestionPage,
     "RunQuestionReplyReceipt": RunQuestionReplyReceipt,
     "RunReward": RunReward,
+    "RunServicesPage": RunServicesPage,
     "RunSnapshot": RunSnapshot,
+    "RunTrialComparisonsPage": RunTrialComparisonsPage,
     "SandboxEnvironmentImagePage": SandboxEnvironmentImagePage,
     "UsageSummary": UsageSummary,
     "ArtifactoryRecordList": ArtifactoryRecordList,

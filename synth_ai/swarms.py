@@ -49,9 +49,11 @@ from ._generated.models import (
     RunResult,
     RunReviewSurface,
     RunSandboxes,
+    RunServicesPage,
     RunSnapshot,
     RunTask,
     RunTaskPage,
+    RunTrialComparisonsPage,
     RunWait,
     SendRunMessage,
     Upload,
@@ -97,22 +99,17 @@ class AsyncSwarms:
         idempotency_key: str,
     ) -> RunMessage:
         """Send to the admitted thread; retain idempotency_key across uncertain retries."""
+        p, b = {"run_id": run_id}, SendRunMessage(kind=kind, text=text)
         return await self._transport.request(
-            "sendRunMessage",
-            RunMessage,
-            path={"run_id": run_id},
-            body=SendRunMessage(kind=kind, text=text),
-            idempotency_key=idempotency_key,
+            "sendRunMessage", RunMessage, path=p, body=b, idempotency_key=idempotency_key
         )
 
     async def messages(
         self, run_id: str, *, cursor: str | None = None, limit: int = 20
     ) -> RunMessagePage:
         """Read customer-visible history, preserving typed unavailability."""
-        query = {"cursor": cursor, "limit": limit}
-        return await self._transport.request(
-            "listRunMessages", RunMessagePage, path={"run_id": run_id}, query=query
-        )
+        p, q = {"run_id": run_id}, {"cursor": cursor, "limit": limit}
+        return await self._transport.request("listRunMessages", RunMessagePage, path=p, query=q)
 
     async def iter_messages(
         self, run_id: str, *, cursor: str | None = None, limit: int = 100
@@ -343,12 +340,11 @@ class AsyncSwarms:
         idempotency_key: str | None = None,
     ) -> File:
         """Upload UTF-8 content inline (up to 32 KiB)."""
-        return await self._transport.request(
-            "uploadFile",
-            File,
-            body=_requests.upload_text_body(name=name, media_type=media_type, content=content),
-            idempotency_key=idempotency_key,
+        b, k = (
+            _requests.upload_text_body(name=name, media_type=media_type, content=content),
+            idempotency_key,
         )
+        return await self._transport.request("uploadFile", File, body=b, idempotency_key=k)
 
     async def prepare_upload(
         self,
@@ -360,22 +356,18 @@ class AsyncSwarms:
         idempotency_key: str | None = None,
     ) -> Upload:
         """Prepare an immutable file upload."""
-        return await self._transport.request(
-            "createUpload",
-            Upload,
-            body=_requests.prepare_upload_body(
-                name=name, media_type=media_type, size_bytes=size_bytes, digest_sha256=digest_sha256
-            ),
-            idempotency_key=idempotency_key,
+        b = _requests.prepare_upload_body(
+            name=name, media_type=media_type, size_bytes=size_bytes, digest_sha256=digest_sha256
         )
+        k = idempotency_key
+        return await self._transport.request("createUpload", Upload, body=b, idempotency_key=k)
 
     async def finalize_upload(
         self, upload_id: str, *, idempotency_key: str | None = None
     ) -> Upload:
         """Scan and finalize an upload."""
-        return await self._transport.request(
-            "finalizeUpload", Upload, path={"upload_id": upload_id}, idempotency_key=idempotency_key
-        )
+        p, k = {"upload_id": upload_id}, idempotency_key
+        return await self._transport.request("finalizeUpload", Upload, path=p, idempotency_key=k)
 
     async def upload(self, upload_id: str) -> Upload:
         """Read a pending upload record and renewed size/digest-bound PUT grant (write scope)."""
@@ -383,9 +375,8 @@ class AsyncSwarms:
 
     async def files(self, *, cursor: str | None = None, limit: int = 20) -> FilePage:
         """List the organization's finalized files."""
-        return await self._transport.request(
-            "listFiles", FilePage, query={"cursor": cursor, "limit": limit}
-        )
+        q = {"cursor": cursor, "limit": limit}
+        return await self._transport.request("listFiles", FilePage, query=q)
 
     async def file(self, file_id: str) -> File:
         """Read a finalized file manifest."""
@@ -395,12 +386,9 @@ class AsyncSwarms:
         self, run_id: str, labels: dict[str, str], *, expected_revision: int
     ) -> RunLabels:
         """Replace run labels with a revision check."""
-        return await self._transport.request(
-            "updateRunLabels",
-            RunLabels,
-            path={"run_id": run_id},
-            body=RunLabelsRequest(labels=labels, expected_revision=expected_revision),
-        )
+        p = {"run_id": run_id}
+        b = RunLabelsRequest(labels=labels, expected_revision=expected_revision)
+        return await self._transport.request("updateRunLabels", RunLabels, path=p, body=b)
 
     async def get(self, run_id: str) -> RunSnapshot:
         """One run snapshot."""
@@ -408,9 +396,8 @@ class AsyncSwarms:
 
     async def wait_update(self, run_id: str, *, timeout_seconds: int = 30) -> RunWait:
         """Read one bounded server wait update; see docs/protocols.md."""
-        return await self._transport.request(
-            "waitRun", RunWait, path={"run_id": run_id}, query={"timeout_seconds": timeout_seconds}
-        )
+        p, q = {"run_id": run_id}, {"timeout_seconds": timeout_seconds}
+        return await self._transport.request("waitRun", RunWait, path=p, query=q)
 
     async def wait(
         self,
@@ -444,14 +431,16 @@ class AsyncSwarms:
 
     async def pause(self, run_id: str, *, idempotency_key: str | None = None) -> RunControlReceipt:
         """Request pause with an empty body; poll get() to observe the resulting state."""
+        p, k = {"run_id": run_id}, idempotency_key
         return await self._transport.request(
-            "pauseRun", RunControlReceipt, path={"run_id": run_id}, idempotency_key=idempotency_key
+            "pauseRun", RunControlReceipt, path=p, idempotency_key=k
         )
 
     async def resume(self, run_id: str, *, idempotency_key: str | None = None) -> RunControlReceipt:
         """Request resume with an empty body; poll get() to observe the resulting state."""
+        p, k = {"run_id": run_id}, idempotency_key
         return await self._transport.request(
-            "resumeRun", RunControlReceipt, path={"run_id": run_id}, idempotency_key=idempotency_key
+            "resumeRun", RunControlReceipt, path=p, idempotency_key=k
         )
 
     async def program(self, run_id: str) -> RunProgram:
@@ -477,7 +466,7 @@ class AsyncSwarms:
         idempotency_key: str | None = None,
     ) -> RunLimitsProgress:
         """Change run limits against an expected revision (at least one limit required)."""
-        body = _requests.limit_update_request(
+        b = _requests.limit_update_request(
             expected_revision=expected_revision,
             budget=budget,
             wall_time_seconds=wall_time_seconds,
@@ -486,25 +475,18 @@ class AsyncSwarms:
             resume=resume,
             reason=reason,
         ).model_dump(exclude_none=True)
+        p, k = {"run_id": run_id}, idempotency_key
         return await self._transport.request(
-            "updateRunLimits",
-            RunLimitsProgress,
-            path={"run_id": run_id},
-            body=body,
-            idempotency_key=idempotency_key,
+            "updateRunLimits", RunLimitsProgress, path=p, body=b, idempotency_key=k
         )
 
     async def update_limits_request(
         self, run_id: str, request: RunLimitUpdate, *, idempotency_key: str | None = None
     ) -> RunLimitsProgress:
         """Apply an exact typed limit request; see docs/protocols.md."""
-        p = {"run_id": run_id}
+        p, k = {"run_id": run_id}, idempotency_key
         return await self._transport.request(
-            "updateRunLimits",
-            RunLimitsProgress,
-            path=p,
-            body=request,
-            idempotency_key=idempotency_key,
+            "updateRunLimits", RunLimitsProgress, path=p, body=request, idempotency_key=k
         )
 
     async def configuration(self, run_id: str) -> RunConfiguration:
@@ -516,6 +498,22 @@ class AsyncSwarms:
         """Read actor sandbox lifecycles, resource limits, and teardown state."""
         p = {"run_id": run_id}
         return await self._transport.request("getRunSandboxes", RunSandboxes, path=p)
+
+    async def services(
+        self, run_id: str, *, resource_after: str | None = None, limit: int = 20
+    ) -> RunServicesPage:
+        """Read private sandbox services and bounded invocation custody for a run."""
+        p, q = {"run_id": run_id}, {"resource_after": resource_after, "limit": limit}
+        return await self._transport.request("listRunServices", RunServicesPage, path=p, query=q)
+
+    async def trial_comparisons(
+        self, run_id: str, *, resource_after: str | None = None, limit: int = 20
+    ) -> RunTrialComparisonsPage:
+        """Read paired trial comparison outcomes, costs, and evidence digests for a run."""
+        p, q = {"run_id": run_id}, {"resource_after": resource_after, "limit": limit}
+        return await self._transport.request(
+            "listRunTrialComparisons", RunTrialComparisonsPage, path=p, query=q
+        )
 
     async def report(self, run_id: str) -> RunReport:
         """Read settled charge/token breakdowns by model, actor, and sandbox."""
@@ -554,19 +552,19 @@ class AsyncSwarms:
         idempotency_key: str | None = None,
     ) -> RunApprovalDecisionReceipt:
         """Record an idempotent decision on a pending run approval."""
+        p, k = {"run_id": run_id, "approval_id": approval_id}, idempotency_key
         return await self._transport.request(
             "decideRunApproval",
             RunApprovalDecisionReceipt,
-            path={"run_id": run_id, "approval_id": approval_id},
+            path=p,
             body=decision,
-            idempotency_key=idempotency_key,
+            idempotency_key=k,
         )
 
     async def cancel(self, run_id: str, *, idempotency_key: str | None = None) -> RunSnapshot:
         """Cancel a run with an empty body (`422 control_body_must_be_empty`)."""
-        return await self._transport.request(
-            "cancelRun", RunSnapshot, path={"run_id": run_id}, idempotency_key=idempotency_key
-        )
+        p, k = {"run_id": run_id}, idempotency_key
+        return await self._transport.request("cancelRun", RunSnapshot, path=p, idempotency_key=k)
 
     async def events(self, run_id: str, *, cursor: str | None = None, limit: int = 20) -> EventPage:
         """Read one JSON page of retained native events; use follow() for SSE."""
@@ -623,17 +621,19 @@ class AsyncSwarms:
 
     async def output(self, run_id: str, output_id: str) -> RunOutput:
         """One output record."""
-        path = {"run_id": run_id, "output_id": output_id}
-        return await self._transport.request("getRunOutput", RunOutput, path=path)
+        p = {"run_id": run_id, "output_id": output_id}
+        return await self._transport.request("getRunOutput", RunOutput, path=p)
 
     async def output_content(
         self, run_id: str, output_id: str, *, revision_id: str, digest_sha256: str
     ) -> bytes:
         """Read the pinned output revision and verify its SHA-256 digest (or DataIntegrityError)."""
-        path = {"run_id": run_id, "output_id": output_id}
-        query = {"revision_id": revision_id, "digest_sha256": digest_sha256}
+        p, q = (
+            {"run_id": run_id, "output_id": output_id},
+            {"revision_id": revision_id, "digest_sha256": digest_sha256},
+        )
         content = cast(
-            "bytes", await self._transport.invoke("getRunOutputContent", path=path, query=query)
+            "bytes", await self._transport.invoke("getRunOutputContent", path=p, query=q)
         )
         verify_sha256(content, digest_sha256, label="output")
         return content
@@ -642,12 +642,14 @@ class AsyncSwarms:
         self, run_id: str, output_id: str, *, revision_id: str, digest_sha256: str
     ) -> McpOutputContent:
         """Read a pinned output revision inline (raises OutputContentTooLargeError if oversized)."""
-        path = {"run_id": run_id, "output_id": output_id}
-        query = {"revision_id": revision_id, "digest_sha256": digest_sha256}
-        content, media_type = await self._transport.download(
-            "getRunOutputContent", path=path, query=query, max_bytes=MCP_OUTPUT_CONTENT_MAX_BYTES
+        p, q = (
+            {"run_id": run_id, "output_id": output_id},
+            {"revision_id": revision_id, "digest_sha256": digest_sha256},
         )
-        return inline_content(content, media_type)
+        raw, mt = await self._transport.download(
+            "getRunOutputContent", path=p, query=q, max_bytes=MCP_OUTPUT_CONTENT_MAX_BYTES
+        )
+        return inline_content(raw, mt)
 
     async def download_output(
         self,
@@ -661,31 +663,30 @@ class AsyncSwarms:
         expected_bytes: int | None = None,
     ) -> Path:
         """Download a pinned output revision to a local path with integrity and bound checks."""
-        destination = Path(filename)
+        dest = Path(filename)
         await self._transport.download_output(
             run_id,
             output_id,
-            destination,
+            dest,
             revision_id=revision_id,
             digest_sha256=digest_sha256,
             max_bytes=max_bytes,
             expected_bytes=expected_bytes,
         )
-        return destination
+        return dest
 
     async def result(self, run: RunSnapshot | str) -> RunResult:
         """Read Core's answer and charge without waiting (raises ResultUnavailableError if open)."""
-        run_id = run if isinstance(run, str) else run.run_id
+        rid = run if isinstance(run, str) else run.run_id
         try:
-            return await self._transport.request("getRunResult", RunResult, path={"run_id": run_id})
+            return await self._transport.request("getRunResult", RunResult, path={"run_id": rid})
         except ConflictError as refusal:
-            await _event_stream.reraise_result_unavailable(run_id, refusal, self.get)
+            await _event_stream.reraise_result_unavailable(rid, refusal, self.get)
 
     async def review(self, run_id: str) -> RunReviewSurface:
         """Read the consolidated run review surface (pacing, experiments, log, artifacts)."""
-        return await self._transport.request(
-            "getRunReview", RunReviewSurface, path={"run_id": run_id}
-        )
+        p = {"run_id": run_id}
+        return await self._transport.request("getRunReview", RunReviewSurface, path=p)
 
     async def families(self) -> FamilyList:
         """The launchable program families (GA set, swarms.general@1)."""
@@ -708,32 +709,30 @@ class AsyncSwarms:
         budget: str | Decimal | None = None,
     ) -> LaunchChoices:
         """Return the per-role menu (and revision) admitted for these launch constraints."""
-        query = _requests.launch_choices_query(
+        q = _requests.launch_choices_query(
             profile=profile,
             domicile_requirement=domicile_requirement,
             parallel_workers=parallel_workers,
             wall_time_seconds=wall_time_seconds,
             budget=budget,
         )
-        return await self._transport.request("getLaunchChoices", LaunchChoices, query=query)
+        return await self._transport.request("getLaunchChoices", LaunchChoices, query=q)
 
     async def profiles(self, *, research_task: str | None = None) -> RunProfileCatalog:
         """Published run profiles and caller-specific availability."""
-        catalog = await self._transport.request(
-            "listProfiles", RunProfileCatalog, query={"research_task": research_task}
-        )
+        q = {"research_task": research_task}
+        catalog = await self._transport.request("listProfiles", RunProfileCatalog, query=q)
         self._default_profile = catalog.default_profile
         self._profile_requirements.update(
-            {item.id: item.requires_research_task for item in catalog.profiles}
+            {i.id: i.requires_research_task for i in catalog.profiles}
         )
         return catalog
 
     async def list_objectives(self, run_id: str) -> RunObjectivesRead:
         """Read a run's objectives and guidance coverage, preserving typed unavailability."""
+        p = {"run_id": run_id}
         try:
-            wire = await self._transport.request(
-                "listRunObjectives", RunObjectivesList, path={"run_id": run_id}
-            )
+            wire = await self._transport.request("listRunObjectives", RunObjectivesList, path=p)
             return _objectives_io.decode_wire_list(run_id, wire)
         except (ResponseContractError, SwarmsAPIError) as err:
             return await _objectives_io.list_objectives_fallback(self, self._transport, run_id, err)
@@ -744,9 +743,9 @@ class AsyncSwarms:
 
     async def get_objective(self, run_id: str, objective_id: str) -> ObjectiveDetail:
         """Read one run objective with metric measurements, claims, verdict, and revision history."""
-        path = {"run_id": run_id, "objective_id": objective_id}
+        p = {"run_id": run_id, "objective_id": objective_id}
         try:
-            wire = await self._transport.request("getRunObjective", RunObjectiveDetail, path=path)
+            wire = await self._transport.request("getRunObjective", RunObjectiveDetail, path=p)
             return _objectives_io.decode_wire_detail(wire)
         except (ResponseContractError, SwarmsAPIError) as err:
             return await _objectives_io.get_objective_fallback(

@@ -2126,6 +2126,250 @@ paths:
           $ref: '#/components/responses/Problem'
       x-synth-legacy-path: null
       x-synth-mcp-name: swarms_run_sandboxes
+  /v1/runs/{run_id}/services:
+    get:
+      tags:
+      - runs
+      operationId: listRunServices
+      x-synth-scope: "swarms:read"
+      x-synth-retry: "safe_read"
+      x-synth-idempotency: "safe_read"
+      x-synth-idempotency-key: false
+      summary: Private sandbox services published during a run, and their custody, probe, accounting, and absence state.
+      description: 'Retained private sandbox services and bounded invocation receipts for one run. Keeps custody
+        phase, publication status, probe health, accounting state, teardown state, and confirmed provider absence
+        distinct, and never exposes connect tokens, endpoint URLs, or physical provider identifiers.'
+      x-synth-status: implemented
+      x-synth-source: core/internal/public/runs/services.go
+      parameters:
+      - $ref: '#/components/parameters/RunId'
+      - name: resource_after
+        in: query
+        description: Continue the private sandbox services directory after this cursor.
+        schema:
+          type: string
+          pattern: '^svcr_[0-9a-f]{64}$'
+      - name: limit
+        in: query
+        description: Maximum number of private services to return in one page.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Retained private sandbox services for the run, ordered by service_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunServicesPage'
+              example:
+                items:
+                - service_id: svcr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  resource_id: sbxr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+                  provider: modal
+                  owner_actor_id: actor-planner
+                  name: scorer
+                  port: 8080
+                  publication_status: published
+                  custody_phase: ready
+                  probe_health: unprobed
+                  accounting_final: false
+                  accounting_state: pending
+                  provider_absence: present
+                  provider_absence_checked_at: '2026-12-01T10:05:00Z'
+                  teardown_state: active
+                  created_at: '2026-12-01T10:00:00Z'
+                  expires_at: '2026-12-01T10:30:00Z'
+                  invocations:
+                  - invocation_id: svci_cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+                    service_id: svcr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                    state: completed
+                    result_ref: svrr_dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+                    admitted_at: '2026-12-01T10:06:00Z'
+                    finished_at: '2026-12-01T10:06:02Z'
+                    accounting_final: true
+                    accounting_state: final
+                truncated: false
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientScope'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '404':
+          $ref: '#/components/responses/ResourceNotFound'
+        '500':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '504':
+          $ref: '#/components/responses/Problem'
+      x-synth-legacy-path: null
+      x-synth-mcp-name: swarms_run_services_list
+  /v1/runs/{run_id}/trial-comparisons:
+    get:
+      tags:
+      - runs
+      operationId: listRunTrialComparisons
+      x-synth-scope: "swarms:read"
+      x-synth-retry: "safe_read"
+      x-synth-idempotency: "safe_read"
+      x-synth-idempotency-key: false
+      summary: Parent and child trial comparison receipts retained for a run.
+      description: 'Retained paired baseline vs candidate trial comparison receipts for a parent run, remaining
+        readable after child sandbox teardown. Preserves all six child terminal states (improved, no_improvement,
+        failed, timed_out, canceled, unknown_charge) and keeps unknown charges explicitly null instead of
+        coalescing to zero.'
+      x-synth-status: implemented
+      x-synth-source: core/internal/public/runs/trial_comparisons.go
+      parameters:
+      - $ref: '#/components/parameters/RunId'
+      - name: resource_after
+        in: query
+        description: Continue the trial comparisons directory after this cursor.
+        schema:
+          type: string
+          pattern: '^tcr_[0-9a-f]{64}$'
+      - name: limit
+        in: query
+        description: Maximum number of trial comparisons to return in one page.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: Retained paired trial comparisons for the run, ordered by comparison_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunTrialComparisonsPage'
+              example:
+                items:
+                - trial_id: tcr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  comparison_id: tcr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                  parent_trial_id: trial-pair-1
+                  parent_run_id: run_ABEiM0RVZneImaq7zN3u_w
+                  child_run_id: trun_11111111111111111111111111111111
+                  experiment_id: exp-ar
+                  parent_status: running
+                  child_status: improved
+                  terminal_state: improved
+                  promotion_verdict: improved
+                  promoted: true
+                  winner: candidate
+                  accounting_final: true
+                  cleanup_complete: true
+                  best_verified_improvement_within_budget: 0.13
+                  time_to_first_promotion_seconds: null
+                  cost_to_first_promotion_pico_usd: null
+                  setup_cost_pico_usd: 50000000000
+                  baseline_execution_cost_pico_usd: 250000000000
+                  candidate_execution_cost_pico_usd: 300000000000
+                  total_cost_pico_usd: 600000000000
+                  cost_unknown: false
+                  unknown_bound_pico_usd: 0
+                  baseline_cases: 14/20
+                  candidate_cases: 17/20
+                  baseline_score: 0.72
+                  candidate_score: 0.85
+                  objective:
+                    name: reward
+                    direction: maximize
+                    baseline_public_score: 0.72
+                    candidate_public_score: 0.85
+                    public_delta: 0.13
+                  limits:
+                    cost_used_usd: 0.6
+                    cost_usd_max: 3.0
+                  retained_digests:
+                    controller_source_digest: '1111111111111111111111111111111111111111111111111111111111111111'
+                    controller_build_digest: '2222222222222222222222222222222222222222222222222222222222222222'
+                    candidate_source_digest: '3333333333333333333333333333333333333333333333333333333333333333'
+                    candidate_build_digest: '4444444444444444444444444444444444444444444444444444444444444444'
+                    workload_digest: '5555555555555555555555555555555555555555555555555555555555555555'
+                    scorer_digest: '6666666666666666666666666666666666666666666666666666666666666666'
+                    parity_digest: '7777777777777777777777777777777777777777777777777777777777777777'
+                  evidence_links:
+                  - kind: evaluation
+                    id: eval-1
+                    digest_sha256: '6666666666666666666666666666666666666666666666666666666666666666'
+                  retained_at: '2026-12-01T14:30:00Z'
+                  updated_at: '2026-12-01T14:30:00Z'
+                truncated: false
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientScope'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '404':
+          $ref: '#/components/responses/ResourceNotFound'
+        '500':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '410':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '504':
+          $ref: '#/components/responses/Problem'
+      x-synth-legacy-path: null
+      x-synth-mcp-name: swarms_run_trial_comparisons_list
   /v1/runs/{run_id}/report:
     get:
       tags:
@@ -12701,6 +12945,538 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RunSandbox'
+    PrivateServiceCustodyPhase:
+      type: string
+      enum:
+      - creating
+      - verifying
+      - ready
+      - settling
+      - deleting
+      - destroyed
+      - create_refused
+      - unknown
+    PrivateServiceProbeHealth:
+      type: string
+      enum:
+      - unprobed
+      - healthy
+      - degraded
+      - unhealthy
+      - unverified
+      - unavailable
+      - refused
+      - stale
+    PrivateServiceAccountingState:
+      type: string
+      enum:
+      - unreported
+      - pending
+      - final
+      - in_doubt
+      - unknown_charge
+    PrivateServiceProviderAbsence:
+      type: string
+      enum:
+      - unconfirmed
+      - present
+      - confirmed_absent
+      - in_doubt
+      - refused
+    PrivateServiceTeardownState:
+      type: string
+      enum:
+      - unreported
+      - active
+      - revoked
+      - tearing_down
+      - torndown
+      - complete
+      - failed
+      - refused
+    PrivateServiceInvocationState:
+      type: string
+      enum:
+      - completed
+      - in_doubt
+      - refused
+    PublicServiceInvocation:
+      type: object
+      additionalProperties: false
+      required:
+      - invocation_id
+      - service_id
+      - state
+      - admitted_at
+      - accounting_final
+      - accounting_state
+      properties:
+        invocation_id:
+          type: string
+          pattern: '^svci_[0-9a-f]{64}$'
+        service_id:
+          type: string
+          pattern: '^svcr_[0-9a-f]{64}$'
+        state:
+          $ref: '#/components/schemas/PrivateServiceInvocationState'
+        result_ref:
+          type:
+          - string
+          - 'null'
+          pattern: '^svrr_[0-9a-f]{64}$'
+        refusal_code:
+          type:
+          - string
+          - 'null'
+          pattern: '^[a-z0-9_:-]{1,128}$'
+        admitted_at:
+          type: string
+          format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        accounting_final:
+          type:
+          - boolean
+          - 'null'
+        accounting_state:
+          $ref: '#/components/schemas/PrivateServiceAccountingState'
+    PublicPrivateService:
+      type: object
+      additionalProperties: false
+      required:
+      - service_id
+      - resource_id
+      - provider
+      - owner_actor_id
+      - name
+      - port
+      - publication_status
+      - custody_phase
+      - probe_health
+      - accounting_final
+      - accounting_state
+      - provider_absence
+      - teardown_state
+      - created_at
+      - expires_at
+      - invocations
+      properties:
+        service_id:
+          type: string
+          pattern: '^svcr_[0-9a-f]{64}$'
+        resource_id:
+          type: string
+          pattern: '^sbxr_[0-9a-f]{64}$'
+        provider:
+          type: string
+          enum:
+          - boat
+          - modal
+        owner_actor_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        name:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{0,62}$'
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        publication_status:
+          type: string
+          enum:
+          - published
+          - revoked
+          - expired
+        custody_phase:
+          oneOf:
+          - $ref: '#/components/schemas/PrivateServiceCustodyPhase'
+          - type: 'null'
+        probe_health:
+          $ref: '#/components/schemas/PrivateServiceProbeHealth'
+        probe_refusal:
+          type:
+          - string
+          - 'null'
+          pattern: '^[a-z0-9_:-]{1,128}$'
+        probe_observed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        accounting_final:
+          type:
+          - boolean
+          - 'null'
+        accounting_state:
+          $ref: '#/components/schemas/PrivateServiceAccountingState'
+        provider_absence:
+          $ref: '#/components/schemas/PrivateServiceProviderAbsence'
+        provider_absence_checked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        teardown_state:
+          $ref: '#/components/schemas/PrivateServiceTeardownState'
+        teardown_confirmed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        refusal_code:
+          type:
+          - string
+          - 'null'
+          pattern: '^[a-z0-9_:-]{1,128}$'
+        invocations:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PublicServiceInvocation'
+    RunServicesPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - truncated
+      properties:
+        status:
+          type: string
+          enum:
+          - available
+          - stale
+        stale:
+          type: boolean
+        refusal_code:
+          type:
+          - string
+          - 'null'
+          pattern: '^[a-z0-9_:-]{1,128}$'
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PublicPrivateService'
+        truncated:
+          type: boolean
+        next_after:
+          type:
+          - string
+          - 'null'
+          pattern: '^svcr_[0-9a-f]{64}$'
+    ChildTrialTerminalState:
+      type: string
+      enum:
+      - improved
+      - no_improvement
+      - failed
+      - timed_out
+      - canceled
+      - unknown_charge
+    TrialObjectiveDirection:
+      type: string
+      enum:
+      - maximize
+      - minimize
+    TrialComparisonObjective:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - direction
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        direction:
+          $ref: '#/components/schemas/TrialObjectiveDirection'
+        baseline_public_score:
+          type:
+          - number
+          - 'null'
+        candidate_public_score:
+          type:
+          - number
+          - 'null'
+        public_delta:
+          type:
+          - number
+          - 'null'
+        baseline_heldout_score:
+          type:
+          - number
+          - 'null'
+        candidate_heldout_score:
+          type:
+          - number
+          - 'null'
+        heldout_delta:
+          type:
+          - number
+          - 'null'
+    TrialComparisonLimits:
+      type: object
+      additionalProperties: false
+      properties:
+        cost_used_usd:
+          type:
+          - number
+          - 'null'
+        cost_usd_max:
+          type:
+          - number
+          - 'null'
+        wall_seconds_used:
+          type:
+          - number
+          - 'null'
+        wall_time_seconds_max:
+          type:
+          - number
+          - 'null'
+        tokens_used:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        tokens_max:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        evaluations_used:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        evaluations_max:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+    TrialEvidenceLink:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - id
+      properties:
+        kind:
+          type: string
+          minLength: 1
+          maxLength: 128
+        id:
+          type: string
+          minLength: 1
+          maxLength: 256
+        ref:
+          type:
+          - string
+          - 'null'
+          maxLength: 512
+        digest_sha256:
+          type:
+          - string
+          - 'null'
+          pattern: '^[0-9a-f]{64}$'
+    PublicTrialComparison:
+      type: object
+      additionalProperties: false
+      required:
+      - trial_id
+      - comparison_id
+      - parent_trial_id
+      - parent_run_id
+      - experiment_id
+      - parent_status
+      - child_status
+      - terminal_state
+      - promotion_verdict
+      - promoted
+      - accounting_final
+      - cleanup_complete
+      - cost_unknown
+      - total_cost_pico_usd
+      - unknown_bound_pico_usd
+      - baseline_cases
+      - candidate_cases
+      - objective
+      - limits
+      - retained_digests
+      - evidence_links
+      - retained_at
+      - updated_at
+      properties:
+        trial_id:
+          type: string
+          pattern: '^tcr_[0-9a-f]{64}$'
+        comparison_id:
+          type: string
+          pattern: '^tcr_[0-9a-f]{64}$'
+        parent_trial_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        parent_run_id:
+          type: string
+          pattern: '^run_[A-Za-z0-9_-]{22}$'
+        child_run_id:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+        experiment_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        parent_status:
+          type: string
+          minLength: 1
+          maxLength: 128
+        child_status:
+          type: string
+          minLength: 1
+          maxLength: 128
+        terminal_state:
+          $ref: '#/components/schemas/ChildTrialTerminalState'
+        promotion_verdict:
+          type: string
+          minLength: 1
+          maxLength: 64
+        promoted:
+          type: boolean
+        winner:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+        refusal_reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 240
+        accounting_final:
+          type: boolean
+        cleanup_complete:
+          type: boolean
+        best_verified_improvement_within_budget:
+          type:
+          - number
+          - 'null'
+        time_to_first_promotion_seconds:
+          type:
+          - number
+          - 'null'
+        cost_to_first_promotion_pico_usd:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        setup_cost_pico_usd:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        baseline_execution_cost_pico_usd:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        candidate_execution_cost_pico_usd:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        total_cost_pico_usd:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        cost_unknown:
+          type: boolean
+        unknown_bound_pico_usd:
+          type: integer
+          minimum: 0
+        baseline_cases:
+          type: string
+        candidate_cases:
+          type: string
+        baseline_score:
+          type:
+          - number
+          - 'null'
+        candidate_score:
+          type:
+          - number
+          - 'null'
+        objective:
+          $ref: '#/components/schemas/TrialComparisonObjective'
+        limits:
+          $ref: '#/components/schemas/TrialComparisonLimits'
+        retained_digests:
+          type: object
+          additionalProperties:
+            type:
+            - string
+            - 'null'
+        evidence_links:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrialEvidenceLink'
+        retained_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RunTrialComparisonsPage:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - truncated
+      properties:
+        status:
+          type: string
+          enum:
+          - available
+          - stale
+        stale:
+          type: boolean
+        refusal_code:
+          type:
+          - string
+          - 'null'
+          pattern: '^[a-z0-9_:-]{1,128}$'
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/PublicTrialComparison'
+        truncated:
+          type: boolean
+        next_after:
+          type:
+          - string
+          - 'null'
+          pattern: '^tcr_[0-9a-f]{64}$'
     RunUsage:
       type: object
       description: A sum over a run's model calls. charge excludes subsidized calls, reported in subsidized.
