@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import httpx
 
 from ._journeys_common import (
-    API_KEY_INVALID,
+    API_KEY_EXPIRED,
     OVERLOAD_CODES,
     TERMINAL,
     JourneyContext,
@@ -162,7 +162,7 @@ def expired_key(context: JourneyContext) -> StepReceipt:
         return missing(context, Step.EXPIRED_KEY, "expired_api_key")
     outcome = credential_works(context, expired)
     return expect_refusal(
-        context, Step.EXPIRED_KEY, outcome, codes=frozenset({API_KEY_INVALID}), status=401
+        context, Step.EXPIRED_KEY, outcome, codes=frozenset({API_KEY_EXPIRED}), status=401
     )
 
 

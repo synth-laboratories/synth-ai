@@ -1,9 +1,9 @@
 repository = "https://github.com/synth-laboratories/synth-backend"
-commit = "8eb7a04cc8fef5670977764b20cb5e12bbcbd644"
+commit = "af91b0e8b0777235d9f8b64f19f119a3db9fef05"
 
 [files.billing_plans]
 path = "contracts/catalog/billing_plans.json"
-sha256 = "e1f7414830dd6e68912ae91da278bed513017a8010cd45371f886e87483fd009"
+sha256 = "94b12d550ad0ad22453ba50efa1dbffd85ceb2cbad0d310c4d6a947e706527b5"
 
 [files.topologies]
 path = "contracts/catalog/topologies.json"

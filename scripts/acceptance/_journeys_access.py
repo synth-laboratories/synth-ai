@@ -31,7 +31,7 @@ from ._journeys_common import (
     Step,
     StepReceipt,
     Verdict,
-    api_key_refused,
+    api_key_revoked,
     credential_works,
     expect_refusal,
     items,
@@ -97,7 +97,7 @@ def rotate_key(context: JourneyContext) -> StepReceipt:
     context.state["key_id"] = str(rotated.value["key_id"])
     context.state["secret"] = str(rotated.value["key"])
     new = credential_works(context, context.state["secret"])
-    ok = new.accepted and api_key_refused(old)
+    ok = new.accepted and api_key_revoked(old)
     return receipt(
         context,
         step,
@@ -119,7 +119,7 @@ def revoke_key(context: JourneyContext) -> StepReceipt:
     with context.make(session) as surface:
         revoked = surface.call(Call("revokeApiKey", path={"key_id": context.state["key_id"]}))
     after = credential_works(context, context.state["secret"])
-    ok = revoked.accepted and api_key_refused(after)
+    ok = revoked.accepted and api_key_revoked(after)
     return receipt(
         context,
         step,

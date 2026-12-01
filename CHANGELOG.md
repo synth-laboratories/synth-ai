@@ -2,8 +2,31 @@
 
 ## Unreleased
 
-- Contract 1.47.0 (synth-backend `22976454`, 94 MCP tools): billing overview
-  (`client.billing.overview()`, MCP `account_billing_overview`).
+This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
+
+## 0.44.0 — 2026-11-30
+
+Release `synth-ai==0.44.0` for PyPI, pinned to Core contract 1.47.0 at synth-backend `af91b0e8` (see [contracts/SOURCE.toml](contracts/SOURCE.toml)). The tag workflow publishes it only after owner approval; this entry does not attest that publication happened.
+
+- Contract 1.47.0 sync to synth-backend `af91b0e8`: run objectives
+  (`listRunObjectives`, `getRunObjective`), run approvals and questions
+  (`createRunApproval`, `listRunQuestions`, `replyRunQuestion`,
+  `cancelRunQuestion`), artifact share resolution (`resolveArtifactShare`),
+  `RunProfile.supports_guidance`, `RunStopReason` / `stop_reason`,
+  `ProfileOverrideReadback`, and `fork_flush` rounds 1..64 (`max_tasks`
+  default 64) (SYN-6118, SYN-6121, SYN-6128, SYN-6155).
+- Artifact bundle files in the SDK, CLI and MCP, with exact attachment byte
+  verification (SYN-6137).
+- Billing catalog at synth-backend `af91b0e8`: the Free plan allows $10/day of
+  spend and includes $20 of usage a week (was $5/day and $10).
+- API key refusals are typed per code: `api_key_invalid` raises
+  `ApiKeyInvalidError`, `api_key_expired` raises `ApiKeyExpiredError` (with
+  `expired_at`) and `api_key_revoked` raises `ApiKeyRevokedError`. All three
+  subclass `UnauthenticatedError`; expired and revoked errors expose
+  `key_last4`, `credential_name` and `next_action`, never the secret.
+- `synth billing overview` CLI; contract 1.47.0 (synth-backend `22976454`, 94
+  MCP tools): billing overview (`client.billing.overview()`, MCP
+  `account_billing_overview`).
 - Generated response-only models ignore additive server fields (`extra="ignore"`)
   so older SDK versions do not fail with `ResponseContractError` when Core adds
   optional fields; request-body models keep `extra="forbid"`.
@@ -11,8 +34,6 @@
   with deployed contract surfaces (SYN-5957, SYN-6079).
 - Update README, quickstart, and package changelog links to track current `dev`
   sources and PyPI release references (SYN-5511, SYN-6090).
-
-This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
 
 ## 0.43.0 — 2026-11-28
 
