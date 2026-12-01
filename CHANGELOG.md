@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
+
+## 0.44.0 — 2026-11-30
+
+Published to PyPI as `synth-ai==0.44.0` (pinned to Core contract 1.47.0 at synth-backend `8eb7a04c` in [contracts/SOURCE.toml](contracts/SOURCE.toml)).
+
+- Contract 1.47.0 sync to synth-backend `8eb7a04c`: `RunStopReason` / `stop_reason`, `ProfileOverrideReadback`, `fork_flush` rounds 1..64 (`max_tasks` default 64); `synth billing overview` CLI.
 - Contract 1.47.0 (synth-backend `22976454`, 94 MCP tools): billing overview
   (`client.billing.overview()`, MCP `account_billing_overview`).
 - Generated response-only models ignore additive server fields (`extra="ignore"`)
@@ -11,8 +18,6 @@
   with deployed contract surfaces (SYN-5957, SYN-6079).
 - Update README, quickstart, and package changelog links to track current `dev`
   sources and PyPI release references (SYN-5511, SYN-6090).
-
-This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
 
 ## 0.43.0 — 2026-11-28
 
