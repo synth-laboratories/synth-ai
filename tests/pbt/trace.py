@@ -15,6 +15,8 @@ from pathlib import Path
 
 from pydantic import JsonValue
 
+from .billing_ledger import expected_spend_caps_cents
+
 __all__ = [
     "UPSTREAM_VENDOR_LEAK_RE",
     "EverystateConformResult",
@@ -324,13 +326,7 @@ def _check_hosted_options_trace(records: Sequence[Mapping[str, JsonValue]]) -> N
 
 
 def _expected_billing_caps(plan: str, payg_active: bool) -> tuple[int, int]:
-    if plan == "free":
-        return (10000, 50000) if payg_active else (500, 0)
-    if plan == "standard.monthly":
-        return (4000, 15000)
-    if plan == "max.monthly":
-        return (40000, 150000)
-    raise ValueError(f"unknown plan {plan!r}")
+    return expected_spend_caps_cents(plan, payg_active)
 
 
 def _check_billing_wallet_trace(records: Sequence[Mapping[str, JsonValue]]) -> None:

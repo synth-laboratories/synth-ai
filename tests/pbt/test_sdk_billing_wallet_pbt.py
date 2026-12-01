@@ -21,6 +21,14 @@ from typing_extensions import override
 from synth_ai._generated.models import Balance, Money, PromoRedemption
 from synth_ai.errors import SwarmsAPIError
 
+from .billing_ledger import (
+    FREE_DAILY_CAP_CENTS,
+    FREE_WEEKLY_CAP_CENTS,
+    PAYG_DAILY_CAP_CENTS,
+    PAYG_WEEKLY_CAP_CENTS,
+    PLAN_INCLUDED_CENTS,
+    expected_spend_caps_cents,
+)
 from .config import SdkPbtConfig
 from .mock_transport import SdkPbtHarness, money_str_to_cents
 from .trace import TraceRecorder, TraceSpecKind, verify_trace_conformance
@@ -99,16 +107,7 @@ def _make_sdk_billing_wallet_machine(
                 }
             bal = self._verify_balance()
             payg = bal.payg_credits_active
-            daily_cap = (
-                (10000 if payg else 500)
-                if bal.plan == "free"
-                else (4000 if bal.plan == "standard.monthly" else 40000)
-            )
-            weekly_cap = (
-                (50000 if payg else 0)
-                if bal.plan == "free"
-                else (15000 if bal.plan == "standard.monthly" else 150000)
-            )
+            daily_cap, weekly_cap = expected_spend_caps_cents(bal.plan, payg)
             return {
                 "plan": bal.plan,
                 "payg_credits_active": payg,
@@ -317,9 +316,7 @@ def _make_sdk_billing_wallet_machine(
             else:
                 assert sub.plan_id == target_plan
                 self._verify_balance()
-                inc_amt = {"free": 1000, "standard.monthly": 6000, "max.monthly": 30000}[
-                    target_plan
-                ]
+                inc_amt = PLAN_INCLUDED_CENTS[target_plan]
                 self.trace.record_step(
                     "SwitchPlan", self._tla_state(), params=[target_plan, inc_amt]
                 )
@@ -344,14 +341,14 @@ def _make_sdk_billing_wallet_machine(
                     if c.purchased_cents > 0:
                         assert (
                             c.payg_credits_active
-                            and c.daily_cap_cents == 10000
-                            and c.weekly_cap_cents == 50000
+                            and c.daily_cap_cents == PAYG_DAILY_CAP_CENTS
+                            and c.weekly_cap_cents == PAYG_WEEKLY_CAP_CENTS
                         )
                     else:
                         assert (
                             (not c.payg_credits_active)
-                            and c.daily_cap_cents == 500
-                            and c.weekly_cap_cents == 0
+                            and c.daily_cap_cents == FREE_DAILY_CAP_CENTS
+                            and c.weekly_cap_cents == FREE_WEEKLY_CAP_CENTS
                         )
                 assert c.auto_reload_daily_count <= 3
                 assert c.auto_reload_monthly_cents <= 500_000

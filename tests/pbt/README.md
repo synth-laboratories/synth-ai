@@ -8,7 +8,7 @@ in both deterministic `httpx.MockTransport` mode and live `--base-url` local-slo
 - `test_sdk_hosted_options_pbt.py`: randomized launch-choice queries verifying zero upstream vendor leakage
   and exact agreement across `launch_choices -> preflight_request -> launch_request`.
 - `test_sdk_billing_wallet_pbt.py`: wallet `available == ledger - held`, idempotent Stripe webhooks and promos,
-  auto-reload caps, plan switches, and Free (`$5/day`) vs PAYG (`$100/day`, `$500/week`) cap transitions.
+  auto-reload caps, plan switches, and Free (`$10/day`, `$20/week` included) vs PAYG (`$100/day`, `$500/week`) cap transitions.
 
 ## Running
 

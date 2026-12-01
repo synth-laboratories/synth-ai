@@ -3,8 +3,8 @@ EXTENDS Integers
 
 (*
  * TLA+ specification for Billing wallet, Stripe webhook idempotency,
- * auto-reload caps, promo redemption, plan switches, and Free ($5/day) vs
- * PAYG ($100/day, $500/week) spend-window invariants (SYN-6050).
+ * auto-reload caps, promo redemption, plan switches, and Free ($10/day,
+ * $20/week included) vs PAYG ($100/day, $500/week) spend-window invariants (SYN-6050).
  *
  * Monetary values are exact integer cents.
  * Compatible with `everystate conform -trace <run.jsonl> BillingWallet.tla`.
@@ -52,7 +52,7 @@ Plans == {"free", "standard.monthly", "max.monthly"}
 Min(a, b) == IF a <= b THEN a ELSE b
 
 ExpectedDailyCap(p, payg) ==
-    IF p = "free" THEN (IF payg THEN 10000 ELSE 500)
+    IF p = "free" THEN (IF payg THEN 10000 ELSE 1000)
     ELSE IF p = "standard.monthly" THEN 4000
     ELSE 40000
 
@@ -94,15 +94,15 @@ SafetyInvariant ==
 Init ==
     /\ plan = "free"
     /\ payg_credits_active = FALSE
-    /\ ledger_cents = 1000
+    /\ ledger_cents = 2000
     /\ held_cents = 0
-    /\ available_cents = 1000
+    /\ available_cents = 2000
     /\ purchased_cents = 0
     /\ promotional_cents = 0
-    /\ included_remaining_cents = 1000
+    /\ included_remaining_cents = 2000
     /\ daily_spend_cents = 0
     /\ weekly_spend_cents = 0
-    /\ daily_cap_cents = 500
+    /\ daily_cap_cents = 1000
     /\ weekly_cap_cents = 0
     /\ auto_reload_enabled = FALSE
     /\ auto_reload_daily_count = 0
@@ -212,7 +212,7 @@ ConfigureAutoReload(en) ==
 SwitchPlan(next_plan, next_inc) ==
     /\ next_plan \in Plans
     /\ next_plan # plan
-    /\ next_inc \in {1000, 6000, 30000}
+    /\ next_inc \in {2000, 6000, 30000}
     /\ plan' = next_plan
     /\ payg_credits_active' = (next_plan = "free" /\ purchased_cents > 0)
     /\ daily_cap_cents' = ExpectedDailyCap(next_plan, payg_credits_active')
@@ -255,7 +255,7 @@ Next ==
     \/ (\E pair \in SettlePairs: SettleHold(pair[1], pair[2]))
     \/ (\E amt \in {1000, 2500, 5000}: TriggerAutoReload(amt))
     \/ (\E en \in BOOLEAN: ConfigureAutoReload(en))
-    \/ (\E p \in Plans: \E inc \in {1000, 6000, 30000}: SwitchPlan(p, inc))
+    \/ (\E p \in Plans: \E inc \in {2000, 6000, 30000}: SwitchPlan(p, inc))
     \/ RolloverDay
     \/ RefuseOperation
 

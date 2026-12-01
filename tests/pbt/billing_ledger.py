@@ -9,12 +9,58 @@ from dataclasses import dataclass
 
 from pydantic import JsonValue
 
+from synth_ai._generated.billing_plans import PAYG_DAILY_SPEND_USD, PAYG_WEEKLY_SPEND_USD
+
 from .hosted_catalog import cents_to_money_str, money_str_to_cents
 
-__all__ = ["BillingLedgerState", "HoldRecord", "make_problem"]
+__all__ = [
+    "FREE_DAILY_CAP_CENTS",
+    "FREE_WEEKLY_CAP_CENTS",
+    "FREE_WEEKLY_INCLUDED_CENTS",
+    "PAYG_DAILY_CAP_CENTS",
+    "PAYG_WEEKLY_CAP_CENTS",
+    "PLAN_INCLUDED_CENTS",
+    "BillingLedgerState",
+    "HoldRecord",
+    "expected_spend_caps_cents",
+    "make_problem",
+]
 
 _FIXED_TS = "2026-11-27T18:00:00Z"
 _ORG_ID = "00000000-0000-4000-8000-000000000001"
+
+FREE_DAILY_CAP_CENTS = 1000
+FREE_WEEKLY_CAP_CENTS = 0
+FREE_WEEKLY_INCLUDED_CENTS = 2000
+PAYG_DAILY_CAP_CENTS = PAYG_DAILY_SPEND_USD * 100
+PAYG_WEEKLY_CAP_CENTS = PAYG_WEEKLY_SPEND_USD * 100
+STANDARD_DAILY_CAP_CENTS = 4000
+STANDARD_WEEKLY_CAP_CENTS = 15000
+STANDARD_WEEKLY_INCLUDED_CENTS = 6000
+MAX_DAILY_CAP_CENTS = 40000
+MAX_WEEKLY_CAP_CENTS = 150000
+MAX_WEEKLY_INCLUDED_CENTS = 30000
+
+PLAN_INCLUDED_CENTS: dict[str, int] = {
+    "free": FREE_WEEKLY_INCLUDED_CENTS,
+    "standard.monthly": STANDARD_WEEKLY_INCLUDED_CENTS,
+    "max.monthly": MAX_WEEKLY_INCLUDED_CENTS,
+}
+
+
+def expected_spend_caps_cents(plan: str, payg_credits_active: bool) -> tuple[int, int]:
+    """Return (daily_cap_cents, weekly_cap_cents) for plan and PAYG credit state."""
+    if plan == "free":
+        return (
+            (PAYG_DAILY_CAP_CENTS, PAYG_WEEKLY_CAP_CENTS)
+            if payg_credits_active
+            else (FREE_DAILY_CAP_CENTS, FREE_WEEKLY_CAP_CENTS)
+        )
+    if plan == "standard.monthly":
+        return (STANDARD_DAILY_CAP_CENTS, STANDARD_WEEKLY_CAP_CENTS)
+    if plan == "max.monthly":
+        return (MAX_DAILY_CAP_CENTS, MAX_WEEKLY_CAP_CENTS)
+    raise ValueError(f"unknown plan {plan!r}")
 
 
 def _money(cents: int) -> dict[str, JsonValue]:
@@ -50,13 +96,13 @@ class HoldRecord:
 
 
 class BillingLedgerState:
-    """Exact-cent billing ledger implementing Free ($5/day) vs PAYG ($100/day, $500/week) invariants."""
+    """Exact-cent billing ledger implementing Free ($10/day, $20/week included) vs PAYG ($100/day, $500/week) invariants."""
 
     def __init__(self) -> None:
         self._seq = 0
         self.plan: str = "free"
-        self.included_remaining_cents: int = 1000
-        self.included_limit_cents: int = 1000
+        self.included_remaining_cents: int = FREE_WEEKLY_INCLUDED_CENTS
+        self.included_limit_cents: int = FREE_WEEKLY_INCLUDED_CENTS
         self.purchased_cents: int = 0
         self.promotional_cents: int = 0
         self.operator_cents: int = 0
@@ -107,19 +153,13 @@ class BillingLedgerState:
 
     @property
     def daily_cap_cents(self) -> int:
-        if self.plan == "free":
-            return 10000 if self.payg_credits_active else 500
-        if self.plan == "standard.monthly":
-            return 4000
-        return 40000
+        daily, _ = expected_spend_caps_cents(self.plan, self.payg_credits_active)
+        return daily
 
     @property
     def weekly_cap_cents(self) -> int:
-        if self.plan == "free":
-            return 50000 if self.payg_credits_active else 0
-        if self.plan == "standard.monthly":
-            return 15000
-        return 150000
+        _, weekly = expected_spend_caps_cents(self.plan, self.payg_credits_active)
+        return weekly
 
     def deliver_stripe_webhook(
         self,
@@ -197,9 +237,7 @@ class BillingLedgerState:
         next_daily = max(0, self.daily_spend_cents - release_cents)
         next_weekly = max(0, self.weekly_spend_cents - release_cents)
         next_payg = self.plan == "free" and next_purchased > 0
-        next_daily_cap = (
-            (10000 if next_payg else 500) if self.plan == "free" else self.daily_cap_cents
-        )
+        next_daily_cap, _ = expected_spend_caps_cents(self.plan, next_payg)
         if next_daily > next_daily_cap:
             return False, "spend_window_would_exceed_free_cap"
 
@@ -320,21 +358,15 @@ class BillingLedgerState:
         self, body: Mapping[str, JsonValue]
     ) -> tuple[int, dict[str, JsonValue]]:
         plan_id = str(body.get("plan_id", ""))
-        plan_allowances = {
-            "free": (1000, 500, 0),
-            "standard.monthly": (6000, 4000, 15000),
-            "max.monthly": (30000, 40000, 150000),
-        }
-        if plan_id not in plan_allowances:
+        if plan_id not in PLAN_INCLUDED_CENTS:
             return 400, make_problem(400, "plan_unknown", f"Unknown plan_id {plan_id!r}.")
         if plan_id == self.plan:
             return 409, make_problem(409, "subscription_plan_unchanged", "Already on plan.")
         if self.subscription_cancel_at_period_end:
             return 409, make_problem(409, "subscription_cancel_pending", "Cancel pending.")
-        new_inc, base_daily, base_weekly = plan_allowances[plan_id]
+        new_inc = PLAN_INCLUDED_CENTS[plan_id]
         next_payg = plan_id == "free" and self.purchased_cents > 0
-        next_daily = 10000 if next_payg else base_daily
-        next_weekly = 50000 if next_payg else base_weekly
+        next_daily, next_weekly = expected_spend_caps_cents(plan_id, next_payg)
         next_ledger = self.purchased_cents + self.promotional_cents + self.operator_cents + new_inc
         if (
             next_ledger < self.held_cents
