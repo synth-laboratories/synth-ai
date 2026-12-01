@@ -41,6 +41,12 @@ async def dispatch_research(
             )
         case "getArtifact":
             return await client.artifacts.get_artifact(required(arguments, "artifact_id", str))
+        case "diffArtifact":
+            return await client.artifacts.diff_artifact(
+                required(arguments, "artifact_id", str),
+                from_revision=optional(arguments, "from_revision", int),
+                to_revision=optional(arguments, "to_revision", int),
+            )
         case "updateArtifact":
             body = required(arguments, "body", UpdateHostedArtifactRequest)
             return await client.artifacts.update_artifact(

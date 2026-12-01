@@ -311,6 +311,7 @@ CLI_ARGV: Mapping[str, ArgvBuilder] = {
     "revokeApiKey": lambda a, d: ["keys", "revoke", a.path["key_id"]],
     "getRunReview": inspect_view("review"),
     "getArtifact": lambda a, d: ["artifacts", "get", a.path["artifact_id"]],
+    "diffArtifact": lambda a, d: ["artifacts", "diff", a.path["artifact_id"]],
     "updateArtifact": lambda a, d: [
         "artifacts",
         "update",

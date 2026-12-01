@@ -87,6 +87,10 @@ def configure_research(
     art_list.add_argument("--q", metavar="TEXT")
     add_page_arguments(art_list)
     art.add_parser("get", parents=[common]).add_argument("artifact_id")
+    art_diff = art.add_parser("diff", parents=[common])
+    art_diff.add_argument("artifact_id")
+    art_diff.add_argument("--from-revision", type=int)
+    art_diff.add_argument("--to-revision", type=int)
     art_content = art.add_parser("content", parents=[common])
     art_content.add_argument("artifact_id")
     art_content.add_argument("--revision")
@@ -195,6 +199,12 @@ async def _execute_artifacts(client: AsyncSynthClient, args: argparse.Namespace)
             )
         case "get":
             return await client.artifacts.get_artifact(args.artifact_id)
+        case "diff":
+            return await client.artifacts.diff_artifact(
+                args.artifact_id,
+                from_revision=args.from_revision,
+                to_revision=args.to_revision,
+            )
         case "content":
             if args.out is not None:
                 raw = await client.artifacts.get_artifact_bytes(

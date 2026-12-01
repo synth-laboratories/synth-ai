@@ -29,6 +29,7 @@ Store versioned reports, tables, plots, or structured deliverables linked to a n
 - Create: `swarms_artifact_create` (`body: {notebook_id, title, kind, content, summary, run_id?, origin?}`, `idempotency_key`).
 - List & inspect: `swarms_artifacts_list` (`notebook_id`, optional `run_id`, `kind`, `origin`, `q`, `limit`, `cursor`; newest first, follow `next_cursor` while `has_more`) and `swarms_artifact_get` (`artifact_id`) for `current_revision` and full `revisions` history.
 - Publish a new revision: `swarms_artifact_update` (`artifact_id`, `body: {content, summary, author_kind?}`, `idempotency_key`).
+- Compare revisions: `swarms_artifact_diff` (`artifact_id`, optional `from_revision`, `to_revision`) for per-file status and bounded unified diffs.
 - Read content with integrity pinning: `swarms_artifact_content` (`artifact_id`, optional `revision_id`, `digest_sha256`).
 - Sharing: `swarms_artifact_share` (`artifact_id`, `body: {scope}`, `idempotency_key`) and `swarms_artifact_share_revoke` (`artifact_id`).
 

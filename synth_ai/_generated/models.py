@@ -166,6 +166,13 @@ class GuidanceCoverageItemState(StrEnum):
     DECLINED = "declined"
 
 
+class HostedArtifactDiffEntryStatus(StrEnum):
+    ADDED = "added"
+    MODIFIED = "modified"
+    REMOVED = "removed"
+    UNCHANGED = "unchanged"
+
+
 class HostedArtifactKind(StrEnum):
     HTML = "html"
     REACT = "react"
@@ -1558,6 +1565,28 @@ class HostedArtifactBundleFile(WireModel):
     path: Annotated[str, Field(min_length=1, max_length=256)]
     media_type: Annotated[str, Field(min_length=1, max_length=128)]
     content_b64: str
+
+
+class HostedArtifactDiffEntry(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    path: str
+    status: Annotated[
+        HostedArtifactDiffEntryStatus, BeforeValidator(enum_value(HostedArtifactDiffEntryStatus))
+    ]
+    media_type: str
+    from_digest: str | None = None
+    to_digest: str | None = None
+    from_bytes: Annotated[int, Field(ge=0)] | None = None
+    to_bytes: Annotated[int, Field(ge=0)] | None = None
+    patch: str | None = None
+    truncated: bool | None = None
 
 
 class HostedArtifactShareGrant(WireModel):
@@ -3846,6 +3875,25 @@ class FilePage(WireModel):
     items: list[File]
     has_more: bool
     next_cursor: str | None = None
+
+
+class HostedArtifactDiff(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    artifact_id: str
+    from_revision: Annotated[int, Field(ge=1)]
+    to_revision: Annotated[int, Field(ge=1)]
+    added: Annotated[int, Field(ge=0)]
+    modified: Annotated[int, Field(ge=0)]
+    removed: Annotated[int, Field(ge=0)]
+    unchanged: Annotated[int, Field(ge=0)]
+    entries: list[HostedArtifactDiffEntry]
 
 
 class HostedArtifactRevision(WireModel):
@@ -7170,6 +7218,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "File": File,
     "GuidanceCoverageItem": GuidanceCoverageItem,
     "HostedArtifactBundleFile": HostedArtifactBundleFile,
+    "HostedArtifactDiffEntry": HostedArtifactDiffEntry,
     "HostedArtifactShareGrant": HostedArtifactShareGrant,
     "InitResearchLogRequest": InitResearchLogRequest,
     "InputFile": InputFile,
@@ -7300,6 +7349,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "CreditPack": CreditPack,
     "CustomCreditBounds": CustomCreditBounds,
     "FilePage": FilePage,
+    "HostedArtifactDiff": HostedArtifactDiff,
     "HostedArtifactRevision": HostedArtifactRevision,
     "IncludedAllowance": IncludedAllowance,
     "LaunchChoiceInference": LaunchChoiceInference,

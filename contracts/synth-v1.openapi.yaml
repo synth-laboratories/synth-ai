@@ -6656,6 +6656,84 @@ paths:
                 type: string
         default:
           $ref: '#/components/responses/Problem'
+  /v1/artifacts/{artifact_id}/diff:
+    get:
+      tags:
+      - runs
+      operationId: diffArtifact
+      x-synth-scope: "swarms:read"
+      x-synth-retry: "safe_read"
+      x-synth-idempotency: "safe_read"
+      x-synth-idempotency-key: false
+      x-synth-mcp-name: swarms_artifact_diff
+      summary: Compare two committed revisions of an interactive artifact.
+      description: Compares two committed revisions of a hosted artifact (defaulting to previous vs current revision) and returns per-file status and bounded unified text patches.
+      x-synth-status: implemented
+      x-synth-source: core/internal/public/research/http.go
+      x-synth-legacy-path: null
+      parameters:
+      - name: artifact_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: from_revision
+        in: query
+        required: false
+        description: Base 1-based revision number. Defaults to to_revision - 1 (or 1 when to_revision is 1).
+        schema:
+          type: integer
+          minimum: 1
+      - name: to_revision
+        in: query
+        required: false
+        description: Target 1-based revision number. Defaults to the artifact's current_revision.
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Revision diff summary and bounded unified text patches.
+          headers:
+            X-Artifact-Sandbox-Origin:
+              $ref: '#/components/headers/X-Artifact-Sandbox-Origin'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostedArtifactDiff'
+              example:
+                artifact_id: art_0123456789abcdef0123
+                from_revision: 1
+                to_revision: 2
+                added: 1
+                modified: 1
+                removed: 0
+                unchanged: 0
+                entries:
+                - path: results/report.html
+                  status: modified
+                  media_type: text/html; charset=utf-8
+                  from_digest: '0000000000000000000000000000000000000000000000000000000000000000'
+                  to_digest: '1111111111111111111111111111111111111111111111111111111111111111'
+                  from_bytes: 11
+                  to_bytes: 11
+                  patch: "--- a/results/report.html\n+++ b/results/report.html\n-<h1>v1</h1>\n+<h1>v2</h1>\n"
+                - path: styles.css
+                  status: added
+                  media_type: text/css
+                  to_digest: '2222222222222222222222222222222222222222222222222222222222222222'
+                  to_bytes: 16
+                  patch: "--- a/styles.css\n+++ b/styles.css\n+body{margin:0;}\n"
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/InsufficientScope'
+        '404':
+          $ref: '#/components/responses/ResourceNotFound'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/artifacts/{artifact_id}/share:
     post:
       tags:
@@ -16490,6 +16568,69 @@ components:
         digest_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
         content_b64: {type: string}
       required: [artifact_id, title, kind, revision, revision_id, asset_path, media_type, digest_sha256, content_b64]
+    HostedArtifactDiffEntry:
+      type: object
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+        status:
+          type: string
+          enum: [added, modified, removed, unchanged]
+        media_type:
+          type: string
+        from_digest:
+          type: string
+        to_digest:
+          type: string
+        from_bytes:
+          type: integer
+          minimum: 0
+        to_bytes:
+          type: integer
+          minimum: 0
+        patch:
+          type: string
+        truncated:
+          type: boolean
+      required: [path, status, media_type]
+    HostedArtifactDiff:
+      type: object
+      additionalProperties: false
+      properties:
+        artifact_id:
+          type: string
+        from_revision:
+          type: integer
+          minimum: 1
+        to_revision:
+          type: integer
+          minimum: 1
+        added:
+          type: integer
+          minimum: 0
+        modified:
+          type: integer
+          minimum: 0
+        removed:
+          type: integer
+          minimum: 0
+        unchanged:
+          type: integer
+          minimum: 0
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/HostedArtifactDiffEntry'
+      required:
+      - artifact_id
+      - from_revision
+      - to_revision
+      - added
+      - modified
+      - removed
+      - unchanged
+      - entries
     ResearchTrialCharge:
       type: object
       additionalProperties: false

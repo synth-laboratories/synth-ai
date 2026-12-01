@@ -30,6 +30,7 @@ from ._generated.models import (
     File,
     FilePage,
     HostedArtifact,
+    HostedArtifactDiff,
     LaunchChoices,
     LaunchRequest,
     LimitList,
@@ -1234,6 +1235,15 @@ class ArtifactsClient:
 
     def get_artifact(self, artifact_id: str) -> HostedArtifact:
         return self._runner.call(self._async.get_artifact(artifact_id))
+
+    def diff_artifact(
+        self, artifact_id: str, *, from_revision: int | None = None, to_revision: int | None = None
+    ) -> HostedArtifactDiff:
+        return self._runner.call(
+            self._async.diff_artifact(
+                artifact_id, from_revision=from_revision, to_revision=to_revision
+            )
+        )
 
     def get_artifact_bytes(
         self,

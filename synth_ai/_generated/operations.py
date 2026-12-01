@@ -241,6 +241,16 @@ OPERATIONS: dict[str, Operation] = {
         retry="deduplicated",
         scope="swarms:control",
     ),
+    "diffArtifact": _operation(
+        idempotency="safe_read",
+        method="GET",
+        path="/v1/artifacts/{artifact_id}/diff",
+        path_params=["artifact_id"],
+        query_params=["from_revision", "to_revision"],
+        response_model="HostedArtifactDiff",
+        retry="safe_read",
+        scope="swarms:read",
+    ),
     "exportResearchLog": _operation(
         idempotency="safe_read",
         method="GET",

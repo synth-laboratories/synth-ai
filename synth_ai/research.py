@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 from ._generated.models import (
     HostedArtifact,
     HostedArtifactBundleFile,
+    HostedArtifactDiff,
+    HostedArtifactDiffEntry,
     HostedArtifactKind,
     HostedArtifactList,
     HostedArtifactOrigin,
@@ -71,6 +73,8 @@ ArtifactRevision = HostedArtifactRevision
 ArtifactShareGrant = HostedArtifactShareGrant
 ArtifactList = HostedArtifactList
 ArtifactBundleFile = HostedArtifactBundleFile
+ArtifactDiff = HostedArtifactDiff
+ArtifactDiffEntry = HostedArtifactDiffEntry
 TrialMeasurement = ResearchTrialMeasurement
 TrialScore = ResearchTrialScore
 TrialCharge = ResearchTrialCharge
@@ -82,6 +86,8 @@ ResearchLogPage = ResearchLogEntryList
 __all__ = [
     "ArtifactBundleFile",
     "ArtifactByteState",
+    "ArtifactDiff",
+    "ArtifactDiffEntry",
     "ArtifactKind",
     "ArtifactList",
     "ArtifactOrigin",
@@ -248,6 +254,21 @@ class AsyncArtifacts:
             "getArtifact",
             HostedArtifact,
             path={"artifact_id": artifact_id},
+        )
+
+    async def diff_artifact(
+        self,
+        artifact_id: str,
+        *,
+        from_revision: int | None = None,
+        to_revision: int | None = None,
+    ) -> HostedArtifactDiff:
+        """Compare two committed revisions of an interactive artifact."""
+        return await self._transport.request(
+            "diffArtifact",
+            HostedArtifactDiff,
+            path={"artifact_id": artifact_id},
+            query={"from_revision": from_revision, "to_revision": to_revision},
         )
 
     def _verified_artifact_bytes(self, raw: object, digest_sha256: str | None) -> bytes:

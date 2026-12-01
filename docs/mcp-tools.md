@@ -85,6 +85,7 @@ Generated from the pinned public OpenAPI and hosted catalog.
 | swarms_artifact_get | getArtifact | swarms:read |
 | swarms_artifact_update | updateArtifact | swarms:write |
 | swarms_artifact_content | getArtifactContent | swarms:read |
+| swarms_artifact_diff | diffArtifact | swarms:read |
 | swarms_artifact_share | shareArtifact | swarms:write |
 | swarms_artifact_share_revoke | revokeArtifactShare | swarms:write |
 | swarms_artifacts_list | listNotebookArtifacts | swarms:read |
