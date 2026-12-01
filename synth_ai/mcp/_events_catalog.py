@@ -44,12 +44,14 @@ __all__ = [
     "EventError",
     "EventFilter",
     "catalog_for_run_event",
+    "catalog_for_run_event_item",
     "decode_cursor",
     "encode_cursor",
     "envelope_from_milestone",
     "envelope_from_run_event",
     "list_events_payload",
     "matches_catalog",
+    "matches_run_event_item",
     "parse_input",
     "parse_int_param",
     "snapshot_milestone_level",
@@ -86,6 +88,7 @@ DEFAULT_STREAM_TIMEOUT_S = 30
 MAX_STREAM_TIMEOUT_S = 300
 
 RUN_ID_PATTERN = re.compile(r"^run_[A-Za-z0-9_-]{22}$")
+OBJECTIVE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 IDENTITY_OVERRIDE_KEYS = frozenset(
     {
         "org_id",
@@ -106,12 +109,13 @@ PROGRESS_KINDS: tuple[str, ...] = (
     "objective.claimed",
     "objective.created",
     "objective.revised",
-    "objective.verdict_recorded",
-    "objective.answer_written",
-    "objective.answer_exported",
+    "objective.revision_approved",
     "objective.not_applicable",
-    "guidance.covered",
-    "guidance.declined",
+    "objective.answered",
+    "objective.answer_exported",
+    "objective.verified",
+    "objective.rejected",
+    "objective.partial",
 )
 APPROVAL_KINDS: tuple[str, ...] = ("approval.requested", "approval.decided")
 MESSAGE_KINDS: tuple[str, ...] = (
@@ -169,6 +173,7 @@ class EventCursor:
 class EventFilter:
     run_id: str
     milestone: str | None = None
+    objective_id: str | None = None
     kinds: frozenset[str] = frozenset()
     include_decisions: bool = False
 
@@ -263,7 +268,10 @@ EVENT_CATALOG: tuple[dict[str, JsonValue], ...] = (
     },
     {
         "name": EVENT_SWARMS_RUN_PROGRESS,
-        "description": "Objective progress and claim updates emitted while a Cloud Swarms run executes.",
+        "description": (
+            "Objective lifecycle, measurement progress, claim, answer export, and independent "
+            "verdict updates emitted while a Cloud Swarms run executes."
+        ),
         "deliveryModes": ["poll", "push"],
         "inputSchema": {
             "type": "object",
@@ -272,8 +280,16 @@ EVENT_CATALOG: tuple[dict[str, JsonValue], ...] = (
             "properties": {
                 "run_id": _run_id_schema(),
                 "kinds": _kinds_filter_schema(
-                    PROGRESS_KINDS, "Optional subset of progress event kinds."
+                    PROGRESS_KINDS,
+                    "Optional subset of objective lifecycle and progress event kinds.",
                 ),
+                "objective_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": r"^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+                    "description": "Optional filter matching payload.objective_id for one objective.",
+                },
             },
         },
         "payloadSchema": _run_event_payload_schema(PROGRESS_KINDS),
@@ -473,6 +489,7 @@ def parse_input(events: tuple[str, ...], raw_input: JsonValue | None) -> EventFi
 
     allow_milestone = EVENT_SWARMS_RUN_MILESTONE in events
     allow_approval = EVENT_SWARMS_RUN_APPROVAL_REQUESTED in events
+    allow_objective = EVENT_SWARMS_RUN_PROGRESS in events
     allowed_kinds: set[str] = set()
     for ev in events:
         if ev == EVENT_SWARMS_RUN_PROGRESS:
@@ -485,6 +502,7 @@ def parse_input(events: tuple[str, ...], raw_input: JsonValue | None) -> EventFi
             allowed_kinds.update(RESEARCH_KINDS)
 
     milestone: str | None = None
+    objective_id: str | None = None
     include_decisions = False
     kinds: frozenset[str] = frozenset()
 
@@ -511,6 +529,18 @@ def parse_input(events: tuple[str, ...], raw_input: JsonValue | None) -> EventFi
                     INVALID_PARAMS, "Invalid params: input.include_decisions must be a boolean."
                 )
             include_decisions = val
+        elif key == "objective_id":
+            if not allow_objective:
+                raise EventError(
+                    INVALID_PARAMS,
+                    "Invalid params: input.objective_id is only valid for swarms.run.progress.",
+                )
+            if not isinstance(val, str) or not OBJECTIVE_ID_PATTERN.fullmatch(val.strip()):
+                raise EventError(
+                    INVALID_PARAMS,
+                    "Invalid params: input.objective_id must be a valid objective identifier.",
+                )
+            objective_id = val.strip()
         elif key == "kinds":
             if not allowed_kinds:
                 raise EventError(
@@ -533,6 +563,7 @@ def parse_input(events: tuple[str, ...], raw_input: JsonValue | None) -> EventFi
     return EventFilter(
         run_id=run_id,
         milestone=milestone,
+        objective_id=objective_id,
         kinds=kinds,
         include_decisions=include_decisions,
     )
@@ -556,11 +587,38 @@ def matches_catalog(event_name: str, kind: str, filt: EventFilter) -> bool:
     return False
 
 
+def _event_objective_id(item: RunEvent) -> str | None:
+    payload = item.payload
+    if payload is None:
+        return None
+    raw = getattr(payload, "objective_id", None)
+    return raw if isinstance(raw, str) and raw else None
+
+
+def matches_run_event_item(event_name: str, item: RunEvent, filt: EventFilter) -> bool:
+    if not matches_catalog(event_name, item.kind, filt):
+        return False
+    if event_name == EVENT_SWARMS_RUN_PROGRESS and filt.objective_id is not None:
+        return _event_objective_id(item) == filt.objective_id
+    return True
+
+
 def catalog_for_run_event(requested: tuple[str, ...], kind: str, filt: EventFilter) -> str | None:
     for event_name in requested:
         if event_name == EVENT_SWARMS_RUN_MILESTONE:
             continue
         if matches_catalog(event_name, kind, filt):
+            return event_name
+    return None
+
+
+def catalog_for_run_event_item(
+    requested: tuple[str, ...], item: RunEvent, filt: EventFilter
+) -> str | None:
+    for event_name in requested:
+        if event_name == EVENT_SWARMS_RUN_MILESTONE:
+            continue
+        if matches_run_event_item(event_name, item, filt):
             return event_name
     return None
 

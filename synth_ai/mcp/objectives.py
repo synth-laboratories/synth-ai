@@ -19,13 +19,14 @@ __all__ = ["OBJECTIVE_TOOLS", "dispatch_objective_tool", "find_objective_tool"]
 
 _RUN_ID_SCHEMA: dict[str, JsonValue] = {
     "type": "string",
-    "minLength": 1,
-    "maxLength": 128,
+    "pattern": r"^run_[A-Za-z0-9_-]{22}$",
+    "examples": ["run_AAAAAAAAAAAAAAAAAAAAAA"],
 }
 _OBJECTIVE_ID_SCHEMA: dict[str, JsonValue] = {
     "type": "string",
     "minLength": 1,
     "maxLength": 128,
+    "pattern": r"^[A-Za-z0-9][A-Za-z0-9_.-]*$",
 }
 
 OBJECTIVE_TOOLS: tuple[ToolDefinition, ...] = (

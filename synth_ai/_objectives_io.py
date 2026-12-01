@@ -149,7 +149,8 @@ async def list_objectives(
             local_problem(
                 "invalid_response_shape",
                 "listRunObjectives",
-                status=200,
+                status=502,
+                upstream_status=200,
                 detail=str(error),
             )
         ) from error
@@ -197,7 +198,8 @@ async def get_objective(
             local_problem(
                 "invalid_response_shape",
                 "getRunObjective",
-                status=200,
+                status=502,
+                upstream_status=200,
                 detail=str(error),
             )
         ) from error
@@ -279,18 +281,54 @@ async def get_objective_answer(
     if export.answer is not None:
         return export
 
-    if (
-        export.output_id is not None
-        and export.revision_id is not None
-        and export.digest_sha256 is not None
-    ):
-        raw_bytes = await swarms.output_content(
-            validated_run,
-            export.output_id,
-            revision_id=export.revision_id,
-            digest_sha256=export.digest_sha256,
-        )
-        return _enrich_export_from_bytes(detail, export, raw_bytes)
+    output_id = export.output_id
+    digest_sha256 = export.digest_sha256
+    if output_id is not None and digest_sha256 is not None:
+        resolved = export
+        if resolved.revision_id is None:
+            try:
+                out_meta = await swarms.output(validated_run, output_id)
+            except NotFoundError:
+                out_meta = None
+            if out_meta is not None:
+                ref = out_meta.reference or {}
+                ref_digest = ref.get("digest_sha256")
+                if ref_digest is not None and ref_digest != "" and ref_digest != digest_sha256:
+                    raise ResponseContractError(
+                        local_problem(
+                            "objective_answer_digest_mismatch",
+                            "getRunObjectiveAnswer",
+                            status=502,
+                            upstream_status=200,
+                            detail="exported answer output digest does not match objective record",
+                        )
+                    )
+                rev_id = ref.get("revision_id")
+                resolved = ObjectiveAnswerExport(
+                    objective_id=resolved.objective_id,
+                    state=resolved.state,
+                    definition_revision=resolved.definition_revision,
+                    answer_revision=resolved.answer_revision,
+                    artifact_id=resolved.artifact_id,
+                    output_id=output_id,
+                    revision_id=rev_id if isinstance(rev_id, str) and rev_id != "" else None,
+                    digest_sha256=digest_sha256,
+                    filename=out_meta.filename or resolved.filename,
+                    by=resolved.by,
+                    sources=list(resolved.sources),
+                    answer=resolved.answer,
+                    answer_text=resolved.answer_text,
+                    reason=resolved.reason,
+                )
+        if resolved.revision_id is not None:
+            raw_bytes = await swarms.output_content(
+                validated_run,
+                output_id,
+                revision_id=resolved.revision_id,
+                digest_sha256=digest_sha256,
+            )
+            return _enrich_export_from_bytes(detail, resolved, raw_bytes)
+        return resolved
 
     if detail.read_source == "run_snapshot":
         try:
@@ -345,7 +383,8 @@ def _enrich_export_from_bytes(
             local_problem(
                 "invalid_objective_answer",
                 "getRunObjectiveAnswer",
-                status=200,
+                status=502,
+                upstream_status=200,
                 detail=str(error),
             )
         ) from error
@@ -354,7 +393,8 @@ def _enrich_export_from_bytes(
             local_problem(
                 "objective_answer_mismatch",
                 "getRunObjectiveAnswer",
-                status=200,
+                status=502,
+                upstream_status=200,
                 detail=f"answer output targeted {decoded.objective_id}, expected {detail.id}",
             )
         )
@@ -372,10 +412,13 @@ def _enrich_export_from_bytes(
         answer_revision=decoded.answer.revision
         if decoded.answer.revision is not None
         else export.answer_revision,
+        artifact_id=export.artifact_id,
         output_id=export.output_id,
         revision_id=export.revision_id,
         digest_sha256=export.digest_sha256,
         filename=export.filename,
+        by=export.by or decoded.answer.by,
+        sources=list(export.sources),
         answer=decoded,
         answer_text=decoded.answer.text,
         reason=export.reason,
