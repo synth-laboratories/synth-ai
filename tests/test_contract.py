@@ -100,8 +100,8 @@ def test_generated_mcp_name_scope_and_argument_parity():
     hosted = json.loads((ROOT / "contracts/mcp-tools.json").read_text())
     by_name = {tool["name"]: tool for tool in TOOLS}
     assert (
-        len(by_name) == len(hosted["tools"]) == 100
-    )  # 1.47.0 af91b0e8 adds listRunObjectives, getRunObjective, createRunApproval, listRunQuestions, replyRunQuestion, cancelRunQuestion
+        len(by_name) == len(hosted["tools"]) == 101
+    )  # 1.47.0 f70b0f85 adds diffArtifact (swarms_artifact_diff)
     assert {
         "swarms_run_pause",
         "swarms_run_resume",

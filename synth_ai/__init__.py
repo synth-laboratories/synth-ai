@@ -91,6 +91,8 @@ from .models import (
 )
 from .objectives import parse_objective_event
 from .research import (
+    ArtifactDiff,
+    ArtifactDiffEntry,
     ArtifactKind,
     ArtifactOrigin,
     ArtifactRevision,
@@ -113,6 +115,8 @@ __all__ = [
     "TOPOLOGY_NAMES",
     "ApiVersionInfo",
     "ApiVersionUnsupportedError",
+    "ArtifactDiff",
+    "ArtifactDiffEntry",
     "ArtifactKind",
     "ArtifactOrigin",
     "ArtifactRevision",

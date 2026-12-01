@@ -674,6 +674,7 @@ async def test_research_mcp_catalog_and_dispatch() -> None:
     expected_tools = {
         "swarms_artifact_create",
         "swarms_artifact_get",
+        "swarms_artifact_diff",
         "swarms_artifact_update",
         "swarms_artifact_content",
         "swarms_artifact_share",

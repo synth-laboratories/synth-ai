@@ -4010,6 +4010,33 @@
     },
     {
       "access": "scoped",
+      "description": "Compare two committed revisions of an interactive artifact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "type": "string"
+          },
+          "from_revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "to_revision": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "artifact_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifact_diff",
+      "operationId": "diffArtifact",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
       "description": "Mint an org-scoped or link-scoped share grant for an artifact.",
       "inputSchema": {
         "additionalProperties": false,
