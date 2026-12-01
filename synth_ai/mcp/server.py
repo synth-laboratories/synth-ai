@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import importlib
 import json
+import sys
 from typing import TYPE_CHECKING
 
 from typing_extensions import override
@@ -73,6 +75,22 @@ __all__ = [
 ]
 
 UPLOAD_OPERATIONS = frozenset({"uploadFile", "createUpload"})
+_MCP_INSTALL_MESSAGE = (
+    'Install synth-ai[mcp] to run the MCP server, or run: uvx --from "synth-ai[mcp]" synth-ai-mcp'
+)
+
+
+class _MissingMcpExtraError(RuntimeError):
+    """Raised when optional `synth-ai[mcp]` runtime dependencies are absent."""
+
+
+def _require_mcp_extra() -> None:
+    try:
+        importlib.import_module("anyio")
+        importlib.import_module("mcp.server.stdio")
+        importlib.import_module("jsonschema")
+    except ImportError as error:
+        raise _MissingMcpExtraError(_MCP_INSTALL_MESSAGE) from error
 
 
 def resolve_and_validate(
@@ -128,7 +146,10 @@ def validate_arguments(
     (422), exactly as the server would answer; any other schema violation is
     `tool_arguments_invalid` (422).
     """
-    from jsonschema import Draft202012Validator
+    try:
+        from jsonschema import Draft202012Validator
+    except ImportError as error:
+        raise _MissingMcpExtraError(_MCP_INSTALL_MESSAGE) from error
 
     body = arguments.get("body")
     if operation_id in UPLOAD_OPERATIONS and isinstance(body, dict):
@@ -156,6 +177,7 @@ async def serve(
     validation and dispatch stay this server's own. `retry_policy` lets a harness
     that owns retries replace the SDK's per-operation loop; `None` keeps the default.
     """
+    _require_mcp_extra()
     with directory.grant_root(upload_root) as descriptor:
         await _serve(
             environment=environment,
@@ -175,7 +197,7 @@ async def _serve(
     try:
         from mcp.server.stdio import stdio_server
     except ImportError as error:
-        raise RuntimeError("Install synth-ai[mcp] to run the MCP server") from error
+        raise _MissingMcpExtraError(_MCP_INSTALL_MESSAGE) from error
     async with AsyncSynthClient(
         environment=environment, http_client=http_client, retry_policy=retry_policy
     ) as client:
@@ -239,7 +261,7 @@ def build_server(client: AsyncSynthClient, *, upload_descriptor: int | None) -> 
         )
         from pydantic import AnyUrl
     except ImportError as error:
-        raise RuntimeError("Install synth-ai[mcp] to run the MCP server") from error
+        raise _MissingMcpExtraError(_MCP_INSTALL_MESSAGE) from error
 
     class SynthMCPServer(Server):
         @override
@@ -566,4 +588,9 @@ def main() -> None:
         "--upload-root", help="Grant upload of exactly this absolute local directory"
     )
     options = parser.parse_args()
-    asyncio.run(serve(environment=options.env, upload_root=options.upload_root))
+    try:
+        asyncio.run(serve(environment=options.env, upload_root=options.upload_root))
+    except _MissingMcpExtraError as error:
+        sys.stderr.write(f"{error}\n")
+        sys.stderr.flush()
+        raise SystemExit(1) from None

@@ -11,9 +11,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
-from mcp import McpError
-from mcp.types import ClientCapabilities, ElicitationCapability
-
 from synth_ai._generated.models import (
     RunApprovalDecisionRequest,
     RunApprovalDecisionRequestDecision,
@@ -65,6 +62,8 @@ class ElicitationOutcome:
 
 def client_supports_elicitation(session: ServerSession) -> bool:
     """Return True when the connected MCP client advertised elicitation support."""
+    from mcp.types import ClientCapabilities, ElicitationCapability
+
     return session.check_client_capability(ClientCapabilities(elicitation=ElicitationCapability()))
 
 
@@ -80,6 +79,8 @@ async def elicit_approval_decision(
     related_request_id: RequestId | None = None,
 ) -> ElicitationOutcome:
     """Prompt the user via `elicitation/create` and submit the approval decision."""
+    from mcp import McpError
+
     if not client_supports_elicitation(session):
         return ElicitationOutcome(
             status="unsupported",

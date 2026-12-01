@@ -11,21 +11,6 @@ import re
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
 
-from mcp import McpError
-from mcp.types import (
-    INVALID_PARAMS,
-    CallToolResult,
-    CancelTaskResult,
-    CreateTaskResult,
-    ErrorData,
-    GetTaskPayloadResult,
-    GetTaskResult,
-    Task,
-    TaskMetadata,
-    TaskStatus,
-    TextContent,
-)
-
 from synth_ai._generated.models import LaunchRequest, RunSnapshot
 from synth_ai.errors import (
     NotFoundError,
@@ -38,6 +23,15 @@ from ._arguments import optional, required
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from mcp.types import (
+        CancelTaskResult,
+        CreateTaskResult,
+        GetTaskPayloadResult,
+        GetTaskResult,
+        Task,
+        TaskMetadata,
+        TaskStatus,
+    )
     from pydantic import JsonValue
 
     from synth_ai.aclient import AsyncSynthClient
@@ -68,6 +62,9 @@ TERMINAL_TASK_STATUSES: frozenset[TaskStatus] = frozenset({"completed", "failed"
 def validate_task_id(task_id: str) -> str:
     cleaned = task_id.strip()
     if not RUN_ID_PATTERN.fullmatch(cleaned):
+        from mcp import McpError
+        from mcp.types import INVALID_PARAMS, ErrorData
+
         raise McpError(
             ErrorData(
                 code=INVALID_PARAMS,
@@ -91,6 +88,9 @@ def bounded_ttl_ms(requested: int | None) -> int:
     if requested is None:
         return DEFAULT_TASK_TTL_MS
     if requested < 0:
+        from mcp import McpError
+        from mcp.types import INVALID_PARAMS, ErrorData
+
         raise McpError(
             ErrorData(
                 code=INVALID_PARAMS,
@@ -153,6 +153,9 @@ async def build_task_from_run(
     requested_ttl_ms: int | None = None,
     now: datetime | None = None,
 ) -> Task:
+    from mcp import McpError
+    from mcp.types import INVALID_PARAMS, ErrorData, Task
+
     current = now if now is not None else datetime.now(UTC)
     created_at = parse_timestamp(snapshot.created_at, current)
     last_updated = parse_timestamp(snapshot.closed_at or snapshot.started_at, created_at)
@@ -187,6 +190,9 @@ async def call_tool_as_task(
     arguments: Mapping[str, JsonValue],
     task_meta: TaskMetadata,
 ) -> CreateTaskResult:
+    from mcp import McpError
+    from mcp.types import INVALID_PARAMS, CreateTaskResult, ErrorData
+
     if name not in TASK_SUPPORTED_TOOLS:
         raise McpError(
             ErrorData(
@@ -208,6 +214,9 @@ async def call_tool_as_task(
 
 
 async def get_task(client: AsyncSynthClient, task_id: str) -> GetTaskResult:
+    from mcp import McpError
+    from mcp.types import INVALID_PARAMS, ErrorData, GetTaskResult
+
     run_id = validate_task_id(task_id)
     try:
         snapshot = await client.swarms.get(run_id)
@@ -233,6 +242,15 @@ async def get_task_result(
     *,
     wait_seconds: int = 30,
 ) -> GetTaskPayloadResult:
+    from mcp import McpError
+    from mcp.types import (
+        INVALID_PARAMS,
+        CallToolResult,
+        ErrorData,
+        GetTaskPayloadResult,
+        TextContent,
+    )
+
     run_id = validate_task_id(task_id)
     try:
         snapshot = await client.swarms.get(run_id)
@@ -272,6 +290,9 @@ async def get_task_result(
 
 
 async def cancel_task(client: AsyncSynthClient, task_id: str) -> CancelTaskResult:
+    from mcp import McpError
+    from mcp.types import INVALID_PARAMS, CancelTaskResult, ErrorData
+
     run_id = validate_task_id(task_id)
     try:
         snapshot = await client.swarms.get(run_id)
