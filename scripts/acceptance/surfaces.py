@@ -24,7 +24,12 @@ from typing import TYPE_CHECKING, Optional, Protocol, cast
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from synth_ai import ArtifactoryHypothesis, SynthClient
-from synth_ai._generated.models import RunApprovalDecisionRequest
+from synth_ai._generated.models import (
+    RunApprovalCreateRequest,
+    RunApprovalDecisionRequest,
+    RunQuestionCancelRequest,
+    RunQuestionReplyRequest,
+)
 from synth_ai.errors import SwarmsAPIError, SynthError
 from synth_ai.models import MessageKind, Money, OptimizerRequest, RunLimitUpdate
 
@@ -316,16 +321,49 @@ SDK_CALLS: Mapping[str, SdkCall] = {
         a.path["upload_id"], idempotency_key=a.idempotency_key
     ),
     "getRunAllocation": lambda c, a: c.swarms.allocation(run_id(a)),
+    "listRunObjectives": lambda c, a: c.swarms.list_objectives(run_id(a)),
+    "getRunObjective": lambda c, a: c.swarms.get_objective(run_id(a), a.path["objective_id"]),
     "listRunApprovals": lambda c, a: c.swarms.approvals(
         run_id(a),
         status=cast("Optional[str]", a.query.get("status")),
         cursor=cast("Optional[str]", a.query.get("cursor")),
         limit=cast("int", a.query.get("limit", 20)),
     ),
+    "createRunApproval": lambda c, a: c.swarms.interactions.create_approval(
+        run_id(a),
+        RunApprovalCreateRequest.model_validate(
+            a.body
+            or {
+                "approval_id": "apr_probe_1",
+                "action_kind": "tool_call",
+                "summary": "probe",
+                "timeout_ms": 60000,
+            }
+        ),
+        idempotency_key=a.idempotency_key,
+    ),
     "decideRunApproval": lambda c, a: c.swarms.decide_approval(
         run_id(a),
         a.path["approval_id"],
         RunApprovalDecisionRequest.model_validate(a.body or {"decision": "reject"}),
+        idempotency_key=a.idempotency_key,
+    ),
+    "listRunQuestions": lambda c, a: c.swarms.interactions.questions(
+        run_id(a),
+        status=cast("Optional[str]", a.query.get("status")),
+        cursor=cast("Optional[str]", a.query.get("cursor")),
+        limit=cast("int", a.query.get("limit", 20)),
+    ),
+    "replyRunQuestion": lambda c, a: c.swarms.interactions.reply_question(
+        run_id(a),
+        a.path["question_id"],
+        RunQuestionReplyRequest.model_validate(a.body or {"text": "probe"}),
+        idempotency_key=a.idempotency_key,
+    ),
+    "cancelRunQuestion": lambda c, a: c.swarms.interactions.cancel_question(
+        run_id(a),
+        a.path["question_id"],
+        RunQuestionCancelRequest.model_validate(a.body or {"cause": "probe"}),
         idempotency_key=a.idempotency_key,
     ),
     "getRunConfiguration": lambda c, a: c.swarms.configuration(run_id(a)),

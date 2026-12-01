@@ -68,6 +68,7 @@ async def test_profile_discovery_preserves_unavailability_reasons():
                 "name": "Swarms v2",
                 "description": "General",
                 "requires_research_task": False,
+                "supports_guidance": True,
                 "default": True,
                 "available": True,
             },
@@ -77,6 +78,7 @@ async def test_profile_discovery_preserves_unavailability_reasons():
                 "name": "Fork & Flush",
                 "description": "Research",
                 "requires_research_task": True,
+                "supports_guidance": False,
                 "default": False,
                 "available": False,
                 "unavailable_reason": "research_method_revoked",
@@ -117,6 +119,7 @@ async def test_future_profile_requirements_come_from_discovery(contract):
                             "name": "Research",
                             "description": "Future",
                             "requires_research_task": True,
+                            "supports_guidance": False,
                             "default": False,
                             "available": True,
                         }

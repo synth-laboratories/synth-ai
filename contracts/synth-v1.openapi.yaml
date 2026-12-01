@@ -5897,6 +5897,127 @@ paths:
                 has_more: false
         default:
           $ref: '#/components/responses/Problem'
+  /v1/runs/{run_id}/objectives:
+    get:
+      tags:
+      - swarms
+      operationId: listRunObjectives
+      x-synth-scope: "swarms:read"
+      x-synth-retry: "safe_read"
+      x-synth-idempotency: "safe_read"
+      x-synth-idempotency-key: false
+      summary: List complete revision-aware objectives for a run from Orchestra's retained ledger.
+      description: Returns complete uncompacted objective definitions, guidance coverage and waiver state, claims, independent verdicts, customer-safe evidence references, and answer export status.
+      x-synth-status: implemented
+      x-synth-owner: SYN-6108
+      x-synth-mcp-name: swarms_run_objectives_list
+      x-synth-source: core/internal/public/runs/objectives.go
+      x-synth-legacy-path: null
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/RunId'
+      responses:
+        '200':
+          description: Revision-aware objective list and guidance coverage for the run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunObjectivesList'
+              example:
+                run_id: run_AAAAAAAAAAAAAAAAAAAAAA
+                availability: empty
+                revision: 0
+                review: null
+                guidance_coverage: []
+                objectives: []
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/runs/{run_id}/objectives/{objective_id}:
+    get:
+      tags:
+      - swarms
+      operationId: getRunObjective
+      x-synth-scope: "swarms:read"
+      x-synth-retry: "safe_read"
+      x-synth-idempotency: "safe_read"
+      x-synth-idempotency-key: false
+      summary: Get one revision-aware objective record, verdict history, and bounded event history.
+      description: Reads the complete uncompacted objective record, answer export provenance, independent verdict history, and bounded append-only revision history from Orchestra's retained ledger.
+      x-synth-status: implemented
+      x-synth-owner: SYN-6108
+      x-synth-mcp-name: swarms_run_objective_get
+      x-synth-source: core/internal/public/runs/objectives.go
+      x-synth-legacy-path: null
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/RunId'
+      - name: objective_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]*$'
+      responses:
+        '200':
+          description: Complete revision-aware objective detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunObjectiveDetail'
+              example:
+                run_id: run_AAAAAAAAAAAAAAAAAAAAAA
+                revision: 2
+                objective:
+                  id: obj-1
+                  kind: oeq
+                  title: Primary objective
+                  statement: Produce a verified answer.
+                  required: true
+                  definition_revision: 1
+                  criteria:
+                  - Verified with pinned evidence
+                  evidence_requirements: []
+                  deliverable_requirements: []
+                  derived_from:
+                  - message
+                  coverage_guidance_ids: []
+                  not_applicable_reason: null
+                  state: verified
+                  metric: null
+                  metric_state: null
+                  claims: []
+                  verdict:
+                    id: v-1
+                    definition_revision: 1
+                    decision: verified
+                    by: reviewer-0
+                    score: 10000
+                    reason: All criteria verified.
+                    claim_ids:
+                    - c-1
+                    evidence: []
+                  answer:
+                    revision: 1
+                    definition_revision: 1
+                    text: Final verified answer.
+                    by: planner
+                    sources: []
+                    export_state: available
+                    export: null
+                verdict_history: []
+                history: []
+                history_availability: empty
+                history_truncated: false
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/runs/{run_id}/approvals:
     get:
       tags:
@@ -5937,6 +6058,50 @@ paths:
               example:
                 items: []
                 has_more: false
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - swarms
+      operationId: createRunApproval
+      x-synth-scope: "swarms:control"
+      x-synth-retry: "deduplicated"
+      x-synth-idempotency: "durable_key"
+      x-synth-idempotency-key: true
+      summary: Create a native approval wait for a run.
+      description: Opens an idempotent, actor-attributed approval wait on a running run. Fails closed with 409 when an approval with the same approval_id already exists or the per-run limit is reached.
+      x-synth-status: implemented
+      x-synth-owner: SYN-5552
+      x-synth-mcp-name: swarms_run_approval_create
+      x-synth-source: core/internal/public/runs/approvals.go
+      x-synth-legacy-path: null
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/RunId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunApprovalCreateRequest'
+      responses:
+        '200':
+          description: Approval wait accepted or applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunApprovalRequestReceipt'
+              example:
+                operation_id: apr_req_example
+                run_id: run_AAAAAAAAAAAAAAAAAAAAAA
+                approval_id: apr-1
+                status: pending
+                revision: 1
+                state: applied
         default:
           $ref: '#/components/responses/Problem'
   /v1/runs/{run_id}/approvals/{approval_id}/decide:
@@ -5989,6 +6154,154 @@ paths:
                 approval_id: apr-1
                 decision: approve
                 status: approved
+                revision: 2
+                state: applied
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/runs/{run_id}/questions:
+    get:
+      tags:
+      - swarms
+      operationId: listRunQuestions
+      x-synth-scope: "swarms:read"
+      x-synth-retry: "safe_read"
+      x-synth-idempotency: "safe_read"
+      x-synth-idempotency-key: false
+      summary: List run-scoped actor clarification questions.
+      description: Returns keyset-paginated clarification questions from the run's authoritative state, optionally filtered by status.
+      x-synth-status: implemented
+      x-synth-owner: SYN-6125
+      x-synth-mcp-name: swarms_run_questions_list
+      x-synth-source: core/internal/public/runs/questions.go
+      x-synth-legacy-path: null
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/RunId'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [open, answered, expired, cancelled, revoked]
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: List clarification questions for a run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunQuestionPage'
+              example:
+                items: []
+                has_more: false
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/runs/{run_id}/questions/{question_id}/reply:
+    post:
+      tags:
+      - swarms
+      operationId: replyRunQuestion
+      x-synth-scope: "swarms:control"
+      x-synth-retry: "deduplicated"
+      x-synth-idempotency: "durable_key"
+      x-synth-idempotency-key: true
+      summary: Reply to an open run clarification question.
+      description: Delivers an idempotent, correlated customer response to the requesting actor for an open question. Fails closed with 409 when the question is already answered, expired, cancelled, or revoked.
+      x-synth-status: implemented
+      x-synth-owner: SYN-6125
+      x-synth-mcp-name: swarms_run_question_reply
+      x-synth-source: core/internal/public/runs/questions.go
+      x-synth-legacy-path: null
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/RunId'
+      - name: question_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[a-zA-Z0-9._:-]+$'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunQuestionReplyRequest'
+      responses:
+        '200':
+          description: Question reply accepted or applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunQuestionReplyReceipt'
+              example:
+                operation_id: qrep_example
+                run_id: run_AAAAAAAAAAAAAAAAAAAAAA
+                question_id: q-1
+                status: answered
+                revision: 2
+                state: applied
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/runs/{run_id}/questions/{question_id}/cancel:
+    post:
+      tags:
+      - swarms
+      operationId: cancelRunQuestion
+      x-synth-scope: "swarms:control"
+      x-synth-retry: "deduplicated"
+      x-synth-idempotency: "durable_key"
+      x-synth-idempotency-key: true
+      summary: Cancel an open run clarification question.
+      description: Cancels an open actor clarification question idempotently. Refuses with 409 when already answered.
+      x-synth-status: implemented
+      x-synth-owner: SYN-6125
+      x-synth-mcp-name: swarms_run_question_cancel
+      x-synth-source: core/internal/public/runs/questions.go
+      x-synth-legacy-path: null
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/RunId'
+      - name: question_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[a-zA-Z0-9._:-]+$'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunQuestionCancelRequest'
+      responses:
+        '200':
+          description: Question cancel accepted or applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunQuestionCancelReceipt'
+              example:
+                operation_id: qcan_example
+                run_id: run_AAAAAAAAAAAAAAAAAAAAAA
+                question_id: q-1
+                status: cancelled
                 revision: 2
                 state: applied
         default:
@@ -6407,6 +6720,13 @@ paths:
         required: true
         schema:
           type: string
+      - name: share_id
+        in: query
+        required: false
+        description: Exact issued share to revoke. Omission selects the current grant.
+        schema:
+          type: string
+          maxLength: 64
       responses:
         '200':
           description: Revoked share grant.
@@ -6423,6 +6743,50 @@ paths:
                 url: https://artifacts.usesynth.ai/s/shr_0123456789abcdef0123
                 revoked: true
                 created_at: '2026-11-24T18:00:00Z'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/artifact-shares/resolve:
+    post:
+      tags: [runs]
+      operationId: resolveArtifactShare
+      x-synth-scope: ""
+      x-synth-retry: "safe_read"
+      x-synth-idempotency: "safe_read"
+      x-synth-idempotency-key: false
+      summary: Read the exact asset authorized by an active artifact share.
+      x-synth-status: implemented
+      x-synth-source: core/internal/public/research/http.go
+      x-synth-legacy-path: null
+      security:
+      - {}
+      - apiKey: []
+      - clerkSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveArtifactShareRequest'
+      responses:
+        '200':
+          description: A verified asset from the revision pinned by this share.
+          headers:
+            X-Artifact-Sandbox-Origin:
+              $ref: '#/components/headers/X-Artifact-Sandbox-Origin'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SharedArtifactAsset'
+              example:
+                artifact_id: art_policy_01
+                title: Policy comparison
+                kind: html
+                revision: 1
+                revision_id: rev_0123456789abcdef0123456789abcdef
+                asset_path: results/report.html
+                media_type: text/html
+                digest_sha256: f80e630f011fcc0cfce5f28f3e5d58472b1cc6fe2059308bc36f741f2b1ed092
+                content_b64: PHA+UG9saWN5PC9wPg==
         default:
           $ref: '#/components/responses/Problem'
   /v1/notebooks/{notebook_id}/artifacts:
@@ -7517,9 +7881,14 @@ components:
     AuthenticationRequired:
       description: >-
         Customer authentication failed. Core returns `unauthenticated` when the
-        request supplies no credential. An invalid, expired, rotated-out, or
-        revoked API key returns `api_key_invalid`; the response does not
-        disclose which condition invalidated the key. Other authentication
+        request supplies no credential. A presented API key that matches an
+        expired key returns `api_key_expired` and one that matches a revoked or
+        rotated-out key returns `api_key_revoked`; both name the key's last four
+        characters (`key_last4`), its credential name when set
+        (`credential_name`), the expiry (`expired_at`, UTC, expired only) and
+        `next_action`, never the secret. An unknown key, or a key
+        whose user, organization, membership or operator grant is gone, returns
+        `api_key_invalid` and discloses nothing further. Other authentication
         failures retain their operation-specific codes, including
         `authentication_required` where required by the operation.
       content:
@@ -8089,6 +8458,97 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RunInheritedArtifact'
+        parent_objectives:
+          type: array
+          maxItems: 64
+          description: Exact parent objective and evidence revisions bound as read-only planner context
+            for this continuation (SYN-6115). Parent acceptance never satisfies child verification or review.
+          items:
+            $ref: '#/components/schemas/RunParentObjectiveLineage'
+    RunParentObjectiveLineage:
+      type: object
+      additionalProperties: false
+      required:
+      - objective_id
+      - kind
+      - definition_revision
+      - state
+      - evidence_digest
+      properties:
+        objective_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        kind:
+          type: string
+          enum:
+          - oeq
+          - deo
+        title:
+          type: string
+          maxLength: 512
+        definition_revision:
+          type: integer
+          minimum: 1
+        state:
+          type: string
+          enum:
+          - verified
+          - rejected
+          - partial
+          - claimed
+          - open
+          - not_applicable
+        evidence_digest:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        verdict_receipt:
+          $ref: '#/components/schemas/RunLineageExactReference'
+        verdict_decision:
+          type: string
+          enum:
+          - verified
+          - rejected
+          - partial
+        answer_artifact:
+          $ref: '#/components/schemas/RunLineageExactReference'
+        answer_revision:
+          type: integer
+          minimum: 1
+        deliverable_artifacts:
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/RunLineageExactReference'
+    RunLineageExactReference:
+      type: object
+      additionalProperties: false
+      required:
+      - authority
+      - kind
+      - record_id
+      - revision
+      - digest_sha256
+      properties:
+        authority:
+          type: string
+          minLength: 1
+          maxLength: 128
+        kind:
+          type: string
+          minLength: 1
+          maxLength: 128
+        record_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        revision:
+          type: string
+          minLength: 1
+          maxLength: 128
+        digest_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
     RunNotebookInheritance:
       type: object
       additionalProperties: false
@@ -8144,6 +8604,8 @@ components:
           - best_output
           - attempt_summaries
           - manager_queue
+          - objective_answer
+          - objective_deliverable
         artifact_id:
           type: string
           format: uuid
@@ -9355,7 +9817,7 @@ components:
     RunProfile:
       type: object
       additionalProperties: false
-      required: [id, revision, name, description, requires_research_task, default, available]
+      required: [id, revision, name, description, requires_research_task, supports_guidance, default, available]
       properties:
         id:
           type: string
@@ -9367,6 +9829,9 @@ components:
           type: string
         requires_research_task:
           type: boolean
+        supports_guidance:
+          type: boolean
+          description: Whether this run profile consumes structured launch guidance (SYN-6102).
         default:
           type: boolean
         available:
@@ -9459,7 +9924,7 @@ components:
           minimum: 0
         reason:
           type: string
-          description: The program's rule that paused an actor-scoped limit, for example run_headroom_below_floor, planner_left_park_unfunded, reservation_renewal_refused or per_call_policy. Absent when the program named none.
+          description: The rule that paused the limit. Run scope - cap_reached (used plus reserved plus unknown_reserved reached the cap) or unknown_hold (an owner result settled without usage, so exposure is unknown; not a cap breach), or a run escalation rule. Actor scope - the program's rule, for example run_headroom_below_floor, planner_left_park_unfunded, reservation_renewal_refused or per_call_policy. Absent when none was named.
     RunProblem:
       type: object
       description: One open problem of a run. Every problem carries a code and a cause. Problem items are
@@ -10023,12 +10488,30 @@ components:
           - string
           - 'null'
         payload:
-          description: The event's body, selected by `kind`; null on every kind not listed here. One decision that moves several metric objectives yields one objective.progress event per objective, each with its own event_id and the same sequence. Limit events carry the limits revision and pause they report.
+          description: The event's body, selected by `kind`; null on every kind not listed here (and null on post-0.43.0 objective lifecycle kinds for synth-ai <= 0.43.0 clients). One decision that moves several metric objectives or records multiple objective transitions yields one deterministically ordered event per objective, each with its own stable event_id and the same sequence. Limit events carry the limits revision and pause they report.
           anyOf:
           - $ref: '#/components/schemas/ObjectiveProgressPayload'
             x-synth-event-kind: objective.progress
           - $ref: '#/components/schemas/ObjectiveClaimedPayload'
             x-synth-event-kind: objective.claimed
+          - $ref: '#/components/schemas/ObjectiveCreatedPayload'
+            x-synth-event-kind: objective.created
+          - $ref: '#/components/schemas/ObjectiveRevisedPayload'
+            x-synth-event-kind: objective.revised
+          - $ref: '#/components/schemas/ObjectiveRevisedPayload'
+            x-synth-event-kind: objective.revision_approved
+          - $ref: '#/components/schemas/ObjectiveNotApplicablePayload'
+            x-synth-event-kind: objective.not_applicable
+          - $ref: '#/components/schemas/ObjectiveAnswerEventPayload'
+            x-synth-event-kind: objective.answered
+          - $ref: '#/components/schemas/ObjectiveAnswerEventPayload'
+            x-synth-event-kind: objective.answer_exported
+          - $ref: '#/components/schemas/ObjectiveVerdictEventPayload'
+            x-synth-event-kind: objective.verified
+          - $ref: '#/components/schemas/ObjectiveVerdictEventPayload'
+            x-synth-event-kind: objective.rejected
+          - $ref: '#/components/schemas/ObjectiveVerdictEventPayload'
+            x-synth-event-kind: objective.partial
           - $ref: '#/components/schemas/RunLimitStatePayload'
             x-synth-event-kind: limits.revised
           - $ref: '#/components/schemas/RunLimitStatePayload'
@@ -10199,6 +10682,18 @@ components:
           type: string
         receipt_digest:
           type: string
+        objective_revision:
+          type: integer
+          minimum: 1
+        ledger_revision:
+          type: integer
+          minimum: 1
+        measurement_state:
+          type: string
+          enum:
+          - measured
+          - unsampled
+          - unavailable
     RunLimitStatePayload:
       type: object
       additionalProperties: false
@@ -10284,6 +10779,183 @@ components:
         summary:
           type: string
           description: Agent-written text with credential-shaped values redacted.
+        objective_revision:
+          type: integer
+          minimum: 1
+        ledger_revision:
+          type: integer
+          minimum: 1
+        by:
+          type: string
+        evidence_count:
+          type: integer
+          minimum: 0
+    ObjectiveCreatedPayload:
+      type: object
+      required:
+      - objective_id
+      - objective_revision
+      - kind
+      - title
+      - required
+      properties:
+        objective_id:
+          type: string
+        objective_revision:
+          type: integer
+          minimum: 1
+        ledger_revision:
+          type: integer
+          minimum: 1
+        kind:
+          type: string
+          enum:
+          - oeq
+          - deo
+        title:
+          type: string
+          description: Agent-written text with credential-shaped values redacted.
+        required:
+          type: boolean
+        origin:
+          type: string
+        derived_from:
+          type: array
+          items:
+            type: string
+        by:
+          type: string
+    ObjectiveRevisedPayload:
+      type: object
+      required:
+      - objective_id
+      - objective_revision
+      - approved
+      properties:
+        objective_id:
+          type: string
+        objective_revision:
+          type: integer
+          minimum: 1
+        previous_revision:
+          type: integer
+          minimum: 1
+        ledger_revision:
+          type: integer
+          minimum: 1
+        kind:
+          type: string
+        title:
+          type: string
+        required:
+          type: boolean
+        approved:
+          type: boolean
+        reason:
+          type: string
+        by:
+          type: string
+    ObjectiveNotApplicablePayload:
+      type: object
+      required:
+      - objective_id
+      - objective_revision
+      - reason
+      properties:
+        objective_id:
+          type: string
+        objective_revision:
+          type: integer
+          minimum: 1
+        ledger_revision:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+        by:
+          type: string
+    ObjectiveAnswerEventPayload:
+      type: object
+      required:
+      - objective_id
+      - objective_revision
+      - answer_revision
+      - export_state
+      properties:
+        objective_id:
+          type: string
+        objective_revision:
+          type: integer
+          minimum: 1
+        answer_revision:
+          type: integer
+          minimum: 1
+        ledger_revision:
+          type: integer
+          minimum: 1
+        export_state:
+          type: string
+          enum:
+          - pending
+          - available
+          - superseded
+        by:
+          type: string
+        artifact_id:
+          type:
+          - string
+          - 'null'
+        output_id:
+          type:
+          - string
+          - 'null'
+        digest_sha256:
+          type:
+          - string
+          - 'null'
+        source_count:
+          type: integer
+          minimum: 0
+    ObjectiveVerdictEventPayload:
+      type: object
+      required:
+      - objective_id
+      - objective_revision
+      - decision
+      - by
+      - reason
+      properties:
+        objective_id:
+          type: string
+        objective_revision:
+          type: integer
+          minimum: 1
+        ledger_revision:
+          type: integer
+          minimum: 1
+        verdict_id:
+          type: string
+        decision:
+          type: string
+          enum:
+          - verified
+          - rejected
+          - partial
+        by:
+          type: string
+        score:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        reason:
+          type: string
+        claim_ids:
+          type: array
+          items:
+            type: string
+        evidence_count:
+          type: integer
+          minimum: 0
     RunObjective:
       type: object
       required:
@@ -10459,6 +11131,11 @@ components:
       - score
       - reason
       properties:
+        id:
+          type: string
+        definition_revision:
+          type: integer
+          minimum: 1
         decision:
           type: string
         by:
@@ -10470,6 +11147,324 @@ components:
           description: Basis points, 0 to 10000, when the reviewer gave a score.
         reason:
           type: string
+        claim_ids:
+          type: array
+          items:
+            type: string
+        evidence:
+          type: array
+          description: Customer-safe pinned evidence references retained by this verdict.
+          items:
+            $ref: '#/components/schemas/ObjectiveReceipt'
+    ObjectiveSetReview:
+      type: object
+      additionalProperties: false
+      required:
+      - accepted
+      - reason
+      - revision
+      - by
+      properties:
+        accepted:
+          type: boolean
+        reason:
+          type: string
+        revision:
+          type: integer
+          minimum: 0
+        by:
+          type: string
+    GuidanceCoverageItem:
+      type: object
+      additionalProperties: false
+      required:
+      - guidance_id
+      - state
+      - objective_ids
+      - by
+      - waiver_status
+      - waiver_approved_by
+      - waiver_reason
+      properties:
+        guidance_id:
+          type: string
+        state:
+          type: string
+          enum:
+          - covered
+          - declined
+        objective_ids:
+          type: array
+          items:
+            type: string
+        reason:
+          type: string
+        by:
+          type: string
+        priority:
+          type: string
+          enum:
+          - must
+          - should
+          - nice
+        waiver_status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - pending
+          - approved
+          - null
+        waiver_approved_by:
+          type:
+          - string
+          - 'null'
+        waiver_reason:
+          type:
+          - string
+          - 'null'
+    ObjectiveAnswerExport:
+      type: object
+      additionalProperties: false
+      required:
+      - artifact_id
+      - output_id
+      - digest_sha256
+      - definition_revision
+      - answer_revision
+      properties:
+        artifact_id:
+          type: string
+        output_id:
+          type:
+          - string
+          - 'null'
+        digest_sha256:
+          type: string
+        definition_revision:
+          type: integer
+          minimum: 1
+        answer_revision:
+          type: integer
+          minimum: 1
+    ObjectiveAnswerRecord:
+      type: object
+      additionalProperties: false
+      required:
+      - revision
+      - definition_revision
+      - text
+      - by
+      - sources
+      - export_state
+      - export
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        definition_revision:
+          type: integer
+          minimum: 1
+        text:
+          type: string
+        by:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjectiveReceipt'
+        export_state:
+          type: string
+          enum:
+          - pending
+          - available
+          - superseded
+        export:
+          oneOf:
+          - $ref: '#/components/schemas/ObjectiveAnswerExport'
+          - type: 'null'
+    ObjectiveHistoryEvent:
+      type: object
+      additionalProperties: false
+      required:
+      - revision
+      - event_kind
+      - objective_id
+      - actor_id
+      - observed_at
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        event_kind:
+          type: string
+        objective_id:
+          type:
+          - string
+          - 'null'
+        actor_id:
+          type: string
+        observed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    RunObjectiveRecord:
+      type: object
+      required:
+      - id
+      - kind
+      - title
+      - statement
+      - required
+      - definition_revision
+      - criteria
+      - evidence_requirements
+      - deliverable_requirements
+      - derived_from
+      - coverage_guidance_ids
+      - not_applicable_reason
+      - state
+      - metric
+      - metric_state
+      - claims
+      - verdict
+      - answer
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        title:
+          type: string
+        statement:
+          type: string
+        required:
+          type: boolean
+        definition_revision:
+          type: integer
+          minimum: 1
+        criteria:
+          type: array
+          items:
+            type: string
+        evidence_requirements:
+          type: array
+          items:
+            type: string
+        deliverable_requirements:
+          type: array
+          items:
+            type: string
+        derived_from:
+          type: array
+          items:
+            type: string
+        coverage_guidance_ids:
+          type: array
+          items:
+            type: string
+        not_applicable_reason:
+          type:
+          - string
+          - 'null'
+        state:
+          type: string
+          enum:
+          - open
+          - claimed
+          - verified
+          - rejected
+          - partial
+          - not_applicable
+        metric:
+          oneOf:
+          - $ref: '#/components/schemas/ObjectiveMetric'
+          - type: 'null'
+        metric_state:
+          oneOf:
+          - $ref: '#/components/schemas/ObjectiveMetricState'
+          - type: 'null'
+        claims:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjectiveClaim'
+        verdict:
+          oneOf:
+          - $ref: '#/components/schemas/ObjectiveVerdict'
+          - type: 'null'
+        answer:
+          oneOf:
+          - $ref: '#/components/schemas/ObjectiveAnswerRecord'
+          - type: 'null'
+    RunObjectivesList:
+      type: object
+      additionalProperties: false
+      required:
+      - run_id
+      - availability
+      - revision
+      - review
+      - guidance_coverage
+      - objectives
+      properties:
+        run_id:
+          $ref: '#/components/schemas/RunId'
+        availability:
+          type: string
+          enum:
+          - available
+          - empty
+        revision:
+          type: integer
+          minimum: 0
+        review:
+          oneOf:
+          - $ref: '#/components/schemas/ObjectiveSetReview'
+          - type: 'null'
+        guidance_coverage:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuidanceCoverageItem'
+        objectives:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunObjectiveRecord'
+    RunObjectiveDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - run_id
+      - revision
+      - objective
+      - verdict_history
+      - history
+      - history_availability
+      - history_truncated
+      properties:
+        run_id:
+          $ref: '#/components/schemas/RunId'
+        revision:
+          type: integer
+          minimum: 0
+        objective:
+          $ref: '#/components/schemas/RunObjectiveRecord'
+        verdict_history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjectiveVerdict'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjectiveHistoryEvent'
+        history_availability:
+          type: string
+          enum:
+          - available
+          - empty
+          - unavailable
+        history_truncated:
+          type: boolean
     RunMilestone:
       type: object
       description: 'Data of an SSE `event: milestone` frame on listRunEvents. Flags are cumulative and
@@ -12203,7 +13198,7 @@ components:
           description: Effective billing plan for this organization.
         payg_credits_active:
           type: boolean
-          description: True when a Free organization holds active purchased credits and receives PAYG spend caps ($100/day, $500/week) instead of Free's $5/day cap.
+          description: True when a Free organization holds active purchased credits and receives PAYG spend caps ($100/day, $500/week) instead of Free's $10/day and $20/week limits.
         ledger:
           $ref: '#/components/schemas/Money'
         held:
@@ -12249,7 +13244,7 @@ components:
           description: Effective billing plan for this organization.
         payg_credits_active:
           type: boolean
-          description: True when a Free organization holds active purchased credits and receives PAYG spend caps ($100/day, $500/week) instead of Free's $5/day cap.
+          description: True when a Free organization holds active purchased credits and receives PAYG spend caps ($100/day, $500/week) instead of Free's $10/day and $20/week limits.
         ledger:
           $ref: '#/components/schemas/Money'
         held:
@@ -13000,7 +13995,7 @@ components:
           type: string
         payg_credits_active:
           type: boolean
-          description: True when a Free organization holds active purchased credits and receives PAYG spend caps ($100/day, $500/week).
+          description: True when a Free organization holds active purchased credits and receives PAYG spend caps ($100/day, $500/week) instead of Free's $10/day and $20/week limits.
         observed_at:
           type: string
           format: date-time
@@ -13139,6 +14134,22 @@ components:
             refuses an actor after the run started.
         budget_floor:
           $ref: '#/components/schemas/BudgetFloor'
+        key_last4:
+          type: string
+          description: On 401 api_key_expired and api_key_revoked only, the last four characters
+            of the presented key (as API key listings show them). Never the secret.
+        credential_name:
+          type: string
+          description: On 401 api_key_expired and api_key_revoked only, the key's credential name
+            when it has one.
+        expired_at:
+          type: string
+          format: date-time
+          description: On 401 api_key_expired only, when the key expired (UTC).
+        next_action:
+          type: string
+          description: On 401 api_key_expired and api_key_revoked only, what to do next (mint a new
+            key; for a local fixture key, the re-seed command).
     BudgetFloor:
       type: object
       additionalProperties: false
@@ -14388,6 +15399,69 @@ components:
       - items
       - has_more
 
+    RunApprovalCreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        approval_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[a-zA-Z0-9._:-]+$'
+        action_kind:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[a-zA-Z0-9._:-]+$'
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        payload: {}
+        timeout_ms:
+          type: integer
+          minimum: 1000
+          maximum: 86400000
+        expires_at_ms:
+          type: integer
+          minimum: 1
+      required:
+      - approval_id
+      - action_kind
+      - summary
+      - timeout_ms
+
+    RunApprovalRequestReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        operation_id:
+          type: string
+          minLength: 1
+        run_id:
+          $ref: '#/components/schemas/RunId'
+        approval_id:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum: [pending, approved, rejected, expired]
+        revision:
+          type: integer
+          minimum: 0
+        state:
+          type: string
+          enum: [accepted, applied]
+        approval:
+          $ref: '#/components/schemas/RunApproval'
+      required:
+      - operation_id
+      - run_id
+      - approval_id
+      - status
+      - revision
+      - state
+
     RunApprovalDecisionRequest:
       type: object
       additionalProperties: false
@@ -14435,6 +15509,182 @@ components:
       - run_id
       - approval_id
       - decision
+      - status
+      - revision
+      - state
+
+    RunQuestionReply:
+      type: object
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 8192
+        reply_sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+        operation_id:
+          type: string
+          minLength: 1
+        responded_by:
+          $ref: '#/components/schemas/RunApprovalActor'
+        answered_at:
+          type: string
+          format: date-time
+        decision_receipt:
+          type: string
+          minLength: 1
+      required:
+      - text
+      - reply_sha256
+      - idempotency_key
+      - operation_id
+      - responded_by
+      - answered_at
+      - decision_receipt
+
+    RunQuestion:
+      type: object
+      additionalProperties: false
+      properties:
+        question_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        run_id:
+          $ref: '#/components/schemas/RunId'
+        actor_id:
+          type: string
+          minLength: 1
+        task_id:
+          type: string
+        question: {}
+        status:
+          type: string
+          enum: [open, answered, expired, cancelled, revoked]
+        deadline_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        revision:
+          type: integer
+          minimum: 1
+        resolution_reason:
+          type: string
+        reply:
+          $ref: '#/components/schemas/RunQuestionReply'
+      required:
+      - question_id
+      - run_id
+      - actor_id
+      - question
+      - status
+      - deadline_at
+      - revision
+
+    RunQuestionPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunQuestion'
+        next_cursor:
+          type: string
+        has_more:
+          type: boolean
+      required:
+      - items
+      - has_more
+
+    RunQuestionReplyRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 8192
+      required:
+      - text
+
+    RunQuestionReplyReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        operation_id:
+          type: string
+          minLength: 1
+        run_id:
+          $ref: '#/components/schemas/RunId'
+        question_id:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum: [open, answered, expired, cancelled, revoked]
+        revision:
+          type: integer
+          minimum: 0
+        state:
+          type: string
+          enum: [accepted, applied]
+        question:
+          $ref: '#/components/schemas/RunQuestion'
+      required:
+      - operation_id
+      - run_id
+      - question_id
+      - status
+      - revision
+      - state
+
+    RunQuestionCancelRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        cause:
+          type: string
+          minLength: 1
+          maxLength: 256
+      required:
+      - cause
+
+    RunQuestionCancelReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        operation_id:
+          type: string
+          minLength: 1
+        run_id:
+          $ref: '#/components/schemas/RunId'
+        question_id:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum: [open, answered, expired, cancelled, revoked]
+        revision:
+          type: integer
+          minimum: 0
+        state:
+          type: string
+          enum: [accepted, applied]
+        question:
+          $ref: '#/components/schemas/RunQuestion'
+      required:
+      - operation_id
+      - run_id
+      - question_id
       - status
       - revision
       - state
@@ -15213,6 +16463,33 @@ components:
           type: string
           enum: [org, link]
       required: [scope]
+    ResolveArtifactShareRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        share_id:
+          type: string
+          pattern: '^shr_[0-9a-f]{32}$'
+          description: Capability from the share URL. Org-scoped shares also require the viewer's credentials.
+        asset_path:
+          type: string
+          maxLength: 256
+          description: Logical path in the pinned bundle. Omit for its entry.
+      required: [share_id]
+    SharedArtifactAsset:
+      type: object
+      additionalProperties: false
+      properties:
+        artifact_id: {type: string}
+        title: {type: string}
+        kind: {type: string, enum: [html, react, svg, mermaid, markdown, chart]}
+        revision: {type: integer, minimum: 1}
+        revision_id: {type: string}
+        asset_path: {type: string}
+        media_type: {type: string}
+        digest_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        content_b64: {type: string}
+      required: [artifact_id, title, kind, revision, revision_id, asset_path, media_type, digest_sha256, content_b64]
     ResearchTrialCharge:
       type: object
       additionalProperties: false

@@ -11,9 +11,12 @@ from pydantic import BaseModel, JsonValue, TypeAdapter
 from synth_ai._generated.models import (
     LaunchRequest,
     PromoRedeemRequest,
+    RunApprovalCreateRequest,
     RunApprovalDecisionRequest,
     RunLabelsRequest,
     RunLimitUpdate,
+    RunQuestionCancelRequest,
+    RunQuestionReplyRequest,
     SendRunMessage,
     UploadFileRequest,
 )
@@ -58,6 +61,13 @@ async def dispatch(
             return await client.swarms.preflight_request(
                 required(arguments, "body", LaunchRequest),
             )
+        case "listRunObjectives":
+            return await client.swarms.list_objectives(required(arguments, "run_id", str))
+        case "getRunObjective":
+            return await client.swarms.get_objective(
+                required(arguments, "run_id", str),
+                required(arguments, "objective_id", str),
+            )
         case "listRunApprovals":
             return await client.swarms.approvals(
                 required(arguments, "run_id", str),
@@ -65,11 +75,38 @@ async def dispatch(
                 cursor=optional(arguments, "cursor", str),
                 limit=page_limit(arguments),
             )
+        case "createRunApproval":
+            return await client.swarms.interactions.create_approval(
+                required(arguments, "run_id", str),
+                required(arguments, "body", RunApprovalCreateRequest),
+                idempotency_key=optional(arguments, "idempotency_key", str),
+            )
         case "decideRunApproval":
             return await client.swarms.decide_approval(
                 required(arguments, "run_id", str),
                 required(arguments, "approval_id", str),
                 required(arguments, "body", RunApprovalDecisionRequest),
+                idempotency_key=optional(arguments, "idempotency_key", str),
+            )
+        case "listRunQuestions":
+            return await client.swarms.interactions.questions(
+                required(arguments, "run_id", str),
+                status=optional(arguments, "status", str),
+                cursor=optional(arguments, "cursor", str),
+                limit=page_limit(arguments),
+            )
+        case "replyRunQuestion":
+            return await client.swarms.interactions.reply_question(
+                required(arguments, "run_id", str),
+                required(arguments, "question_id", str),
+                required(arguments, "body", RunQuestionReplyRequest),
+                idempotency_key=optional(arguments, "idempotency_key", str),
+            )
+        case "cancelRunQuestion":
+            return await client.swarms.interactions.cancel_question(
+                required(arguments, "run_id", str),
+                required(arguments, "question_id", str),
+                required(arguments, "body", RunQuestionCancelRequest),
                 idempotency_key=optional(arguments, "idempotency_key", str),
             )
         case "getRun":

@@ -81,10 +81,18 @@ MATRIX_BODIES: Mapping[str, Mapping[str, JsonValue]] = {
         "text": "Tenant-isolation fixture probe.",
     },
     "correctResearchLogEntry": {"text": "Tenant-isolation correction probe."},
+    "createRunApproval": {
+        "approval_id": "apr_probe_1",
+        "action_kind": "tool_call",
+        "summary": "Tenant-isolation fixture probe.",
+        "timeout_ms": 60000,
+    },
     "decideRunApproval": {
         "decision": "reject",
         "reason": "Tenant-isolation fixture probe.",
     },
+    "replyRunQuestion": {"text": "Tenant-isolation fixture probe."},
+    "cancelRunQuestion": {"cause": "Tenant-isolation fixture probe."},
     "createArtifactoryRecord": {
         "title": "Tenant-isolation probe",
         "category": "hypothesis",

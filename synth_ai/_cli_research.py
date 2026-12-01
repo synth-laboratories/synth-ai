@@ -113,7 +113,12 @@ def configure_research(
     art_share.add_argument("artifact_id")
     art_share.add_argument("--scope", choices=[s.value for s in ArtifactShareScope], default="org")
     art_share.add_argument("--idempotency-key")
-    art.add_parser("revoke-share", parents=[common]).add_argument("artifact_id")
+    art_revoke = art.add_parser("revoke-share", parents=[common])
+    art_revoke.add_argument("artifact_id")
+    art_revoke.add_argument("--share-id")
+    art_resolve = art.add_parser("resolve-share", parents=[common])
+    art_resolve.add_argument("share_id")
+    art_resolve.add_argument("--asset", metavar="LOGICAL_PATH")
 
     exp = parsers["experiments"].add_subparsers(dest="resource_action", required=True)
     exp_list = exp.add_parser("list", parents=[common])
@@ -234,7 +239,13 @@ async def _execute_artifacts(client: AsyncSynthClient, args: argparse.Namespace)
                 args.artifact_id, scope=args.scope, idempotency_key=args.idempotency_key
             )
         case "revoke-share":
-            return await client.artifacts.revoke_artifact_share(args.artifact_id)
+            return await client.artifacts.revoke_artifact_share(
+                args.artifact_id, share_id=args.share_id
+            )
+        case "resolve-share":
+            return await client.artifacts.resolve_artifact_share(
+                args.share_id, asset_path=args.asset
+            )
         case _:
             raise ValueError("unknown artifacts action")
 

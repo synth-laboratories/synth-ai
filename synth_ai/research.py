@@ -36,6 +36,7 @@ from ._generated.models import (
     ResearchTrialMeasurement,
     ResearchTrialRecord,
     ResearchTrialScore,
+    SharedArtifactAsset,
 )
 from ._inline_content import inline_content
 from ._validation import verify_sha256
@@ -106,6 +107,7 @@ __all__ = [
     "ResearchLogPage",
     "ResearchLogSummary",
     "ResearchLogsClient",
+    "SharedArtifactAsset",
     "TrialCharge",
     "TrialMeasurement",
     "TrialOutcome",
@@ -334,12 +336,28 @@ class AsyncArtifacts:
             idempotency_key=idempotency_key,
         )
 
-    async def revoke_artifact_share(self, artifact_id: str) -> ArtifactShareGrant:
-        """Revoke the active share grant for an artifact."""
+    async def revoke_artifact_share(
+        self, artifact_id: str, *, share_id: str | None = None
+    ) -> ArtifactShareGrant:
+        """Revoke the active share grant (or exact issued share_id) for an artifact."""
         return await self._transport.request(
             "revokeArtifactShare",
             HostedArtifactShareGrant,
             path={"artifact_id": artifact_id},
+            query={"share_id": share_id},
+        )
+
+    async def resolve_artifact_share(
+        self, share_id: str, *, asset_path: str | None = None
+    ) -> SharedArtifactAsset:
+        """Read the verified asset authorized by an active artifact share."""
+        payload: dict[str, JsonValue] = {"share_id": share_id}
+        if asset_path is not None:
+            payload["asset_path"] = asset_path
+        return await self._transport.request(
+            "resolveArtifactShare",
+            SharedArtifactAsset,
+            body=payload,
         )
 
 

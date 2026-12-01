@@ -70,8 +70,14 @@ Generated from the pinned public OpenAPI and hosted catalog.
 | swarms_run_limits | getRunLimits | swarms:read |
 | swarms_run_limits_update | updateRunLimits | swarms:run |
 | swarms_run_tasks | listRunTasks | swarms:read |
+| swarms_run_objectives_list | listRunObjectives | swarms:read |
+| swarms_run_objective_get | getRunObjective | swarms:read |
 | swarms_run_approvals_list | listRunApprovals | swarms:read |
+| swarms_run_approval_create | createRunApproval | swarms:control |
 | swarms_run_approval_decide | decideRunApproval | swarms:control |
+| swarms_run_questions_list | listRunQuestions | swarms:read |
+| swarms_run_question_reply | replyRunQuestion | swarms:control |
+| swarms_run_question_cancel | cancelRunQuestion | swarms:control |
 | swarms_run_message_send | sendRunMessage | swarms:control |
 | swarms_run_messages | listRunMessages | swarms:read |
 | swarms_run_message | getRunMessage | swarms:read |

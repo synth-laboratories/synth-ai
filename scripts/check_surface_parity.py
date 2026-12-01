@@ -26,6 +26,9 @@ __all__ = ["Finding", "audit", "main", "mcp_domain"]
 ROOT = Path(__file__).resolve().parents[1]
 HTTP_METHODS = frozenset({"get", "post", "patch", "put", "delete", "head", "options"})
 TRANSPORT_METHODS = frozenset({"request", "invoke", "stream", "event_stream", "download"})
+# Public browser share-link resolution endpoints that Core intentionally publishes on /v1/
+# with optional/anonymous auth and no x-synth-mcp-name; still required on SDK and CLI.
+NON_MCP_OPERATIONS = frozenset({"resolveArtifactShare"})
 
 
 class Code(StrEnum):
@@ -283,7 +286,8 @@ def audit(root: Path) -> tuple[Finding, ...]:
                     0,
                 )
             )
-        for surface in ("cli", "mcp"):
+        mcp_excluded = operation in NON_MCP_OPERATIONS and expected_name is None
+        for surface in ("cli",) if mcp_excluded else ("cli", "mcp"):
             observed = calls[surface]
             if surface == "mcp" and named_mcp_calls:
                 observed = named_mcp_calls.get(operation, frozenset())
@@ -298,6 +302,8 @@ def audit(root: Path) -> tuple[Finding, ...]:
                         0,
                     )
                 )
+        if mcp_excluded:
+            continue
         # One scheme (SYN-5676): <scope domain>_<resource>[_<verb>], e.g. swarms_run_get.
         if (
             expected_name is None

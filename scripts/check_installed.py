@@ -59,6 +59,7 @@ async def mcp_smoke() -> None:
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
+    from synth_ai.mcp.objectives import OBJECTIVE_TOOLS
     from synth_ai.mcp.tools import TOOLS
 
     params = StdioServerParameters(
@@ -77,7 +78,7 @@ async def mcp_smoke() -> None:
         await session.initialize()
         catalog = await session.list_tools()
         if {tool.name: tool.inputSchema for tool in catalog.tools} != {
-            tool["name"]: tool["inputSchema"] for tool in TOOLS
+            tool["name"]: tool["inputSchema"] for tool in (*TOOLS, *OBJECTIVE_TOOLS)
         }:
             raise ValueError("installed MCP catalog drift")
         if not (await session.call_tool("unknown_tool", {})).isError:

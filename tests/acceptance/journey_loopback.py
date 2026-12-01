@@ -168,6 +168,8 @@ def matrix_ids():
         "entry_id": "log_" + "F" * 22,
         "record_id": "rec_" + "F" * 22,
         "approval_id": "apr_" + "F" * 22,
+        "objective_id": "obj_" + "F" * 22,
+        "question_id": "q_" + "F" * 22,
     }
 
 

@@ -38,10 +38,20 @@ from .objectives import (
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from pydantic import BaseModel
+
     from ._transport import Transport
     from .swarms import AsyncSwarms
 
-__all__ = ["get_objective", "get_objective_answer", "list_objectives"]
+__all__ = [
+    "decode_wire_detail",
+    "decode_wire_list",
+    "get_objective",
+    "get_objective_answer",
+    "get_objective_fallback",
+    "list_objectives",
+    "list_objectives_fallback",
+]
 
 _ROUTE_ABSENT_CODES = frozenset({"route_not_found", "not_found", "method_not_allowed"})
 _RESOURCE_NOT_FOUND_CODES = frozenset({"run_not_found", "objective_not_found"})
@@ -191,6 +201,70 @@ async def get_objective(
                 detail=str(error),
             )
         ) from error
+
+
+def decode_wire_list(run_id: str, wire: BaseModel) -> RunObjectivesRead:
+    """Convert a validated RunObjectivesList wire record to RunObjectivesRead."""
+    return objectives_read_from_payload(run_id, wire.model_dump(mode="json"))
+
+
+def decode_wire_detail(wire: BaseModel) -> ObjectiveDetail:
+    """Convert a validated RunObjectiveDetail wire record to ObjectiveDetail."""
+    return objective_detail_from_payload(
+        wire.model_dump(mode="json"), read_source="detail_endpoint"
+    )
+
+
+async def list_objectives_fallback(
+    swarms: AsyncSwarms,
+    transport: Transport,
+    run_id: str,
+    error: ResponseContractError | SwarmsAPIError,
+) -> RunObjectivesRead:
+    """Fall back to snapshot or legacy payload decoding only for route-absent or legacy shapes."""
+    if isinstance(error, ResponseContractError):
+        return await list_objectives(swarms, transport, run_id)
+    if not _is_route_absent(error):
+        raise error
+    snapshot = await swarms.get(require_non_empty("run_id", run_id))
+    return objectives_read_from_snapshot(snapshot)
+
+
+async def get_objective_fallback(
+    swarms: AsyncSwarms,
+    transport: Transport,
+    run_id: str,
+    objective_id: str,
+    error: ResponseContractError | SwarmsAPIError,
+) -> ObjectiveDetail:
+    """Fall back to snapshot or legacy payload decoding only for route-absent or legacy shapes."""
+    if isinstance(error, ResponseContractError):
+        return await get_objective(swarms, transport, run_id, objective_id)
+    if not _is_route_absent(error):
+        raise error
+    validated_run = require_non_empty("run_id", run_id)
+    validated_objective = require_non_empty("objective_id", objective_id)
+    listed = await list_objectives(swarms, transport, validated_run)
+    if listed.read_status is ObjectivesReadStatus.UNAVAILABLE:
+        raise SwarmsAPIError(
+            local_problem(
+                "objectives_unavailable",
+                "getRunObjective",
+                status=503,
+                detail=listed.unavailable_reason or "run objectives unavailable",
+            )
+        ) from error
+    for item in listed.objectives:
+        if item.id == validated_objective:
+            return item
+    raise NotFoundError(
+        local_problem(
+            "objective_not_found",
+            "getRunObjective",
+            status=404,
+            detail=f"objective {validated_objective} not found on run {validated_run}",
+        )
+    ) from error
 
 
 async def get_objective_answer(

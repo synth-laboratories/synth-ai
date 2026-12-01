@@ -3299,6 +3299,59 @@
     },
     {
       "access": "scoped",
+      "description": "List complete revision-aware objectives for a run from Orchestra's retained ledger.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_objectives_list",
+      "operationId": "listRunObjectives",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Get one revision-aware objective record, verdict history, and bounded event history.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "objective_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "objective_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_objective_get",
+      "operationId": "getRunObjective",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
       "description": "List native approval waits and decisions for a run.",
       "inputSchema": {
         "additionalProperties": false,
@@ -3337,6 +3390,75 @@
       "name": "swarms_run_approvals_list",
       "operationId": "listRunApprovals",
       "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Create a native approval wait for a run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "action_kind": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9._:-]+$",
+                "type": "string"
+              },
+              "approval_id": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9._:-]+$",
+                "type": "string"
+              },
+              "expires_at_ms": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "payload": {},
+              "summary": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              "timeout_ms": {
+                "maximum": 86400000,
+                "minimum": 1000,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "approval_id",
+              "action_kind",
+              "summary",
+              "timeout_ms"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_approval_create",
+      "operationId": "createRunApproval",
+      "scope": "swarms:control"
     },
     {
       "access": "scoped",
@@ -3397,6 +3519,150 @@
       },
       "name": "swarms_run_approval_decide",
       "operationId": "decideRunApproval",
+      "scope": "swarms:control"
+    },
+    {
+      "access": "scoped",
+      "description": "List run-scoped actor clarification questions.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "answered",
+              "expired",
+              "cancelled",
+              "revoked"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_questions_list",
+      "operationId": "listRunQuestions",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Reply to an open run clarification question.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "maxLength": 8192,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "question_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._:-]+$",
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "question_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_question_reply",
+      "operationId": "replyRunQuestion",
+      "scope": "swarms:control"
+    },
+    {
+      "access": "scoped",
+      "description": "Cancel an open run clarification question.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "cause": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "cause"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "question_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._:-]+$",
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "question_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_question_cancel",
+      "operationId": "cancelRunQuestion",
       "scope": "swarms:control"
     },
     {
@@ -3791,6 +4057,10 @@
         "additionalProperties": false,
         "properties": {
           "artifact_id": {
+            "type": "string"
+          },
+          "share_id": {
+            "maxLength": 64,
             "type": "string"
           }
         },

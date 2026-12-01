@@ -56,9 +56,11 @@ from ._generated.models import (
     RoutingCatalog,
     RoutingConstraints,
     RunAllocation,
+    RunApprovalCreateRequest,
     RunApprovalDecisionReceipt,
     RunApprovalDecisionRequest,
     RunApprovalPage,
+    RunApprovalRequestReceipt,
     RunConfiguration,
     RunControlReceipt,
     RunEvent,
@@ -75,6 +77,11 @@ from ._generated.models import (
     RunPreflightResponse,
     RunProfileCatalog,
     RunProgram,
+    RunQuestionCancelReceipt,
+    RunQuestionCancelRequest,
+    RunQuestionPage,
+    RunQuestionReplyReceipt,
+    RunQuestionReplyRequest,
     RunReport,
     RunResult,
     RunReviewSurface,
@@ -85,6 +92,7 @@ from ._generated.models import (
     RunWait,
     Scope,
     SetSpendAlertsRequest,
+    SharedArtifactAsset,
     SpendAlerts,
     Subscription,
     SubscriptionChangePreview,
@@ -109,6 +117,7 @@ from .artifactory import (
     AsyncNotebooks,
 )
 from .billing import AsyncBilling
+from .interactions import AsyncRunInteractions
 from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead
 from .research import (
     ArtifactBundleFile,
@@ -141,6 +150,7 @@ class SwarmsClient:
     def __init__(self, runner: Runner, source: AsyncSwarms) -> None:
         self._runner = runner
         self._async = source
+        self.interactions = RunInteractionsClient(runner, source.interactions)
 
     def send_message(
         self,
@@ -691,6 +701,55 @@ class SwarmsClient:
 _copy_method_docs(SwarmsClient, AsyncSwarms)
 
 
+class RunInteractionsClient:
+    def __init__(self, runner: Runner, source: AsyncRunInteractions) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create_approval(
+        self, run_id: str, request: RunApprovalCreateRequest, *, idempotency_key: str | None = None
+    ) -> RunApprovalRequestReceipt:
+        return self._runner.call(
+            self._async.create_approval(run_id, request, idempotency_key=idempotency_key)
+        )
+
+    def questions(
+        self, run_id: str, *, status: str | None = None, cursor: str | None = None, limit: int = 20
+    ) -> RunQuestionPage:
+        return self._runner.call(
+            self._async.questions(run_id, status=status, cursor=cursor, limit=limit)
+        )
+
+    def reply_question(
+        self,
+        run_id: str,
+        question_id: str,
+        reply: RunQuestionReplyRequest,
+        *,
+        idempotency_key: str | None = None,
+    ) -> RunQuestionReplyReceipt:
+        return self._runner.call(
+            self._async.reply_question(run_id, question_id, reply, idempotency_key=idempotency_key)
+        )
+
+    def cancel_question(
+        self,
+        run_id: str,
+        question_id: str,
+        request: RunQuestionCancelRequest,
+        *,
+        idempotency_key: str | None = None,
+    ) -> RunQuestionCancelReceipt:
+        return self._runner.call(
+            self._async.cancel_question(
+                run_id, question_id, request, idempotency_key=idempotency_key
+            )
+        )
+
+
+_copy_method_docs(RunInteractionsClient, AsyncRunInteractions)
+
+
 class ApiKeysClient:
     def __init__(self, runner: Runner, source: AsyncApiKeys) -> None:
         self._runner = runner
@@ -1238,8 +1297,17 @@ class ArtifactsClient:
             self._async.share_artifact(artifact_id, scope=scope, idempotency_key=idempotency_key)
         )
 
-    def revoke_artifact_share(self, artifact_id: str) -> ArtifactShareGrant:
-        return self._runner.call(self._async.revoke_artifact_share(artifact_id))
+    def revoke_artifact_share(
+        self, artifact_id: str, *, share_id: str | None = None
+    ) -> ArtifactShareGrant:
+        return self._runner.call(self._async.revoke_artifact_share(artifact_id, share_id=share_id))
+
+    def resolve_artifact_share(
+        self, share_id: str, *, asset_path: str | None = None
+    ) -> SharedArtifactAsset:
+        return self._runner.call(
+            self._async.resolve_artifact_share(share_id, asset_path=asset_path)
+        )
 
 
 _copy_method_docs(ArtifactsClient, AsyncArtifacts)

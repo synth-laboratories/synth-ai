@@ -30,41 +30,6 @@ _OBJECTIVE_ID_SCHEMA: dict[str, JsonValue] = {
 
 OBJECTIVE_TOOLS: tuple[ToolDefinition, ...] = (
     {
-        "name": "swarms_run_objectives_list",
-        "description": (
-            "Read a run's objectives (OEQ/DEO), guidance coverage, metric measurements, "
-            "claims, verdicts, and answer export states."
-        ),
-        "scope": "swarms:read",
-        "access": "scoped",
-        "operationId": "listRunObjectives",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"run_id": _RUN_ID_SCHEMA},
-            "required": ["run_id"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "swarms_run_objective_get",
-        "description": (
-            "Read one run objective with criteria, metric measurements, claims, verdict, "
-            "answer export state, and bounded revision history."
-        ),
-        "scope": "swarms:read",
-        "access": "scoped",
-        "operationId": "getRunObjective",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "run_id": _RUN_ID_SCHEMA,
-                "objective_id": _OBJECTIVE_ID_SCHEMA,
-            },
-            "required": ["run_id", "objective_id"],
-            "additionalProperties": False,
-        },
-    },
-    {
         "name": "swarms_run_objective_answer",
         "description": (
             "Read one objective's answer export state (pending, available, superseded, absent) "
@@ -98,15 +63,8 @@ async def dispatch_objective_tool(
     operation_id: str,
     arguments: Mapping[str, JsonValue],
 ) -> BaseModel | None:
-    """Execute one validated stdio objective tool against AsyncSynthClient."""
+    """Execute one validated stdio objective helper tool against AsyncSynthClient."""
     match operation_id:
-        case "listRunObjectives":
-            return await client.swarms.list_objectives(required(arguments, "run_id", str))
-        case "getRunObjective":
-            return await client.swarms.get_objective(
-                required(arguments, "run_id", str),
-                required(arguments, "objective_id", str),
-            )
         case "getRunObjectiveAnswer":
             return await client.swarms.get_objective_answer(
                 required(arguments, "run_id", str),

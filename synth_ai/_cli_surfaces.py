@@ -16,8 +16,11 @@ from ._generated.models import (
     LaunchRequest,
     MintApiKeyRequest,
     Money,
+    RunApprovalCreateRequest,
     RunApprovalDecisionRequest,
     RunLabelsRequest,
+    RunQuestionCancelRequest,
+    RunQuestionReplyRequest,
     SetSpendAlertsRequest,
     SubscriptionChangeRequest,
     UpdateApiKeyRequest,
@@ -446,12 +449,37 @@ async def execute_resource(client: AsyncSynthClient, args: argparse.Namespace) -
                     return await client.swarms.approvals(
                         args.run_id, status=args.status, cursor=args.cursor, limit=args.limit
                     )
+                case "create-approval":
+                    req = await _parse_body(RunApprovalCreateRequest, args.body)
+                    return await client.swarms.interactions.create_approval(
+                        args.run_id, req, idempotency_key=args.idempotency_key
+                    )
                 case "decide-approval":
                     decision = await _parse_body(RunApprovalDecisionRequest, args.body)
                     return await client.swarms.decide_approval(
                         args.run_id,
                         args.approval_id,
                         decision,
+                        idempotency_key=args.idempotency_key,
+                    )
+                case "questions":
+                    return await client.swarms.interactions.questions(
+                        args.run_id, status=args.status, cursor=args.cursor, limit=args.limit
+                    )
+                case "reply-question":
+                    reply = await _parse_body(RunQuestionReplyRequest, args.body)
+                    return await client.swarms.interactions.reply_question(
+                        args.run_id,
+                        args.question_id,
+                        reply,
+                        idempotency_key=args.idempotency_key,
+                    )
+                case "cancel-question":
+                    cancel_req = await _parse_body(RunQuestionCancelRequest, args.body)
+                    return await client.swarms.interactions.cancel_question(
+                        args.run_id,
+                        args.question_id,
+                        cancel_req,
                         idempotency_key=args.idempotency_key,
                     )
                 case _:

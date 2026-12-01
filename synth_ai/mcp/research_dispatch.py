@@ -67,7 +67,8 @@ async def dispatch_research(
             )
         case "revokeArtifactShare":
             return await client.artifacts.revoke_artifact_share(
-                required(arguments, "artifact_id", str)
+                required(arguments, "artifact_id", str),
+                share_id=optional(arguments, "share_id", str),
             )
         case "listNotebookArtifacts":
             return await client.artifacts.list_artifacts(

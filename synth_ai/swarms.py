@@ -38,6 +38,8 @@ from ._generated.models import (
     RunMessage,
     RunMessagePage,
     RunMilestone,
+    RunObjectiveDetail,
+    RunObjectivesList,
     RunOutput,
     RunPage,
     RunPreflightResponse,
@@ -66,7 +68,8 @@ from ._stream import StreamCheckpoint
 from ._transport import Transport
 from ._uploads import ArtifactUploads
 from ._validation import verify_sha256
-from .errors import ConflictError
+from .errors import ConflictError, ResponseContractError, SwarmsAPIError
+from .interactions import AsyncRunInteractions
 from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead
 
 if TYPE_CHECKING:
@@ -81,6 +84,7 @@ class AsyncSwarms:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
         self._uploads = ArtifactUploads(transport)
+        self.interactions = AsyncRunInteractions(transport)
         self._profile_requirements = dict(PROFILE_REQUIRES_RESEARCH_TASK)
         self._default_profile = DEFAULT_RUN_PROFILE
 
@@ -456,9 +460,8 @@ class AsyncSwarms:
 
     async def limits(self, run_id: str) -> RunLimitsProgress:
         """Read authoritative run limits and usage."""
-        return await self._transport.request(
-            "getRunLimits", RunLimitsProgress, path={"run_id": run_id}
-        )
+        p = {"run_id": run_id}
+        return await self._transport.request("getRunLimits", RunLimitsProgress, path=p)
 
     async def update_limits(
         self,
@@ -474,7 +477,7 @@ class AsyncSwarms:
         idempotency_key: str | None = None,
     ) -> RunLimitsProgress:
         """Change run limits against an expected revision (at least one limit required)."""
-        request = _requests.limit_update_request(
+        body = _requests.limit_update_request(
             expected_revision=expected_revision,
             budget=budget,
             wall_time_seconds=wall_time_seconds,
@@ -482,12 +485,12 @@ class AsyncSwarms:
             pause_retention_seconds=pause_retention_seconds,
             resume=resume,
             reason=reason,
-        )
+        ).model_dump(exclude_none=True)
         return await self._transport.request(
             "updateRunLimits",
             RunLimitsProgress,
             path={"run_id": run_id},
-            body=request.model_dump(exclude_none=True),
+            body=body,
             idempotency_key=idempotency_key,
         )
 
@@ -495,25 +498,24 @@ class AsyncSwarms:
         self, run_id: str, request: RunLimitUpdate, *, idempotency_key: str | None = None
     ) -> RunLimitsProgress:
         """Apply an exact typed limit request; see docs/protocols.md."""
+        p = {"run_id": run_id}
         return await self._transport.request(
             "updateRunLimits",
             RunLimitsProgress,
-            path={"run_id": run_id},
+            path=p,
             body=request,
             idempotency_key=idempotency_key,
         )
 
     async def configuration(self, run_id: str) -> RunConfiguration:
         """Read the frozen run configuration."""
-        return await self._transport.request(
-            "getRunConfiguration", RunConfiguration, path={"run_id": run_id}
-        )
+        p = {"run_id": run_id}
+        return await self._transport.request("getRunConfiguration", RunConfiguration, path=p)
 
     async def sandboxes(self, run_id: str) -> RunSandboxes:
         """Read actor sandbox lifecycles, resource limits, and teardown state."""
-        return await self._transport.request(
-            "getRunSandboxes", RunSandboxes, path={"run_id": run_id}
-        )
+        p = {"run_id": run_id}
+        return await self._transport.request("getRunSandboxes", RunSandboxes, path=p)
 
     async def report(self, run_id: str) -> RunReport:
         """Read settled charge/token breakdowns by model, actor, and sandbox."""
@@ -521,20 +523,15 @@ class AsyncSwarms:
 
     async def allocation(self, run_id: str) -> RunAllocation:
         """Per-actor choices, placements (replacements included), usage and charge."""
-        return await self._transport.request(
-            "getRunAllocation", RunAllocation, path={"run_id": run_id}
-        )
+        p = {"run_id": run_id}
+        return await self._transport.request("getRunAllocation", RunAllocation, path=p)
 
     async def tasks(
         self, run_id: str, *, cursor: str | None = None, limit: int = 20
     ) -> RunTaskPage:
         """Read one cursor page of current run tasks and states."""
-        return await self._transport.request(
-            "listRunTasks",
-            RunTaskPage,
-            path={"run_id": run_id},
-            query={"cursor": cursor, "limit": limit},
-        )
+        p, q = {"run_id": run_id}, {"cursor": cursor, "limit": limit}
+        return await self._transport.request("listRunTasks", RunTaskPage, path=p, query=q)
 
     async def approvals(
         self,
@@ -545,10 +542,8 @@ class AsyncSwarms:
         limit: int = 20,
     ) -> RunApprovalPage:
         """Read one cursor page of native approval waits and decisions for a run."""
-        query = {"status": status, "cursor": cursor, "limit": limit}
-        return await self._transport.request(
-            "listRunApprovals", RunApprovalPage, path={"run_id": run_id}, query=query
-        )
+        p, q = {"run_id": run_id}, {"status": status, "cursor": cursor, "limit": limit}
+        return await self._transport.request("listRunApprovals", RunApprovalPage, path=p, query=q)
 
     async def decide_approval(
         self,
@@ -575,12 +570,8 @@ class AsyncSwarms:
 
     async def events(self, run_id: str, *, cursor: str | None = None, limit: int = 20) -> EventPage:
         """Read one JSON page of retained native events; use follow() for SSE."""
-        return await self._transport.request(
-            "listRunEvents",
-            EventPage,
-            path={"run_id": run_id},
-            query={"cursor": cursor, "limit": limit},
-        )
+        p, q = {"run_id": run_id}, {"cursor": cursor, "limit": limit}
+        return await self._transport.request("listRunEvents", EventPage, path=p, query=q)
 
     async def iter_events(
         self, run_id: str, *, cursor: str | None = None, limit: int = 100
@@ -627,12 +618,8 @@ class AsyncSwarms:
         self, run_id: str, *, cursor: str | None = None, limit: int = 20
     ) -> OutputPage:
         """List published run outputs paginated by cursor."""
-        return await self._transport.request(
-            "listRunOutputs",
-            OutputPage,
-            path={"run_id": run_id},
-            query={"cursor": cursor, "limit": limit},
-        )
+        p, q = {"run_id": run_id}, {"cursor": cursor, "limit": limit}
+        return await self._transport.request("listRunOutputs", OutputPage, path=p, query=q)
 
     async def output(self, run_id: str, output_id: str) -> RunOutput:
         """One output record."""
@@ -743,7 +730,13 @@ class AsyncSwarms:
 
     async def list_objectives(self, run_id: str) -> RunObjectivesRead:
         """Read a run's objectives and guidance coverage, preserving typed unavailability."""
-        return await _objectives_io.list_objectives(self, self._transport, run_id)
+        try:
+            wire = await self._transport.request(
+                "listRunObjectives", RunObjectivesList, path={"run_id": run_id}
+            )
+            return _objectives_io.decode_wire_list(run_id, wire)
+        except (ResponseContractError, SwarmsAPIError) as err:
+            return await _objectives_io.list_objectives_fallback(self, self._transport, run_id, err)
 
     async def objectives(self, run_id: str) -> RunObjectivesRead:
         """Alias for list_objectives(run_id)."""
@@ -751,7 +744,14 @@ class AsyncSwarms:
 
     async def get_objective(self, run_id: str, objective_id: str) -> ObjectiveDetail:
         """Read one run objective with metric measurements, claims, verdict, and revision history."""
-        return await _objectives_io.get_objective(self, self._transport, run_id, objective_id)
+        path = {"run_id": run_id, "objective_id": objective_id}
+        try:
+            wire = await self._transport.request("getRunObjective", RunObjectiveDetail, path=path)
+            return _objectives_io.decode_wire_detail(wire)
+        except (ResponseContractError, SwarmsAPIError) as err:
+            return await _objectives_io.get_objective_fallback(
+                self, self._transport, run_id, objective_id, err
+            )
 
     async def get_objective_answer(self, run_id: str, objective_id: str) -> ObjectiveAnswerExport:
         """Read one objective's answer export state and pinned answer payload when available."""
