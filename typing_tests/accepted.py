@@ -18,14 +18,22 @@ from synth_ai import (
     RunTrialComparisonsPage,
     SandboxEnvironmentImage,
     SandboxVolume,
+    SandboxVolumeSnapshot,
     SynthClient,
     Volume,
     VolumeMount,
+    VolumeSnapshotFileInput,
 )
-from synth_ai._generated.models import Balance, File, RunEvent, RunSnapshot
+from synth_ai._generated.models import Balance, File, RunEvent, RunSandboxes, RunSnapshot
 from synth_ai.diagnostics import OperationDiagnostic
 from synth_ai.errors import WaitTimeoutError
-from synth_ai.models import InputFile, RunInputs, RunProfileCatalog, StreamCheckpoint
+from synth_ai.models import (
+    DirectSandboxPage,
+    InputFile,
+    RunInputs,
+    RunProfileCatalog,
+    StreamCheckpoint,
+)
 
 
 def synchronous(client: SynthClient) -> None:
@@ -46,6 +54,7 @@ def synchronous(client: SynthClient) -> None:
     assert_type(run.metadata, dict[str, JsonValue])
     assert_type(client.swarms.profiles(), RunProfileCatalog)
     assert_type(client.swarms.upload_text("task"), File)
+    assert_type(client.swarms.sandboxes(run.run_id, resource_after=None), RunSandboxes)
     assert_type(client.swarms.services(run.run_id, limit=1), RunServicesPage)
     assert_type(client.swarms.trial_comparisons(run.run_id, limit=1), RunTrialComparisonsPage)
     assert_type(client.swarms.iter_events(run.run_id), Iterator[RunEvent])
@@ -62,6 +71,7 @@ async def asynchronous(client: AsyncSynthClient) -> None:
     )
     assert_type(await client.swarms.run("Solve the task", budget="1"), RunSnapshot)
     assert_type(await client.swarms.profiles(), RunProfileCatalog)
+    assert_type(await client.swarms.sandboxes("run", resource_after=None), RunSandboxes)
     assert_type(await client.swarms.services("run", resource_after=None), RunServicesPage)
     assert_type(
         await client.swarms.trial_comparisons("run", resource_after=None), RunTrialComparisonsPage
@@ -127,5 +137,17 @@ async def sandbox_primitives_contract(
     )
     vol = await Volume.create(async_client, "scratch")
     assert_type(vol.mount("/data", read_only=True), VolumeMount)
+    assert_type(
+        await vol.snapshot(
+            async_client,
+            files=[VolumeSnapshotFileInput(path="a.txt", content_b64="aGVsbG8=")],
+        ),
+        SandboxVolumeSnapshot,
+    )
+    df_img = Image.from_dockerfile_artifact("91000000-1111-4111-8111-910000000001", "a" * 64)
+    assert_type(df_img, Image)
     assert_type(BundleMount.from_artifact("art_1", "rev_1", "/opt/data"), BundleMount)
     assert_type(sync_client.volumes.create("sync-scratch"), SandboxVolume)
+    sandboxes = sync_client.swarms.sandboxes("run")
+    if sandboxes.resources is not None:
+        assert_type(sandboxes.resources, DirectSandboxPage)

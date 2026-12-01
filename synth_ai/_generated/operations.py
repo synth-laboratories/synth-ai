@@ -546,6 +546,7 @@ OPERATIONS: dict[str, Operation] = {
         method="GET",
         path="/v1/runs/{run_id}/sandboxes",
         path_params=["run_id"],
+        query_params=["resource_after"],
         response_model="RunSandboxes",
         retry="safe_read",
         scope="swarms:read",

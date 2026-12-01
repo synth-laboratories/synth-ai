@@ -691,6 +691,64 @@
                           "maxProperties": 0
                         }
                       }
+                    },
+                    {
+                      "not": {
+                        "required": [
+                          "evaluation_templates"
+                        ]
+                      },
+                      "properties": {
+                        "limits": {
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "boat_machine_seconds",
+                              "sandboxes",
+                              "calls"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "boat_machine_seconds"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "boat"
+                        },
+                        "selection": {
+                          "maxProperties": 0
+                        }
+                      }
+                    },
+                    {
+                      "not": {
+                        "required": [
+                          "evaluation_templates"
+                        ]
+                      },
+                      "properties": {
+                        "limits": {
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "modal_sandbox_seconds",
+                              "sandboxes",
+                              "calls"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "modal_sandbox_seconds"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "modal"
+                        },
+                        "selection": {
+                          "maxProperties": 0
+                        }
+                      }
                     }
                   ],
                   "properties": {
@@ -710,13 +768,16 @@
                         "minimum": 0,
                         "type": "integer"
                       },
-                      "maxProperties": 3,
+                      "maxProperties": 4,
                       "minProperties": 1,
                       "propertyNames": {
                         "enum": [
                           "spend_micros",
                           "rollouts",
                           "index_searches",
+                          "boat_machine_seconds",
+                          "modal_sandbox_seconds",
+                          "sandboxes",
                           "calls"
                         ]
                       },
@@ -725,7 +786,9 @@
                     "plugin": {
                       "enum": [
                         "pool",
-                        "index"
+                        "index",
+                        "boat",
+                        "modal"
                       ],
                       "type": "string"
                     },
@@ -736,13 +799,16 @@
                           "minimum": 0,
                           "type": "integer"
                         },
-                        "maxProperties": 3,
+                        "maxProperties": 4,
                         "minProperties": 1,
                         "propertyNames": {
                           "enum": [
                             "spend_micros",
                             "rollouts",
                             "index_searches",
+                            "boat_machine_seconds",
+                            "modal_sandbox_seconds",
+                            "sandboxes",
                             "calls"
                           ]
                         },
@@ -1357,6 +1423,64 @@
                           "maxProperties": 0
                         }
                       }
+                    },
+                    {
+                      "not": {
+                        "required": [
+                          "evaluation_templates"
+                        ]
+                      },
+                      "properties": {
+                        "limits": {
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "boat_machine_seconds",
+                              "sandboxes",
+                              "calls"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "boat_machine_seconds"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "boat"
+                        },
+                        "selection": {
+                          "maxProperties": 0
+                        }
+                      }
+                    },
+                    {
+                      "not": {
+                        "required": [
+                          "evaluation_templates"
+                        ]
+                      },
+                      "properties": {
+                        "limits": {
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "modal_sandbox_seconds",
+                              "sandboxes",
+                              "calls"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "modal_sandbox_seconds"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "modal"
+                        },
+                        "selection": {
+                          "maxProperties": 0
+                        }
+                      }
                     }
                   ],
                   "properties": {
@@ -1376,13 +1500,16 @@
                         "minimum": 0,
                         "type": "integer"
                       },
-                      "maxProperties": 3,
+                      "maxProperties": 4,
                       "minProperties": 1,
                       "propertyNames": {
                         "enum": [
                           "spend_micros",
                           "rollouts",
                           "index_searches",
+                          "boat_machine_seconds",
+                          "modal_sandbox_seconds",
+                          "sandboxes",
                           "calls"
                         ]
                       },
@@ -1391,7 +1518,9 @@
                     "plugin": {
                       "enum": [
                         "pool",
-                        "index"
+                        "index",
+                        "boat",
+                        "modal"
                       ],
                       "type": "string"
                     },
@@ -1402,13 +1531,16 @@
                           "minimum": 0,
                           "type": "integer"
                         },
-                        "maxProperties": 3,
+                        "maxProperties": 4,
                         "minProperties": 1,
                         "propertyNames": {
                           "enum": [
                             "spend_micros",
                             "rollouts",
                             "index_searches",
+                            "boat_machine_seconds",
+                            "modal_sandbox_seconds",
+                            "sandboxes",
                             "calls"
                           ]
                         },
@@ -1756,6 +1888,10 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "resource_after": {
+            "pattern": "^sbxr_[0-9a-f]{64}$",
+            "type": "string"
+          },
           "run_id": {
             "examples": [
               "run_AAAAAAAAAAAAAAAAAAAAAA"

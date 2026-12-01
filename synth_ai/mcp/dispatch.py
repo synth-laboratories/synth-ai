@@ -165,7 +165,10 @@ async def dispatch(
                 limit=page_limit(arguments),
             )
         case "getRunSandboxes":
-            return await client.swarms.sandboxes(required(arguments, "run_id", str))
+            return await client.swarms.sandboxes(
+                required(arguments, "run_id", str),
+                resource_after=optional(arguments, "resource_after", str),
+            )
         case "listRunServices":
             return await client.swarms.services(
                 required(arguments, "run_id", str),

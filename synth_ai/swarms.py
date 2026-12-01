@@ -494,10 +494,10 @@ class AsyncSwarms:
         p = {"run_id": run_id}
         return await self._transport.request("getRunConfiguration", RunConfiguration, path=p)
 
-    async def sandboxes(self, run_id: str) -> RunSandboxes:
+    async def sandboxes(self, run_id: str, *, resource_after: str | None = None) -> RunSandboxes:
         """Read actor sandbox lifecycles, resource limits, and teardown state."""
-        p = {"run_id": run_id}
-        return await self._transport.request("getRunSandboxes", RunSandboxes, path=p)
+        p, q = {"run_id": run_id}, {"resource_after": resource_after}
+        return await self._transport.request("getRunSandboxes", RunSandboxes, path=p, query=q)
 
     async def services(
         self, run_id: str, *, resource_after: str | None = None, limit: int = 20

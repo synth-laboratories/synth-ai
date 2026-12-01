@@ -115,7 +115,14 @@ def keyed_run_verb(verb: str) -> ArgvBuilder:
 
 
 def inspect_view(view: str) -> ArgvBuilder:
-    return lambda a, d: ["inspect", run_id(a), "--view", view]
+    def build(call: Call, _directory: Path) -> Sequence[str]:
+        argv = ["inspect", run_id(call), "--view", view]
+        resource_after = call.query.get("resource_after")
+        if isinstance(resource_after, str):
+            argv += ["--resource-after", resource_after]
+        return argv
+
+    return build
 
 
 def event_page_argv(call: Call, _directory: Path) -> Sequence[str]:

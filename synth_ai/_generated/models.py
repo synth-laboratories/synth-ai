@@ -176,6 +176,26 @@ class CredentialStatus(StrEnum):
     REVOKED = "revoked"
 
 
+class DirectSandboxPhase(StrEnum):
+    CREATING = "creating"
+    READY = "ready"
+    SETTLING = "settling"
+    DELETING = "deleting"
+    DESTROYED = "destroyed"
+    CREATE_REFUSED = "create_refused"
+    UNKNOWN = "unknown"
+
+
+class DirectSandboxProvider(StrEnum):
+    BOAT = "boat"
+    MODAL = "modal"
+
+
+class DirectSandboxScope(StrEnum):
+    ACTOR = "actor"
+    RUN = "run"
+
+
 class GuidanceCoverageItemPriority(StrEnum):
     MUST = "must"
     SHOULD = "should"
@@ -675,6 +695,12 @@ class RunAllocationInferenceStatusState(StrEnum):
     UNAVAILABLE = "unavailable"
 
 
+class RunAllocationUsageIntervalTokenScope(StrEnum):
+    INPUT_INCLUDES_CACHED_OUTPUT_INCLUDES_REASONING = (
+        "input_includes_cached_output_includes_reasoning"
+    )
+
+
 class RunApprovalDecidedPayloadDecision(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
@@ -1152,6 +1178,19 @@ class RunTrialState(StrEnum):
     REJECTED = "rejected"
 
 
+class RunUsageAuthority(StrEnum):
+    SETTLED = "settled"
+    PROVISIONAL_INGESTED = "provisional_ingested"
+    UNKNOWN = "unknown"
+
+
+class RunUsageCoverage(StrEnum):
+    KNOWN = "known"
+    LAGGING_IN_FLIGHT = "lagging_in_flight"
+    PARTIAL = "partial"
+    UNKNOWN = "unknown"
+
+
 class RunWaitOutcome(StrEnum):
     TERMINAL = "terminal"
     TIMEOUT = "timeout"
@@ -1196,6 +1235,11 @@ class SandboxProfileDomicile(StrEnum):
 class SandboxProfileGpuKind(StrEnum):
     T4 = "t4"
     L4 = "l4"
+
+
+class SandboxServiceInvokedPayloadState(StrEnum):
+    COMPLETED = "completed"
+    REFUSED = "refused"
 
 
 class SandboxVolumeKind(StrEnum):
@@ -1262,6 +1306,16 @@ class TopologyCatalogEntryLabel(StrEnum):
 class TopologyCatalogEntryTopology(StrEnum):
     SWARMS_V2 = "swarms_v2"
     FORK_FLUSH = "fork_flush"
+
+
+class TrialChildReadyPayloadArm(StrEnum):
+    BASELINE = "baseline"
+    CANDIDATE = "candidate"
+
+
+class TrialChildRefusedPayloadArm(StrEnum):
+    BASELINE = "baseline"
+    CANDIDATE = "candidate"
 
 
 class TrialObjectiveDirection(StrEnum):
@@ -1611,6 +1665,45 @@ class ChargeUsageUnits(WireModel):
 CheckoutId: TypeAlias = Annotated[str, Field(pattern="^chk_[A-Za-z0-9_-]{22}$")]
 
 
+class ColdScorerReadyPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    deployment_id: Annotated[str, Field(min_length=1)]
+    pool_id: Annotated[str, Field(min_length=1)]
+    task_id: Annotated[str, Field(min_length=1)]
+    deployment_revision: Annotated[str, Field(min_length=1)]
+    build_digest: Annotated[str, Field(min_length=1)]
+    package_digest: Annotated[str, Field(min_length=1)]
+    scoring_option_id: Annotated[str, Field(min_length=1)] | None = None
+    ready_at: str
+    unlocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+
+
+class ColdScorerRefusedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    deployment_id: Annotated[str, Field(min_length=1)] | None = None
+    pool_id: Annotated[str, Field(min_length=1)]
+    task_id: Annotated[str, Field(min_length=1)]
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_.:-]{1,128}$")]
+    stage: Annotated[str, Field(min_length=1)]
+    cause: str | None = None
+    blocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+    refused_at: str
+
+
 class ControlRef(WireModel):
     model_config = ConfigDict(
         extra="allow",
@@ -1642,6 +1735,26 @@ class CreateResearchExperimentRequest(WireModel):
     arms: list[str]
     pinned_inputs: list[str] | None = None
     stopping_criteria: str | None = None
+
+
+class DirectSandbox(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")]
+    provider: Annotated[DirectSandboxProvider, BeforeValidator(enum_value(DirectSandboxProvider))]
+    owner_actor_id: str
+    scope: Annotated[DirectSandboxScope, BeforeValidator(enum_value(DirectSandboxScope))]
+    phase: Annotated[DirectSandboxPhase, BeforeValidator(enum_value(DirectSandboxPhase))]
+    offer_id: str
+    created_at: str | None = None
+    expires_at: str | None = None
+    refusal: str | None = None
 
 
 EvtId: TypeAlias = Annotated[str, Field(pattern="^evt_[A-Za-z0-9_-]{22}$")]
@@ -2811,6 +2924,24 @@ class RunAllocationInferenceStatus(WireModel):
     refusal_code: str | None = None
 
 
+class RunAllocationUsageInterval(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    first_observed_at: str | None = None
+    last_observed_at: str | None = None
+    model_time_ms: Annotated[int, Field(ge=0)]
+    token_scope: Annotated[
+        RunAllocationUsageIntervalTokenScope,
+        BeforeValidator(enum_value(RunAllocationUsageIntervalTokenScope)),
+    ]
+
+
 class RunApprovalActor(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -3420,6 +3551,102 @@ class SandboxProfile(WireModel):
     gpu_count: Annotated[int, Field(ge=1)] | None = None
 
 
+class SandboxServiceInvokedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    invocation_id: Annotated[str, Field(pattern="^svci_[0-9a-f]{64}$")]
+    caller_actor_id: Annotated[str, Field(min_length=1)]
+    state: Annotated[
+        SandboxServiceInvokedPayloadState,
+        BeforeValidator(enum_value(SandboxServiceInvokedPayloadState)),
+    ]
+    result_ref: Annotated[str, Field(pattern="^svrr_[0-9a-f]{64}$")] | None = None
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_.:-]{1,128}$")] | None = None
+    admitted_at: str
+    finished_at: str
+
+
+class SandboxServiceReadyPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")]
+    provider: Annotated[str, Field(min_length=1)]
+    owner_actor_id: Annotated[str, Field(min_length=1)]
+    service_name: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,62}$")]
+    port: Annotated[int, Field(ge=1, le=65535)]
+    created_at: str
+    expires_at: str
+    unlocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+
+
+class SandboxServiceRefusedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation: Annotated[str, Field(min_length=1)]
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")] | None = None
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")] | None = None
+    invocation_id: Annotated[str, Field(pattern="^svci_[0-9a-f]{64}$")] | None = None
+    actor_id: Annotated[str, Field(min_length=1)]
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_.:-]{1,128}$")]
+    blocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+    refused_at: str
+
+
+class SandboxServiceRevokedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")]
+    owner_actor_id: Annotated[str, Field(min_length=1)]
+    service_name: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,62}$")]
+    revoked_at: str
+
+
+class SandboxServiceTornDownPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")]
+    owner_actor_id: Annotated[str, Field(min_length=1)]
+    service_name: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,62}$")]
+    provider: Annotated[str, Field(min_length=1)]
+    provider_absent: bool
+    settled: bool
+    torn_down_at: str
+
+
 SandboxVolumeId: TypeAlias = Annotated[str, Field(pattern="^vol_[a-z0-9]{20,64}$")]
 
 
@@ -3594,6 +3821,47 @@ class TopologyParamBounds(WireModel):
     min: int
     max: int
     default: int
+
+
+class TrialChildReadyPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    child_exec_id: Annotated[str, Field(pattern="^tce_[0-9a-f]{64}$")]
+    parent_trial_id: Annotated[str, Field(min_length=1)]
+    experiment_id: Annotated[str, Field(min_length=1)]
+    arm: Annotated[
+        TrialChildReadyPayloadArm, BeforeValidator(enum_value(TrialChildReadyPayloadArm))
+    ]
+    start_receipt_id: Annotated[str, Field(min_length=1)]
+    started_at: str
+    unlocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+
+
+class TrialChildRefusedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    child_exec_id: Annotated[str, Field(pattern="^tce_[0-9a-f]{64}$")]
+    parent_trial_id: Annotated[str, Field(min_length=1)]
+    experiment_id: Annotated[str, Field(min_length=1)]
+    arm: Annotated[
+        TrialChildRefusedPayloadArm, BeforeValidator(enum_value(TrialChildRefusedPayloadArm))
+    ]
+    terminal_state: Annotated[str, Field(min_length=1)]
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_.:-]{1,128}$")]
+    blocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+    refused_at: str
 
 
 class TrialComparisonLimits(WireModel):
@@ -4154,6 +4422,20 @@ class CustomCreditBounds(WireModel):
     checkout_available: bool
 
 
+class DirectSandboxPage(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: Annotated[list[DirectSandbox], Field(max_length=100)]
+    truncated: bool
+    next_after: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")] | None = None
+
+
 class FilePage(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -4544,7 +4826,7 @@ class OwnerResourceRequest(WireModel):
         frozen=True,
         allow_inf_nan=False,
     )
-    plugin: Literal["pool", "index"]
+    plugin: Literal["pool", "index", "boat", "modal"]
     version: Annotated[Literal[1], BeforeValidator(strict_int)] | None = None
     roles: Annotated[
         list[Literal["planner", "worker", "reviewer", "run_assessor"]],
@@ -6472,6 +6754,14 @@ class RunAllocationActor(WireModel):
     placements: list[RunAllocationActorPlacementsItem]
     replacements: Annotated[int, Field(ge=0)]
     usage: RunUsage
+    usage_authority: (
+        Annotated[RunUsageAuthority, BeforeValidator(enum_value(RunUsageAuthority))] | None
+    ) = None
+    usage_coverage: (
+        Annotated[RunUsageCoverage, BeforeValidator(enum_value(RunUsageCoverage))] | None
+    ) = None
+    settled_as_of: str | None = None
+    usage_interval: RunAllocationUsageInterval | None = None
     compute_metering: Annotated[
         RunAllocationActorComputeMetering,
         BeforeValidator(enum_value(RunAllocationActorComputeMetering)),
@@ -6862,6 +7152,7 @@ class RunSandboxes(WireModel):
     )
     teardown: Annotated[RunSandboxesTeardown, BeforeValidator(enum_value(RunSandboxesTeardown))]
     items: list[RunSandbox]
+    resources: DirectSandboxPage | None = None
 
 
 class RunSelection(WireModel):
@@ -6917,7 +7208,6 @@ class SandboxEnvironmentImage(WireModel):
     failure_code: str | None = None
     oci_repository: str | None = None
     resolved_image_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
-    modal_image_id: str | None = None
     size_bytes: Annotated[int, Field(ge=0)] | None = None
     build_duration_ms: Annotated[int, Field(ge=0)] | None = None
     gc_pinned: bool
@@ -7156,6 +7446,13 @@ class RunAllocation(WireModel):
     menu_revision: str | None
     final: bool
     runtime_inference: RunAllocationInferenceStatus | None = None
+    usage_authority: (
+        Annotated[RunUsageAuthority, BeforeValidator(enum_value(RunUsageAuthority))] | None
+    ) = None
+    usage_coverage: (
+        Annotated[RunUsageCoverage, BeforeValidator(enum_value(RunUsageCoverage))] | None
+    ) = None
+    settled_as_of: str | None = None
     actors: list[RunAllocationActor]
 
 
@@ -7700,6 +7997,15 @@ class RunEvent(WireModel):
             | ResearchExperimentEventPayload
             | ResearchTrialEventPayload
             | ResearchLogEventPayload
+            | SandboxServiceReadyPayload
+            | SandboxServiceRefusedPayload
+            | SandboxServiceInvokedPayload
+            | SandboxServiceRevokedPayload
+            | SandboxServiceTornDownPayload
+            | ColdScorerReadyPayload
+            | ColdScorerRefusedPayload
+            | TrialChildReadyPayload
+            | TrialChildRefusedPayload
             | None,
             BeforeValidator(
                 event_payload(
@@ -7736,6 +8042,15 @@ class RunEvent(WireModel):
                         "research.hypothesis_created": ResearchLogEventPayload,
                         "research.correction_recorded": ResearchLogEventPayload,
                         "research.log_appended": ResearchLogEventPayload,
+                        "sandbox_service.ready": SandboxServiceReadyPayload,
+                        "sandbox_service.refused": SandboxServiceRefusedPayload,
+                        "sandbox_service.invoked": SandboxServiceInvokedPayload,
+                        "sandbox_service.revoked": SandboxServiceRevokedPayload,
+                        "sandbox_service.torn_down": SandboxServiceTornDownPayload,
+                        "cold_scorer.ready": ColdScorerReadyPayload,
+                        "cold_scorer.refused": ColdScorerRefusedPayload,
+                        "trial_child.ready": TrialChildReadyPayload,
+                        "trial_child.refused": TrialChildRefusedPayload,
                     }
                 )
             ),
@@ -7909,8 +8224,11 @@ MODELS: dict[str, type[BaseModel]] = {
     "BodyUnavailable": BodyUnavailable,
     "BudgetFloor": BudgetFloor,
     "ChargeUsageUnits": ChargeUsageUnits,
+    "ColdScorerReadyPayload": ColdScorerReadyPayload,
+    "ColdScorerRefusedPayload": ColdScorerRefusedPayload,
     "ControlRef": ControlRef,
     "CreateResearchExperimentRequest": CreateResearchExperimentRequest,
+    "DirectSandbox": DirectSandbox,
     "Exclude": Exclude,
     "Family": Family,
     "File": File,
@@ -7975,6 +8293,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunAllocationChoice": RunAllocationChoice,
     "RunAllocationInferenceAssignment": RunAllocationInferenceAssignment,
     "RunAllocationInferenceStatus": RunAllocationInferenceStatus,
+    "RunAllocationUsageInterval": RunAllocationUsageInterval,
     "RunApprovalActor": RunApprovalActor,
     "RunApprovalCreateRequest": RunApprovalCreateRequest,
     "RunApprovalDecisionRequest": RunApprovalDecisionRequest,
@@ -8010,6 +8329,11 @@ MODELS: dict[str, type[BaseModel]] = {
     "SandboxMoment": SandboxMoment,
     "SandboxPerformance": SandboxPerformance,
     "SandboxProfile": SandboxProfile,
+    "SandboxServiceInvokedPayload": SandboxServiceInvokedPayload,
+    "SandboxServiceReadyPayload": SandboxServiceReadyPayload,
+    "SandboxServiceRefusedPayload": SandboxServiceRefusedPayload,
+    "SandboxServiceRevokedPayload": SandboxServiceRevokedPayload,
+    "SandboxServiceTornDownPayload": SandboxServiceTornDownPayload,
     "SelectionFile": SelectionFile,
     "SelectionScore": SelectionScore,
     "ShareHostedArtifactRequest": ShareHostedArtifactRequest,
@@ -8022,6 +8346,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "TermsAcceptance": TermsAcceptance,
     "TermsAcceptanceRequest": TermsAcceptanceRequest,
     "TopologyParamBounds": TopologyParamBounds,
+    "TrialChildReadyPayload": TrialChildReadyPayload,
+    "TrialChildRefusedPayload": TrialChildRefusedPayload,
     "TrialComparisonLimits": TrialComparisonLimits,
     "TrialEvidenceLink": TrialEvidenceLink,
     "UploadCreateRequest": UploadCreateRequest,
@@ -8052,6 +8378,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "CreateSandboxVolumeSnapshotRequest": CreateSandboxVolumeSnapshotRequest,
     "CreditPack": CreditPack,
     "CustomCreditBounds": CustomCreditBounds,
+    "DirectSandboxPage": DirectSandboxPage,
     "FilePage": FilePage,
     "HostedArtifactDiff": HostedArtifactDiff,
     "HostedArtifactRevision": HostedArtifactRevision,

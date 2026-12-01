@@ -144,10 +144,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     check_wheel_metadata(wheel)
     wheel_bytes = wheel.stat().st_size
     # 0.42+ OpenAPI 1.47.0 sync + MCP Tasks/Events/Skills (5 curated skill docs),
-    # Artifactory client/CLI/MCP, and CLI ergonomics expanded the pure-Python wheel
-    # from ~140 KiB to ~202 KiB (206,607 bytes). Keep a 250 KiB wheel cap and a
-    # 1000 KiB source cap; neither permits an accidental vendored dependency tree.
-    wheel_limit = 250 * 1024
+    # Artifactory client/CLI/MCP, sandbox primitives, and run services/trial-comparisons
+    # readback expanded the pure-Python wheel from ~140 KiB to ~250 KiB (255,456 bytes).
+    # Keep a 300 KiB wheel cap and an 1150 KiB source cap; neither permits an accidental
+    # vendored dependency tree.
+    wheel_limit = 300 * 1024
     require(
         wheel_bytes < wheel_limit,
         f"SDK wheel size {wheel_bytes} exceeds budget {wheel_limit} bytes",
@@ -163,8 +164,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     # adds ~241 KiB (811,845 total source bytes). SYN-6118 objectives surfaces +
     # SYN-6155 OpenAPI 1.47.0 af91b0e8 sync (objectives, approval creation,
     # clarification questions, artifact share resolution) adds ~113 KiB (~925 KiB
-    # total). Keep a 1000 KiB source cap.
-    source_limit = 1000 * 1024
+    # total). OpenAPI 1.47.0 f6230758 sync (sandbox primitives builders/CLI/MCP,
+    # run services & trial-comparisons readback, DirectSandboxPage, allocation usage
+    # metadata, and runtime event payloads) adds ~115 KiB (~1,033 KiB total).
+    # Keep an 1150 KiB source cap.
+    source_limit = 1150 * 1024
     require(
         source_bytes < source_limit,
         f"SDK source size {source_bytes} exceeds budget {source_limit} bytes",

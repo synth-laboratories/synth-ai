@@ -530,8 +530,8 @@ class SwarmsClient:
     def configuration(self, run_id: str) -> RunConfiguration:
         return self._runner.call(self._async.configuration(run_id))
 
-    def sandboxes(self, run_id: str) -> RunSandboxes:
-        return self._runner.call(self._async.sandboxes(run_id))
+    def sandboxes(self, run_id: str, *, resource_after: str | None = None) -> RunSandboxes:
+        return self._runner.call(self._async.sandboxes(run_id, resource_after=resource_after))
 
     def services(
         self, run_id: str, *, resource_after: str | None = None, limit: int = 20

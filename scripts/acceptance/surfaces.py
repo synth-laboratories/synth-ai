@@ -297,7 +297,7 @@ def _create_registry_credential(client: SynthClient, call: Call) -> object:
             "name": "probe-cred",
             "purpose": "registry_pull",
             "auth_scheme": "oci_basic",
-            "secret_payload": {"username": "probe", "password": "secret"},
+            "secret_payload": {"REGISTRY_USERNAME": "probe", "REGISTRY_PASSWORD": "secret"},
         }
     )
     return client.registry_credentials.create(
@@ -428,7 +428,9 @@ SDK_CALLS: Mapping[str, SdkCall] = {
     ),
     "getRunConfiguration": lambda c, a: c.swarms.configuration(run_id(a)),
     "getRunProgram": lambda c, a: c.swarms.program(run_id(a)),
-    "getRunSandboxes": lambda c, a: c.swarms.sandboxes(run_id(a)),
+    "getRunSandboxes": lambda c, a: c.swarms.sandboxes(
+        run_id(a), resource_after=cast("Optional[str]", a.query.get("resource_after"))
+    ),
     "listRunServices": lambda c, a: c.swarms.services(
         run_id(a),
         resource_after=cast("Optional[str]", a.query.get("resource_after")),

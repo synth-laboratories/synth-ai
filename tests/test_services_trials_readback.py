@@ -26,6 +26,27 @@ from synth_ai import (
     cli,
 )
 from synth_ai.mcp.dispatch import dispatch
+from synth_ai.mcp.server import call_tool
+from synth_ai.models import (
+    ColdScorerReadyPayload,
+    ColdScorerRefusedPayload,
+    DirectSandboxPhase,
+    DirectSandboxProvider,
+    DirectSandboxScope,
+    OwnerResourceRequest,
+    RunAllocation,
+    RunEvent,
+    RunSandboxes,
+    RunUsageAuthority,
+    RunUsageCoverage,
+    SandboxServiceInvokedPayload,
+    SandboxServiceReadyPayload,
+    SandboxServiceRefusedPayload,
+    SandboxServiceRevokedPayload,
+    SandboxServiceTornDownPayload,
+    TrialChildReadyPayload,
+    TrialChildRefusedPayload,
+)
 
 RUN_ID = "run_AAAAAAAAAAAAAAAAAAAAAA"
 HEX_A = "a" * 64
@@ -369,3 +390,328 @@ async def test_mcp_dispatch_covers_services_and_trial_comparisons() -> None:
         )
         assert isinstance(dispatched_svc, RunServicesPage)
         assert dispatched_svc.items[0].service_id == SVC_2
+
+
+def _sandboxes_pages_handler(seen: list[dict[str, str]], sbxr_1: str, sbxr_2: str):
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(
+            {
+                "path": request.url.path,
+                "resource_after": request.url.params.get("resource_after", ""),
+            }
+        )
+        after = request.url.params.get("resource_after")
+        if after == sbxr_1:
+            return httpx.Response(
+                200,
+                json={
+                    "teardown": "complete",
+                    "items": [],
+                    "resources": {
+                        "items": [
+                            {
+                                "resource_id": sbxr_2,
+                                "provider": "modal",
+                                "owner_actor_id": "actor-planner",
+                                "scope": "run",
+                                "phase": "destroyed",
+                                "offer_id": "offer-2",
+                                "created_at": "2026-12-01T10:00:00Z",
+                                "expires_at": "2026-12-01T10:30:00Z",
+                            }
+                        ],
+                        "truncated": False,
+                    },
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "teardown": "pending",
+                "items": [],
+                "resources": {
+                    "items": [
+                        {
+                            "resource_id": sbxr_1,
+                            "provider": "boat",
+                            "owner_actor_id": "actor-planner",
+                            "scope": "actor",
+                            "phase": "ready",
+                            "offer_id": "offer-1",
+                        }
+                    ],
+                    "truncated": True,
+                    "next_after": sbxr_1,
+                },
+            },
+        )
+
+    return handle
+
+
+async def test_sandboxes_resource_after_and_direct_custody_sdk_and_mcp() -> None:
+    sbxr_1 = f"sbxr_{HEX_A}"
+    sbxr_2 = f"sbxr_{HEX_B}"
+    seen: list[dict[str, str]] = []
+    handle = _sandboxes_pages_handler(seen, sbxr_1, sbxr_2)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        with SynthClient("fixture", base_url="https://example.test", http_client=http) as sync_c:
+            page1 = sync_c.swarms.sandboxes(RUN_ID)
+            assert page1.resources is not None and page1.resources.next_after == sbxr_1
+            assert page1.resources.items[0].provider == DirectSandboxProvider.BOAT
+            assert page1.resources.items[0].scope == DirectSandboxScope.ACTOR
+            assert page1.resources.items[0].phase == DirectSandboxPhase.READY
+            page2 = sync_c.swarms.sandboxes(RUN_ID, resource_after=sbxr_1)
+            assert page2.resources is not None and page2.resources.truncated is False
+            assert page2.resources.items[0].provider == DirectSandboxProvider.MODAL
+
+        async with AsyncSynthClient(
+            "fixture", base_url="https://example.test", http_client=http
+        ) as async_c:
+            dispatched = await dispatch(
+                async_c, "getRunSandboxes", {"run_id": RUN_ID, "resource_after": sbxr_1}
+            )
+            assert isinstance(dispatched, RunSandboxes)
+            assert dispatched.resources is not None
+            assert dispatched.resources.items[0].resource_id == sbxr_2
+
+            tool_out = json.loads(
+                await call_tool(
+                    async_c, "swarms_run_sandboxes", {"run_id": RUN_ID, "resource_after": sbxr_1}
+                )
+            )
+            assert tool_out["resources"]["items"][0]["resource_id"] == sbxr_2
+
+    assert seen == [
+        {"path": f"/v1/runs/{RUN_ID}/sandboxes", "resource_after": ""},
+        {"path": f"/v1/runs/{RUN_ID}/sandboxes", "resource_after": sbxr_1},
+        {"path": f"/v1/runs/{RUN_ID}/sandboxes", "resource_after": sbxr_1},
+        {"path": f"/v1/runs/{RUN_ID}/sandboxes", "resource_after": sbxr_1},
+    ]
+
+
+def test_cli_inspect_sandboxes_resource_after(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    sbxr_1 = f"sbxr_{HEX_A}"
+    sbxr_2 = f"sbxr_{HEX_B}"
+    seen: list[dict[str, str]] = []
+    monkeypatch.setenv("SYNTH_API_KEY", "fixture")
+    monkeypatch.setenv("SYNTH_API_BASE_URL", "https://example.test")
+    monkeypatch.setenv("SYNTH_AUTH_FILE", str(tmp_path / "credentials.json"))
+    monkeypatch.setenv("SYNTH_STATE_DIR", str(tmp_path / "state"))
+    http_cli = httpx.AsyncClient(
+        transport=httpx.MockTransport(_sandboxes_pages_handler(seen, sbxr_1, sbxr_2))
+    )
+    code = cli.main(
+        ["inspect", RUN_ID, "--view", "sandboxes", "--resource-after", sbxr_1, "--json"],
+        http_client=http_cli,
+    )
+    assert code == cli.EXIT_OK
+    cli_json = json.loads(capsys.readouterr().out)
+    assert cli_json["resources"]["items"][0]["resource_id"] == sbxr_2
+    assert seen == [{"path": f"/v1/runs/{RUN_ID}/sandboxes", "resource_after": sbxr_1}]
+
+
+def test_allocation_usage_metadata_owner_resources_and_runtime_event_payloads() -> None:
+    boat_req = OwnerResourceRequest.model_validate(
+        {
+            "plugin": "boat",
+            "version": 1,
+            "roles": ["worker"],
+            "limits": {"spend_micros": 1_000_000, "boat_machine_seconds": 3600, "sandboxes": 2},
+            "selection": {},
+        }
+    )
+    modal_req = OwnerResourceRequest.model_validate(
+        {
+            "plugin": "modal",
+            "version": 1,
+            "roles": ["worker"],
+            "limits": {"spend_micros": 2_000_000, "modal_sandbox_seconds": 1800, "calls": 10},
+            "selection": {},
+        }
+    )
+    assert boat_req.plugin == "boat" and modal_req.plugin == "modal"
+
+    allocation = RunAllocation.model_validate(
+        {
+            "run_id": RUN_ID,
+            "menu_revision": "menu_1",
+            "final": True,
+            "usage_authority": "settled",
+            "usage_coverage": "known",
+            "settled_as_of": "2026-12-01T10:30:00Z",
+            "actors": [
+                {
+                    "actor_id": "actor-planner",
+                    "role": "planner",
+                    "launch": {
+                        "inference": {
+                            "state": "assigned",
+                            "source": "explicit",
+                            "profile_id": "default",
+                        },
+                        "sandbox": {"state": "planner_decides", "source": "explicit"},
+                    },
+                    "placements": [],
+                    "replacements": 0,
+                    "usage": {
+                        "calls": 1,
+                        "failed_calls": 0,
+                        "charge": {"amount": "0.01", "currency": "USD"},
+                        "subsidized": {"amount": "0.00", "currency": "USD"},
+                        "input_tokens": 10,
+                        "cached_input_tokens": 0,
+                        "output_tokens": 5,
+                        "reasoning_tokens": 0,
+                        "model_time_ms": 120,
+                    },
+                    "usage_authority": "provisional_ingested",
+                    "usage_coverage": "lagging_in_flight",
+                    "usage_interval": {
+                        "first_observed_at": "2026-12-01T10:00:00Z",
+                        "last_observed_at": "2026-12-01T10:01:00Z",
+                        "model_time_ms": 120,
+                        "token_scope": "input_includes_cached_output_includes_reasoning",
+                    },
+                    "compute_metering": "metered",
+                }
+            ],
+        }
+    )
+    assert allocation.usage_authority == RunUsageAuthority.SETTLED
+    assert allocation.usage_coverage == RunUsageCoverage.KNOWN
+    assert allocation.actors[0].usage_interval is not None
+    assert allocation.actors[0].usage_interval.model_time_ms == 120
+
+    evt_id = "evt_AAAAAAAAAAAAAAAAAAAAAA"
+    event_cases: list[tuple[str, dict[str, object], type[object]]] = [
+        (
+            "sandbox_service.ready",
+            {
+                "service_id": SVC_1,
+                "resource_id": f"sbxr_{HEX_B}",
+                "provider": "modal",
+                "owner_actor_id": "actor-planner",
+                "service_name": "scorer",
+                "port": 8080,
+                "created_at": "2026-12-01T10:00:00Z",
+                "expires_at": "2026-12-01T10:30:00Z",
+            },
+            SandboxServiceReadyPayload,
+        ),
+        (
+            "sandbox_service.refused",
+            {
+                "operation": "create",
+                "actor_id": "actor-planner",
+                "refusal_code": "service_limit_exceeded",
+                "refused_at": "2026-12-01T10:01:00Z",
+            },
+            SandboxServiceRefusedPayload,
+        ),
+        (
+            "sandbox_service.invoked",
+            {
+                "service_id": SVC_1,
+                "invocation_id": f"svci_{HEX_C}",
+                "caller_actor_id": "actor-worker",
+                "state": "completed",
+                "result_ref": f"svrr_{HEX_D}",
+                "admitted_at": "2026-12-01T10:02:00Z",
+                "finished_at": "2026-12-01T10:02:01Z",
+            },
+            SandboxServiceInvokedPayload,
+        ),
+        (
+            "sandbox_service.revoked",
+            {
+                "service_id": SVC_1,
+                "resource_id": f"sbxr_{HEX_B}",
+                "owner_actor_id": "actor-planner",
+                "service_name": "scorer",
+                "revoked_at": "2026-12-01T10:03:00Z",
+            },
+            SandboxServiceRevokedPayload,
+        ),
+        (
+            "sandbox_service.torn_down",
+            {
+                "service_id": SVC_1,
+                "resource_id": f"sbxr_{HEX_B}",
+                "owner_actor_id": "actor-planner",
+                "service_name": "scorer",
+                "provider": "modal",
+                "provider_absent": True,
+                "settled": True,
+                "torn_down_at": "2026-12-01T10:04:00Z",
+            },
+            SandboxServiceTornDownPayload,
+        ),
+        (
+            "cold_scorer.ready",
+            {
+                "deployment_id": "dep-1",
+                "pool_id": "pool-1",
+                "task_id": "task-1",
+                "deployment_revision": "rev-1",
+                "build_digest": HEX_A,
+                "package_digest": HEX_B,
+                "ready_at": "2026-12-01T10:05:00Z",
+            },
+            ColdScorerReadyPayload,
+        ),
+        (
+            "cold_scorer.refused",
+            {
+                "pool_id": "pool-1",
+                "task_id": "task-1",
+                "refusal_code": "build_failed",
+                "stage": "package",
+                "refused_at": "2026-12-01T10:06:00Z",
+            },
+            ColdScorerRefusedPayload,
+        ),
+        (
+            "trial_child.ready",
+            {
+                "child_exec_id": f"tce_{HEX_A}",
+                "parent_trial_id": "trial_pair_1",
+                "experiment_id": "exp-1",
+                "arm": "candidate",
+                "start_receipt_id": "rcpt-1",
+                "started_at": "2026-12-01T10:07:00Z",
+            },
+            TrialChildReadyPayload,
+        ),
+        (
+            "trial_child.refused",
+            {
+                "child_exec_id": f"tce_{HEX_A}",
+                "parent_trial_id": "trial_pair_1",
+                "experiment_id": "exp-1",
+                "arm": "baseline",
+                "terminal_state": "refused",
+                "refusal_code": "budget_exhausted",
+                "refused_at": "2026-12-01T10:08:00Z",
+            },
+            TrialChildRefusedPayload,
+        ),
+    ]
+    for idx, (kind, payload, expected_cls) in enumerate(event_cases, start=1):
+        evt = RunEvent.model_validate(
+            {
+                "event_id": evt_id,
+                "run_id": RUN_ID,
+                "sequence": idx,
+                "kind": kind,
+                "original_kind": kind,
+                "usage": None,
+                "observed_at": "2026-12-01T10:00:00Z",
+                "approval_id": None,
+                "payload": payload,
+            }
+        )
+        assert isinstance(evt.payload, expected_cls)

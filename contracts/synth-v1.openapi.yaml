@@ -2054,6 +2054,12 @@ paths:
       x-synth-source: core/internal/public/runs/sandboxes.go
       parameters:
       - $ref: '#/components/parameters/RunId'
+      - name: resource_after
+        in: query
+        description: Continue the direct sandbox custody directory after this cursor.
+        schema:
+          type: string
+          pattern: '^sbxr_[0-9a-f]{64}$'
       responses:
         '200':
           description: Every admitted execution's sandbox record, in attempt order.
@@ -10964,7 +10970,7 @@ components:
       properties:
         plugin:
           type: string
-          enum: [pool, index]
+          enum: [pool, index, boat, modal]
         version:
           type: integer
           const: 1
@@ -11031,12 +11037,34 @@ components:
             maxProperties: 0
         not:
           required: [evaluation_templates]
+      - properties:
+          plugin:
+            const: boat
+          limits:
+            required: [spend_micros, boat_machine_seconds]
+            propertyNames:
+              enum: [spend_micros, boat_machine_seconds, sandboxes, calls]
+          selection:
+            maxProperties: 0
+        not:
+          required: [evaluation_templates]
+      - properties:
+          plugin:
+            const: modal
+          limits:
+            required: [spend_micros, modal_sandbox_seconds]
+            propertyNames:
+              enum: [spend_micros, modal_sandbox_seconds, sandboxes, calls]
+          selection:
+            maxProperties: 0
+        not:
+          required: [evaluation_templates]
     OwnerResourceLimits:
       type: object
       minProperties: 1
-      maxProperties: 3
+      maxProperties: 4
       propertyNames:
-        enum: [spend_micros, rollouts, index_searches, calls]
+        enum: [spend_micros, rollouts, index_searches, boat_machine_seconds, modal_sandbox_seconds, sandboxes, calls]
       additionalProperties:
         type: integer
         minimum: 0
@@ -11803,6 +11831,24 @@ components:
             x-synth-event-kind: research.correction_recorded
           - $ref: '#/components/schemas/ResearchLogEventPayload'
             x-synth-event-kind: research.log_appended
+          - $ref: '#/components/schemas/SandboxServiceReadyPayload'
+            x-synth-event-kind: sandbox_service.ready
+          - $ref: '#/components/schemas/SandboxServiceRefusedPayload'
+            x-synth-event-kind: sandbox_service.refused
+          - $ref: '#/components/schemas/SandboxServiceInvokedPayload'
+            x-synth-event-kind: sandbox_service.invoked
+          - $ref: '#/components/schemas/SandboxServiceRevokedPayload'
+            x-synth-event-kind: sandbox_service.revoked
+          - $ref: '#/components/schemas/SandboxServiceTornDownPayload'
+            x-synth-event-kind: sandbox_service.torn_down
+          - $ref: '#/components/schemas/ColdScorerReadyPayload'
+            x-synth-event-kind: cold_scorer.ready
+          - $ref: '#/components/schemas/ColdScorerRefusedPayload'
+            x-synth-event-kind: cold_scorer.refused
+          - $ref: '#/components/schemas/TrialChildReadyPayload'
+            x-synth-event-kind: trial_child.ready
+          - $ref: '#/components/schemas/TrialChildRefusedPayload'
+            x-synth-event-kind: trial_child.refused
           - type: 'null'
     RunGuidance:
       type: object
@@ -12945,6 +12991,53 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RunSandbox'
+        resources:
+          $ref: '#/components/schemas/DirectSandboxPage'
+    DirectSandboxPage:
+      type: object
+      description: Retained Core custody for direct sandboxes, independent of the actor execution sandbox teardown summary.
+      required: [items, truncated]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DirectSandbox'
+        truncated:
+          type: boolean
+        next_after:
+          type: string
+          pattern: '^sbxr_[0-9a-f]{64}$'
+    DirectSandbox:
+      type: object
+      required: [resource_id, provider, owner_actor_id, scope, phase, offer_id]
+      properties:
+        resource_id:
+          type: string
+          pattern: '^sbxr_[0-9a-f]{64}$'
+        provider:
+          type: string
+          enum: [boat, modal]
+        owner_actor_id:
+          type: string
+        scope:
+          type: string
+          enum: [actor, run]
+        phase:
+          type: string
+          description: Last retained custody phase. It does not establish current provider readiness.
+          enum: [creating, ready, settling, deleting, destroyed, create_refused, unknown]
+        offer_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        refusal:
+          type: string
+          description: Retained refusal code, when available.
     PrivateServiceCustodyPhase:
       type: string
       enum:
@@ -13947,6 +14040,29 @@ components:
           $ref: '#/components/schemas/RunReward'
         timings:
           $ref: '#/components/schemas/RunTimings'
+    RunUsageAuthority:
+      type: string
+      enum: [settled, provisional_ingested, unknown]
+    RunUsageCoverage:
+      type: string
+      enum: [known, lagging_in_flight, partial, unknown]
+    RunAllocationUsageInterval:
+      type: object
+      additionalProperties: false
+      required: [model_time_ms, token_scope]
+      properties:
+        first_observed_at:
+          type: string
+          format: date-time
+        last_observed_at:
+          type: string
+          format: date-time
+        model_time_ms:
+          type: integer
+          minimum: 0
+        token_scope:
+          type: string
+          enum: [input_includes_cached_output_includes_reasoning]
     RunAllocation:
       type: object
       additionalProperties: false
@@ -13961,6 +14077,13 @@ components:
           type: boolean
         runtime_inference:
           $ref: '#/components/schemas/RunAllocationInferenceStatus'
+        usage_authority:
+          $ref: '#/components/schemas/RunUsageAuthority'
+        usage_coverage:
+          $ref: '#/components/schemas/RunUsageCoverage'
+        settled_as_of:
+          type: string
+          format: date-time
         actors:
           type: array
           items:
@@ -14053,6 +14176,15 @@ components:
           minimum: 0
         usage:
           $ref: '#/components/schemas/RunUsage'
+        usage_authority:
+          $ref: '#/components/schemas/RunUsageAuthority'
+        usage_coverage:
+          $ref: '#/components/schemas/RunUsageCoverage'
+        settled_as_of:
+          type: string
+          format: date-time
+        usage_interval:
+          $ref: '#/components/schemas/RunAllocationUsageInterval'
         compute_metering:
           type: string
           enum: [not_metered, pending, metered]
@@ -17698,6 +17830,345 @@ components:
       - correction_of
       - artifact_ids
 
+    SandboxServiceReadyPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `sandbox_service.ready`.
+      properties:
+        service_id:
+          type: string
+          pattern: ^svcr_[0-9a-f]{64}$
+        resource_id:
+          type: string
+          pattern: ^sbxr_[0-9a-f]{64}$
+        provider:
+          type: string
+          minLength: 1
+        owner_actor_id:
+          type: string
+          minLength: 1
+        service_name:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{0,62}$
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        unlocked_task_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+      - service_id
+      - resource_id
+      - provider
+      - owner_actor_id
+      - service_name
+      - port
+      - created_at
+      - expires_at
+
+    SandboxServiceRefusedPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `sandbox_service.refused`.
+      properties:
+        operation:
+          type: string
+          minLength: 1
+        service_id:
+          type: string
+          pattern: ^svcr_[0-9a-f]{64}$
+        resource_id:
+          type: string
+          pattern: ^sbxr_[0-9a-f]{64}$
+        invocation_id:
+          type: string
+          pattern: ^svci_[0-9a-f]{64}$
+        actor_id:
+          type: string
+          minLength: 1
+        refusal_code:
+          type: string
+          pattern: ^[a-z0-9_.:-]{1,128}$
+        blocked_task_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        refused_at:
+          type: string
+          format: date-time
+      required:
+      - operation
+      - actor_id
+      - refusal_code
+      - refused_at
+
+    SandboxServiceInvokedPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `sandbox_service.invoked`.
+      properties:
+        service_id:
+          type: string
+          pattern: ^svcr_[0-9a-f]{64}$
+        invocation_id:
+          type: string
+          pattern: ^svci_[0-9a-f]{64}$
+        caller_actor_id:
+          type: string
+          minLength: 1
+        state:
+          type: string
+          enum: [completed, refused]
+        result_ref:
+          type: string
+          pattern: ^svrr_[0-9a-f]{64}$
+        refusal_code:
+          type: string
+          pattern: ^[a-z0-9_.:-]{1,128}$
+        admitted_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+      required:
+      - service_id
+      - invocation_id
+      - caller_actor_id
+      - state
+      - admitted_at
+      - finished_at
+
+    SandboxServiceRevokedPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `sandbox_service.revoked`.
+      properties:
+        service_id:
+          type: string
+          pattern: ^svcr_[0-9a-f]{64}$
+        resource_id:
+          type: string
+          pattern: ^sbxr_[0-9a-f]{64}$
+        owner_actor_id:
+          type: string
+          minLength: 1
+        service_name:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{0,62}$
+        revoked_at:
+          type: string
+          format: date-time
+      required:
+      - service_id
+      - resource_id
+      - owner_actor_id
+      - service_name
+      - revoked_at
+
+    SandboxServiceTornDownPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `sandbox_service.torn_down`.
+      properties:
+        service_id:
+          type: string
+          pattern: ^svcr_[0-9a-f]{64}$
+        resource_id:
+          type: string
+          pattern: ^sbxr_[0-9a-f]{64}$
+        owner_actor_id:
+          type: string
+          minLength: 1
+        service_name:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{0,62}$
+        provider:
+          type: string
+          minLength: 1
+        provider_absent:
+          type: boolean
+        settled:
+          type: boolean
+        torn_down_at:
+          type: string
+          format: date-time
+      required:
+      - service_id
+      - resource_id
+      - owner_actor_id
+      - service_name
+      - provider
+      - provider_absent
+      - settled
+      - torn_down_at
+
+    ColdScorerReadyPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `cold_scorer.ready`.
+      properties:
+        deployment_id:
+          type: string
+          minLength: 1
+        pool_id:
+          type: string
+          minLength: 1
+        task_id:
+          type: string
+          minLength: 1
+        deployment_revision:
+          type: string
+          minLength: 1
+        build_digest:
+          type: string
+          minLength: 1
+        package_digest:
+          type: string
+          minLength: 1
+        scoring_option_id:
+          type: string
+          minLength: 1
+        ready_at:
+          type: string
+          format: date-time
+        unlocked_task_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+      - deployment_id
+      - pool_id
+      - task_id
+      - deployment_revision
+      - build_digest
+      - package_digest
+      - ready_at
+
+    ColdScorerRefusedPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `cold_scorer.refused`.
+      properties:
+        deployment_id:
+          type: string
+          minLength: 1
+        pool_id:
+          type: string
+          minLength: 1
+        task_id:
+          type: string
+          minLength: 1
+        refusal_code:
+          type: string
+          pattern: ^[a-z0-9_.:-]{1,128}$
+        stage:
+          type: string
+          minLength: 1
+        cause:
+          type: string
+        blocked_task_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        refused_at:
+          type: string
+          format: date-time
+      required:
+      - pool_id
+      - task_id
+      - refusal_code
+      - stage
+      - refused_at
+
+    TrialChildReadyPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `trial_child.ready`.
+      properties:
+        child_exec_id:
+          type: string
+          pattern: ^tce_[0-9a-f]{64}$
+        parent_trial_id:
+          type: string
+          minLength: 1
+        experiment_id:
+          type: string
+          minLength: 1
+        arm:
+          type: string
+          enum: [baseline, candidate]
+        start_receipt_id:
+          type: string
+          minLength: 1
+        started_at:
+          type: string
+          format: date-time
+        unlocked_task_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+      - child_exec_id
+      - parent_trial_id
+      - experiment_id
+      - arm
+      - start_receipt_id
+      - started_at
+
+    TrialChildRefusedPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `trial_child.refused`.
+      properties:
+        child_exec_id:
+          type: string
+          pattern: ^tce_[0-9a-f]{64}$
+        parent_trial_id:
+          type: string
+          minLength: 1
+        experiment_id:
+          type: string
+          minLength: 1
+        arm:
+          type: string
+          enum: [baseline, candidate]
+        terminal_state:
+          type: string
+          minLength: 1
+        refusal_code:
+          type: string
+          pattern: ^[a-z0-9_.:-]{1,128}$
+        blocked_task_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        refused_at:
+          type: string
+          format: date-time
+      required:
+      - child_exec_id
+      - parent_trial_id
+      - experiment_id
+      - arm
+      - terminal_state
+      - refusal_code
+      - refused_at
+
     NotebookSummary:
       type: object
       additionalProperties: false
@@ -19102,8 +19573,6 @@ components:
         resolved_image_digest:
           type: string
           pattern: ^sha256:[0-9a-f]{64}$
-        modal_image_id:
-          type: string
         size_bytes:
           type: integer
           minimum: 0

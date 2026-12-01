@@ -462,7 +462,7 @@ class AsyncVolumes:
         if share_scope is not None:
             body["share_scope"] = VolumeShareScope(share_scope).value
         if files is not None:
-            body["files"] = [f.model_dump(mode="json") for f in files]
+            body["files"] = [f.model_dump(mode="json", exclude_none=True) for f in files]
         return await self._transport.request(
             "createSandboxVolumeSnapshot",
             SandboxVolumeSnapshot,

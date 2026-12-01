@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import posixpath
 import re
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
@@ -35,6 +36,21 @@ __all__ = ["BundleMount", "Image", "Volume", "VolumeMount"]
 _SHA256_REF_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _VOL_ID_RE = re.compile(r"^vol_[a-z0-9]{20,64}$")
+_MOUNT_PATH_RE = re.compile(r"^/[A-Za-z0-9._/@-]+(?:/[A-Za-z0-9._/@-]+)*$")
+_FORBIDDEN_MOUNT_PREFIXES = (
+    "/proc",
+    "/sys",
+    "/dev",
+    "/etc",
+    "/bin",
+    "/sbin",
+    "/lib",
+    "/lib64",
+    "/usr",
+    "/var/run",
+    "/tmp/synth-jobs",  # noqa: S108 -- denylisted container mount prefix matching Core
+    "/var/lib/synth-workspaces",
+)
 
 
 def _split_image_digest(ref: str) -> tuple[str, str]:
@@ -47,18 +63,49 @@ def _split_image_digest(ref: str) -> tuple[str, str]:
     return base, digest
 
 
-def _has_latest_tag(base_no_digest: str) -> bool:
+def _ref_tag(base_no_digest: str) -> str:
     last_colon = base_no_digest.rfind(":")
     last_slash = base_no_digest.rfind("/")
     if last_colon <= last_slash:
-        return False
-    return base_no_digest[last_colon + 1 :] == "latest"
+        return ""
+    return base_no_digest[last_colon + 1 :]
+
+
+def _resolve_ref_and_digest(
+    ref: str,
+    digest_override: str | None,
+    *,
+    digest_label: str,
+    require_pin: bool,
+    reject_untagged: bool,
+) -> str:
+    base_no_digest, ref_digest = _split_image_digest(ref)
+    resolved_digest = _opt_strip(digest_override)
+    if resolved_digest and not _SHA256_REF_RE.fullmatch(resolved_digest):
+        raise ValueError(f"{digest_label} must match sha256:<64 hex>")
+    if ref_digest and resolved_digest and ref_digest != resolved_digest:
+        raise ValueError(f"{digest_label} conflicts with @sha256 digest in ref")
+    effective_digest = ref_digest or resolved_digest
+    tag = _ref_tag(base_no_digest)
+    if not effective_digest and (require_pin or tag == "latest" or (reject_untagged and tag == "")):
+        if reject_untagged:
+            raise ValueError("registry_ref requires immutable @sha256 digest or expected_digest")
+        raise ValueError("immutable @sha256 digest required when pinning or using :latest")
+    return effective_digest
 
 
 def _validate_mount_path(path: str) -> str:
-    cleaned = path.strip()
-    if not cleaned.startswith("/") or cleaned == "/" or ".." in cleaned.split("/"):
+    trimmed = path.strip()
+    if not trimmed or ".." in trimmed or "\x00" in trimmed or not trimmed.startswith("/"):
         raise ValueError(f"invalid container mount_path: {path!r}")
+    cleaned = posixpath.normpath(re.sub(r"/+", "/", trimmed))
+    if cleaned == "/" or len(cleaned) > 256 or not _MOUNT_PATH_RE.fullmatch(cleaned):
+        raise ValueError(f"invalid container mount_path: {path!r}")
+    if any(
+        cleaned == reserved or cleaned.startswith(reserved + "/")
+        for reserved in _FORBIDDEN_MOUNT_PREFIXES
+    ):
+        raise ValueError(f"forbidden container mount_path: {cleaned!r}")
     return cleaned
 
 
@@ -74,7 +121,7 @@ class BundleMount:
     manifest_digest: str = ""
 
     def __post_init__(self) -> None:
-        _validate_mount_path(self.mount_path)
+        object.__setattr__(self, "mount_path", _validate_mount_path(self.mount_path))
         if not self.read_only:
             raise ValueError("BundleMount is immutable and must have read_only=True")
         if self.manifest_digest and not _HEX64_RE.fullmatch(self.manifest_digest):
@@ -164,7 +211,7 @@ class VolumeMount:
     def __post_init__(self) -> None:
         if not _VOL_ID_RE.fullmatch(self.volume_id):
             raise ValueError(f"invalid volume_id: {self.volume_id!r}")
-        _validate_mount_path(self.mount_path)
+        object.__setattr__(self, "mount_path", _validate_mount_path(self.mount_path))
 
     def to_mount_dict(self) -> dict[str, JsonValue]:
         """Serialize this mount attachment for sandbox launch requests."""
@@ -221,6 +268,7 @@ class Volume:
         bucket_credential_id: str | None = None,
         oidc_auth_role_arn: str | None = None,
         expires_at: str | None = None,
+        operation_id: str | None = None,
         idempotency_key: str | None = None,
     ) -> Volume:
         """Create or idempotently reuse a persistent or BYO-bucket sandbox volume."""
@@ -237,6 +285,7 @@ class Volume:
             bucket_credential_id=bucket_credential_id,
             oidc_auth_role_arn=oidc_auth_role_arn,
             expires_at=expires_at,
+            operation_id=operation_id,
             idempotency_key=idempotency_key,
         )
         return cls.from_record(record)
@@ -258,6 +307,7 @@ class Volume:
         require_digest: bool | None = None,
         share_scope: VolumeShareScope | str | None = None,
         files: Sequence[VolumeSnapshotFileInput] | None = None,
+        operation_id: str | None = None,
         idempotency_key: str | None = None,
     ) -> SandboxVolumeSnapshot:
         """Persist an immutable Artifact Platform snapshot of this volume."""
@@ -268,6 +318,7 @@ class Volume:
             require_digest=require_digest,
             share_scope=share_scope,
             files=files,
+            operation_id=operation_id,
             idempotency_key=idempotency_key,
         )
 
@@ -309,15 +360,13 @@ class Image:
         trimmed = ref.strip()
         if not trimmed:
             raise ValueError("base image ref must not be empty")
-        base_no_digest, ref_digest = _split_image_digest(trimmed)
-        resolved_digest = _opt_strip(base_image_digest)
-        if resolved_digest and not _SHA256_REF_RE.fullmatch(resolved_digest):
-            raise ValueError("base_image_digest must match sha256:<64 hex>")
-        if ref_digest and resolved_digest and ref_digest != resolved_digest:
-            raise ValueError("base_image_digest conflicts with @sha256 digest in ref")
-        effective_digest = ref_digest or resolved_digest
-        if (require_immutable_pin or _has_latest_tag(base_no_digest)) and not effective_digest:
-            raise ValueError("immutable @sha256 digest required when pinning or using :latest")
+        effective_digest = _resolve_ref_and_digest(
+            trimmed,
+            base_image_digest,
+            digest_label="base_image_digest",
+            require_pin=require_immutable_pin,
+            reject_untagged=False,
+        )
         clean_name = _opt_strip(name) or None
         return cls(
             definition_kind=ImageDefinitionKind.LAYERS,
@@ -345,15 +394,13 @@ class Image:
         trimmed = ref.strip()
         if not trimmed:
             raise ValueError("registry image ref must not be empty")
-        base_no_digest, ref_digest = _split_image_digest(trimmed)
-        resolved_digest = _opt_strip(expected_digest)
-        if resolved_digest and not _SHA256_REF_RE.fullmatch(resolved_digest):
-            raise ValueError("expected_digest must match sha256:<64 hex>")
-        if ref_digest and resolved_digest and ref_digest != resolved_digest:
-            raise ValueError("expected_digest conflicts with @sha256 digest in ref")
-        effective_digest = ref_digest or resolved_digest
-        if (require_immutable_pin or _has_latest_tag(base_no_digest)) and not effective_digest:
-            raise ValueError("registry_ref requires immutable @sha256 digest or expected_digest")
+        effective_digest = _resolve_ref_and_digest(
+            trimmed,
+            expected_digest,
+            digest_label="expected_digest",
+            require_pin=require_immutable_pin,
+            reject_untagged=True,
+        )
         clean_name = _opt_strip(name) or None
         return cls(
             definition_kind=ImageDefinitionKind.REGISTRY_REF,
@@ -379,11 +426,32 @@ class Image:
         build_args: Mapping[str, str] | None = None,
         platform: ImagePlatform | str = ImagePlatform.LINUX_AMD64,
         name: str | None = None,
+        require_immutable_pin: bool = False,
     ) -> Image:
         """Build a private image from an Artifact Platform Dockerfile source publication."""
+        clean_pub = publication_id.strip()
+        if not clean_pub:
+            raise ValueError("source publication_id must not be empty")
         clean_digest = manifest_digest.strip()
         if not _HEX64_RE.fullmatch(clean_digest):
             raise ValueError("source manifest_digest must be a 64-character hex digest")
+        clean_df = dockerfile_path.strip() or "Dockerfile"
+        if clean_df.startswith("/") or ".." in clean_df or len(clean_df) > 256:
+            raise ValueError(f"invalid dockerfile_path: {dockerfile_path!r}")
+        clean_base = _opt_strip(base_image_ref)
+        resolved_digest = _opt_strip(base_image_digest)
+        if clean_base:
+            effective_digest = _resolve_ref_and_digest(
+                clean_base,
+                resolved_digest or None,
+                digest_label="base_image_digest",
+                require_pin=require_immutable_pin,
+                reject_untagged=False,
+            )
+        else:
+            if resolved_digest and not _SHA256_REF_RE.fullmatch(resolved_digest):
+                raise ValueError("base_image_digest must match sha256:<64 hex>")
+            effective_digest = resolved_digest
         args_tuple = tuple(sorted((str(k), str(v)) for k, v in (build_args or {}).items()))
         clean_name = _opt_strip(name) or None
         return cls(
@@ -391,13 +459,14 @@ class Image:
             platform=ImagePlatform(platform),
             visibility=ImageVisibility.PRIVATE,
             name=clean_name,
-            base_image_ref=_opt_strip(base_image_ref),
-            base_image_digest=_opt_strip(base_image_digest),
+            base_image_ref=clean_base,
+            base_image_digest=effective_digest,
             registry_credential_id=_opt_strip(credential_id),
-            source_publication_id=publication_id.strip(),
+            source_publication_id=clean_pub,
             source_manifest_digest=clean_digest,
-            dockerfile_path=dockerfile_path.strip() or "Dockerfile",
+            dockerfile_path=clean_df,
             build_args=args_tuple,
+            require_immutable_pin=True if require_immutable_pin else None,
         )
 
     def _append_layer(self, layer: ImageLayer) -> Image:
@@ -469,7 +538,10 @@ class Image:
 
     def with_name(self, name: str) -> Image:
         """Return a new `Image` assigned `name`."""
-        return replace(self, name=name.strip())
+        cleaned = name.strip()
+        if not cleaned:
+            raise ValueError("image name must not be empty")
+        return replace(self, name=cleaned)
 
     def with_platform(self, platform: ImagePlatform | str) -> Image:
         """Return a new `Image` targeting `platform` (`linux/amd64` or `linux/arm64`)."""

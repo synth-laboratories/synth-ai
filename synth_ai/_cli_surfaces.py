@@ -197,7 +197,7 @@ async def _execute_inspect(client: AsyncSynthClient, args: argparse.Namespace) -
         case "configuration":
             return await client.swarms.configuration(args.run_id)
         case "sandboxes":
-            return await client.swarms.sandboxes(args.run_id)
+            return await client.swarms.sandboxes(args.run_id, resource_after=args.resource_after)
         case "services":
             return await client.swarms.services(
                 args.run_id, resource_after=args.resource_after, limit=args.limit
