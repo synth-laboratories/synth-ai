@@ -1,4 +1,4 @@
 repository = "https://github.com/synth-laboratories/synth-backend"
 path = "contracts/public/file-limits.json"
-commit = "af91b0e8b0777235d9f8b64f19f119a3db9fef05"
+commit = "a1c7e6c1a471c779dc912c32def4861e2eb807b6"
 sha256 = "7da6e162ff3d3faf0cd6f6ea85acaf1d6b0c61dadd2c632af5c8a50910405129"

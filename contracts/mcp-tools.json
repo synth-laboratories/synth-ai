@@ -3299,7 +3299,7 @@
     },
     {
       "access": "scoped",
-      "description": "List complete revision-aware objectives for a run from Orchestra's retained ledger.",
+      "description": "List complete revision-aware objectives for a run from the run's retained objective ledger.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

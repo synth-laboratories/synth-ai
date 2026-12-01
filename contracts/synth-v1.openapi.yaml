@@ -5906,7 +5906,7 @@ paths:
       x-synth-retry: "safe_read"
       x-synth-idempotency: "safe_read"
       x-synth-idempotency-key: false
-      summary: List complete revision-aware objectives for a run from Orchestra's retained ledger.
+      summary: List complete revision-aware objectives for a run from the run's retained objective ledger.
       description: Returns complete uncompacted objective definitions, guidance coverage and waiver state, claims, independent verdicts, customer-safe evidence references, and answer export status.
       x-synth-status: implemented
       x-synth-owner: SYN-6108
@@ -5945,7 +5945,7 @@ paths:
       x-synth-idempotency: "safe_read"
       x-synth-idempotency-key: false
       summary: Get one revision-aware objective record, verdict history, and bounded event history.
-      description: Reads the complete uncompacted objective record, answer export provenance, independent verdict history, and bounded append-only revision history from Orchestra's retained ledger.
+      description: Reads the complete uncompacted objective record, answer export provenance, independent verdict history, and bounded append-only revision history from the run's retained objective ledger.
       x-synth-status: implemented
       x-synth-owner: SYN-6108
       x-synth-mcp-name: swarms_run_objective_get

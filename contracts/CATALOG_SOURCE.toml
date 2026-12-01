@@ -1,5 +1,5 @@
 repository = "https://github.com/synth-laboratories/synth-backend"
-commit = "af91b0e8b0777235d9f8b64f19f119a3db9fef05"
+commit = "a1c7e6c1a471c779dc912c32def4861e2eb807b6"
 
 [files.billing_plans]
 path = "contracts/catalog/billing_plans.json"
