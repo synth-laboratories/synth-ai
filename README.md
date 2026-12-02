@@ -97,6 +97,13 @@ Deep `start`/`get`/`result`/`wait`/`cancel`, and exact-source `contents`. Every 
 sends an Idempotency-Key; when you omit one the SDK mints a UUID and returns it as
 `IndexKeyed.idempotency_key`, so resending with that key replays a lost reply. Money
 is a decimal string, and a Deep `insufficient_evidence` result has `answer` None.
+Each Fast highlight is an `IndexHighlight` whose `extent` (`IndexHighlightExtent`)
+is `whole_chunk`, `window` (a bounded window inside a longer chunk: read the rest with
+`contents`) or `unrecorded` (stored before extents were reported). A completed Deep
+result carries `review_state`: `result` raises `IndexResultReviewPendingError` (a
+not-ready refusal `wait` polls through) until the Monitor delivery review decides, then
+answers or raises `IndexResultWithheldError` / `IndexResultReviewUnavailableError`.
+An unknown `extent` or `review_state` raises `ResponseContractError`; nothing is dropped.
 Keys need `index:read` (capabilities, status, result) and `index:search` (Fast, Deep,
 cancel, contents); default-minted keys carry neither, so mint with
 `scopes=[..., *synth_ai.INDEX_SCOPES]`. Direct Index charges appear in usage as
@@ -111,6 +118,9 @@ with SynthClient() as client:
     fast = client.index.search("contrastive loss ablation", result_count=5)
     deep = client.index.start("Does section 4 support the claim?", maximum_charge="0.50")
     result = client.index.wait(deep.value.search_id)
+    for hit in fast.value.result.hits:
+        for highlight in hit.highlights:
+            print(hit.rank, highlight.extent, highlight.text)
 ```
 
 Since 0.31.0, the SDK uses strict, frozen records, named nested models, and enum values.

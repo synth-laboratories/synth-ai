@@ -107,7 +107,8 @@ INDEX_TOOLS: tuple[ToolDefinition, ...] = (
     _tool(
         "index_search",
         "searchIndex",
-        "Run a keyed ranked-only Fast search (exact references, no synthesized answer).",
+        "Run a keyed ranked-only Fast search (exact references, no synthesized answer); "
+        "each highlight names its extent: whole_chunk, window or unrecorded.",
         dict(_QUERY),
         ["query"],
     ),
@@ -132,7 +133,8 @@ INDEX_TOOLS: tuple[ToolDefinition, ...] = (
     _tool(
         "index_search_result",
         "getIndexSearchResult",
-        "Read the immutable terminal result of a completed search.",
+        "Read the immutable terminal result of a completed search; a Deep result under "
+        "Monitor review refuses index_result_review_pending until its review_state decides.",
         {"search_id": _SEARCH_ID},
         ["search_id"],
     ),

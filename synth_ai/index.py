@@ -1,7 +1,15 @@
 """Typed client for Synth Index search (`synth-index-search-v1`, SYN-6214).
 
 Fast search (`search`) is synchronous and ranked-only: hits carry exact
-`ctr_`/`rev_` references and byte-offset highlights, never a synthesized answer.
+`ctr_`/`rev_` references and bounded byte-offset highlights, never a synthesized
+answer. Each `IndexHighlight` names its `extent` (`IndexHighlightExtent`):
+`whole_chunk` (the entire indexed chunk), `window` (a bounded window inside a
+longer chunk; read the rest with `contents`) or `unrecorded` (stored before
+extents were reported). A completed Deep result carries `review_state`
+(`IndexSearchStatusReviewState`): `result` raises the typed
+`IndexResultReviewPendingError` while the Monitor delivery review runs, then
+answers, or raises `IndexResultWithheldError` / `IndexResultReviewUnavailableError`.
+An unknown `extent` or `review_state` is a `ResponseContractError`, never dropped.
 Deep search is asynchronous: `start` admits it, `get` observes it, `result`
 reads the immutable terminal result, `wait` polls the result honoring the
 server's Retry-After, and `cancel` requests cancellation. `contents` reads an
@@ -35,12 +43,16 @@ from ._generated.models import (
     IndexFastMatched,
     IndexFastNoMatch,
     IndexFastSearchResult,
+    IndexHighlight,
+    IndexHighlightExtent,
     IndexHit,
     IndexReceipt,
     IndexReference,
     IndexSearchRequest,
     IndexSearchResult,
+    IndexSearchResultReviewState,
     IndexSearchStatus,
+    IndexSearchStatusReviewState,
     Money,
     Scope,
 )
@@ -68,12 +80,16 @@ __all__ = [
     "IndexFastMatched",
     "IndexFastNoMatch",
     "IndexFastSearchResult",
+    "IndexHighlight",
+    "IndexHighlightExtent",
     "IndexHit",
     "IndexKeyed",
     "IndexReceipt",
     "IndexReference",
     "IndexSearchResult",
+    "IndexSearchResultReviewState",
     "IndexSearchStatus",
+    "IndexSearchStatusReviewState",
 ]
 
 INDEX_SCOPES: tuple[Scope, ...] = (Scope.INDEX_READ, Scope.INDEX_SEARCH)
