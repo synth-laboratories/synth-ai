@@ -1209,7 +1209,7 @@ GATED_OPERATIONS: dict[str, Operation] = {
         path="/v1/index/capabilities",
         response_model="IndexCapabilities",
         retry="safe_read",
-        scope="index:search",
+        scope="index:read",
     ),
     "getIndexSearch": _operation(
         idempotency="safe_read",
@@ -1218,7 +1218,7 @@ GATED_OPERATIONS: dict[str, Operation] = {
         path_params=["search_id"],
         response_model="IndexSearchStatus",
         retry="safe_read",
-        scope="index:search",
+        scope="index:read",
     ),
     "getIndexSearchResult": _operation(
         idempotency="safe_read",
@@ -1227,7 +1227,7 @@ GATED_OPERATIONS: dict[str, Operation] = {
         path_params=["search_id"],
         response_model="IndexSearchResult",
         retry="safe_read",
-        scope="index:search",
+        scope="index:read",
     ),
     "readIndexContents": _operation(
         idempotency="domain_key",

@@ -3335,6 +3335,11 @@ paths:
                     input_tokens: 0
                     output_tokens: 0
                     records: 0
+                  index:
+                    charge: {amount: '0.00', currency: USD}
+                    input_tokens: 0
+                    output_tokens: 0
+                    records: 0
                   unattributed:
                     charge: {amount: '0.00', currency: USD}
                     input_tokens: 0
@@ -5762,7 +5767,7 @@ paths:
       - index
       operationId: getIndexCapabilities
       x-synth-mcp-name: index_capabilities
-      x-synth-scope: index:search
+      x-synth-scope: index:read
       x-synth-retry: safe_read
       x-synth-idempotency: safe_read
       x-synth-idempotency-key: false
@@ -5995,6 +6000,8 @@ paths:
           $ref: '#/components/responses/IndexInvalidRequest'
         '429':
           $ref: '#/components/responses/IndexQuotaExceeded'
+        '503':
+          $ref: '#/components/responses/IndexDeepCapacityRefused'
         default:
           $ref: '#/components/responses/Problem'
       requestBody:
@@ -6009,7 +6016,7 @@ paths:
       - index
       operationId: getIndexSearch
       x-synth-mcp-name: index_search_get
-      x-synth-scope: index:search
+      x-synth-scope: index:read
       x-synth-retry: safe_read
       x-synth-idempotency: safe_read
       x-synth-idempotency-key: false
@@ -6069,7 +6076,7 @@ paths:
       - index
       operationId: getIndexSearchResult
       x-synth-mcp-name: index_search_result
-      x-synth-scope: index:search
+      x-synth-scope: index:read
       x-synth-retry: safe_read
       x-synth-idempotency: safe_read
       x-synth-idempotency-key: false
@@ -6249,8 +6256,12 @@ paths:
           $ref: '#/components/responses/Problem'
         '403':
           $ref: '#/components/responses/IndexScopeMissing'
+        '404':
+          $ref: '#/components/responses/IndexSourceNotFound'
         '409':
           $ref: '#/components/responses/IndexIdempotencyConflict'
+        '410':
+          $ref: '#/components/responses/IndexSourceSuperseded'
         '422':
           $ref: '#/components/responses/IndexInvalidRequest'
         '429':
@@ -9788,16 +9799,16 @@ components:
             stage: public_index_search
             outcome: not_accepted
     IndexScopeMissing:
-      description: the credential lacks index:search
+      description: the credential lacks the route's Index scope (index:read for capabilities, status and result; index:search for Fast, Deep, cancel and contents). Neither scope implies the other.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
           example:
             type: https://docs.usesynth.ai/errors/index_scope_missing
-            title: the credential lacks index:search
+            title: Forbidden
             status: 403
-            detail: the credential lacks index:search
+            detail: This credential does not grant index:search. Mint a key or re-consent with it.
             instance: urn:request:example
             code: index_scope_missing
             service: synth-backend
@@ -9870,6 +9881,38 @@ components:
             service: synth-backend
             stage: public_index_search
             outcome: not_accepted
+    IndexSourceNotFound:
+      description: no readable revision in the caller's scope; absent, withdrawn and foreign revisions answer the same
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_source_not_found
+            title: no readable revision in the caller's scope; absent, withdrawn and foreign revisions answer the same
+            status: 404
+            detail: no readable revision in the caller's scope; absent, withdrawn and foreign revisions answer the same
+            instance: urn:request:example
+            code: index_source_not_found
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+    IndexSourceSuperseded:
+      description: the public revision is superseded by a newer revision and its exact contents are no longer readable; the read is not charged
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_source_superseded
+            title: the public revision is superseded by a newer revision and its exact contents are no longer readable; the read is not charged
+            status: 410
+            detail: the public revision is superseded by a newer revision and its exact contents are no longer readable; the read is not charged
+            instance: urn:request:example
+            code: index_source_superseded
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
     IndexInvalidRequest:
       description: the request does not match the closed request schema or bounds
       content:
@@ -9904,6 +9947,28 @@ components:
             outcome: not_accepted
             operation_class: fast
             rate_window: minute
+            retryable: true
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+    IndexDeepCapacityRefused:
+      description: new Deep searches are paused (index_deep_paused) or platform Deep capacity is exhausted (index_deep_capacity_exhausted); nothing was admitted, held or charged
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_deep_capacity_exhausted
+            title: platform Deep capacity is exhausted
+            status: 503
+            detail: platform Deep capacity is exhausted; nothing was admitted, held or charged
+            instance: urn:request:example
+            code: index_deep_capacity_exhausted
+            service: synth-backend
+            stage: index_platform_deep
+            outcome: not_accepted
+            operation_class: deep
+            dimension: in_flight
             retryable: true
       headers:
         Retry-After:
@@ -10917,6 +10982,8 @@ components:
       - account:write
       - account:billing:write
       - account:limits:read
+      - index:read
+      - index:search
     ApiKey:
       type: object
       required:
@@ -11044,6 +11111,9 @@ components:
         revision_digest_sha256:
           type: string
           pattern: ^[0-9a-f]{64}$
+        superseded:
+          type: boolean
+          description: Present and true when the Contribution now points at a newer revision. The excerpt is the stored one; exact contents of this revision are no longer readable (index_source_superseded).
     IndexExcerpt:
       description: 'A supporting excerpt: byte offsets into the approved UTF-8 asset, start inclusive, end exclusive.'
       type: object
@@ -11083,6 +11153,9 @@ components:
           minimum: 0
         text:
           type: string
+        superseded:
+          type: boolean
+          description: Present and true when the Contribution now points at a newer revision. The excerpt is the stored one; exact contents of this revision are no longer readable (index_source_superseded).
     IndexCorpus:
       description: Non-sensitive identity of the corpus generation consulted.
       type: object
@@ -13264,6 +13337,24 @@ components:
             x-synth-event-kind: rollout.progress
           - $ref: '#/components/schemas/TargetVisualPayload'
             x-synth-event-kind: target.visual
+          - $ref: '#/components/schemas/InputEventSummaryPayload'
+            x-synth-event-kind: actor.action
+          - $ref: '#/components/schemas/InputEventSummaryPayload'
+            x-synth-event-kind: owner.observation
+          - $ref: '#/components/schemas/InputEventSummaryPayload'
+            x-synth-event-kind: resource.observation
+          - $ref: '#/components/schemas/InputEventSummaryPayload'
+            x-synth-event-kind: timer.fired
+          - $ref: '#/components/schemas/InputEventSummaryPayload'
+            x-synth-event-kind: effect.cancelled
+          - $ref: '#/components/schemas/InputEventSummaryPayload'
+            x-synth-event-kind: paused
+          - $ref: '#/components/schemas/InputEventSummaryPayload'
+            x-synth-event-kind: resumed
+          - $ref: '#/components/schemas/InputEventSummaryPayload'
+            x-synth-event-kind: cancel_requested
+          - $ref: '#/components/schemas/UsageUpdatedPayload'
+            x-synth-event-kind: usage_updated
           - type: 'null'
     RunGuidance:
       type: object
@@ -17186,11 +17277,14 @@ components:
         by_source:
           type: object
           additionalProperties: false
-          required: [runs, sessions, unattributed]
+          required: [runs, sessions, index, unattributed]
           properties:
             runs:
               $ref: '#/components/schemas/UsageTotals'
             sessions:
+              $ref: '#/components/schemas/UsageTotals'
+            index:
+              description: Direct Index API charges (searches and source reads). Index calls made inside a run count under runs.
               $ref: '#/components/schemas/UsageTotals'
             unattributed:
               $ref: '#/components/schemas/UsageTotals'
@@ -17249,6 +17343,28 @@ components:
           format: date-time
         meter:
           $ref: '#/components/schemas/UsageMeter'
+        index:
+          $ref: '#/components/schemas/UsageIndex'
+    UsageIndex:
+      description: >-
+        The Index operation a priced Index record settles. Absent on every other record.
+        A direct API record names its operation and, for a Fast or Deep search, its search;
+        a hosted (Swarms) record names neither and is attributed by the record's run_id.
+      type: object
+      additionalProperties: false
+      required: [class, search_id, operation_id, hosted]
+      properties:
+        class:
+          type: string
+          enum: [fast, deep, source_read]
+        search_id:
+          type: [string, 'null']
+          pattern: ^isr_[A-Za-z0-9_-]{22}$
+        operation_id:
+          type: [string, 'null']
+          pattern: ^iop_[A-Za-z0-9_-]{22}$
+        hosted:
+          type: boolean
     UsageMeter:
       description: What a priced Index call counted. Absent on every other record.
       type: object
@@ -19993,6 +20109,100 @@ components:
       - inline_summary_bytes
       - inline_summary
 
+    InputEventSummaryPayload:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Secret-free allowlisted scalar summary projected from run history for runtime input and control events.
+      properties:
+        actor_id:
+          type: string
+        attempt_id:
+          type: string
+        command_kind:
+          type: string
+        tool:
+          type: string
+        owner:
+          type: string
+        observation_kind:
+          type: string
+        availability:
+          type: string
+        operation_id:
+          type: string
+        dimension:
+          type: string
+        quantity:
+          type: integer
+        outcome:
+          type: string
+        deployment_id:
+          type: string
+        pool_id:
+          type: string
+        rollout_id:
+          type: string
+        status:
+          type: string
+        plugin:
+          type: string
+        role:
+          type: string
+        wait_id:
+          type: string
+        action:
+          type: string
+        cause:
+          type: string
+
+    UsageUpdatedPayload:
+      type: object
+      additionalProperties: false
+      description: Closed typed RunEvent payload for mid-turn spend-percentage and token-threshold usage milestones.
+      required:
+      - dimension
+      - milestone
+      - used
+      - observed_at_ms
+      properties:
+        dimension:
+          type: string
+          minLength: 1
+        milestone:
+          type: string
+          minLength: 1
+        used:
+          type: integer
+          minimum: 0
+        cap:
+          type: integer
+          minimum: 0
+        percent_of_cap:
+          type: integer
+          minimum: 0
+        spend_micros:
+          type: integer
+          minimum: 0
+        tokens:
+          type: integer
+          minimum: 0
+        input_tokens:
+          type: integer
+          minimum: 0
+        cached_input_tokens:
+          type: integer
+          minimum: 0
+        output_tokens:
+          type: integer
+          minimum: 0
+        calls:
+          type: integer
+          minimum: 0
+        observed_at_ms:
+          type: integer
+          minimum: 0
+
     NotebookSummary:
       type: object
       additionalProperties: false
@@ -21799,6 +22009,26 @@ x-synth-scope-registry:
     },
     {
       "name": "swarms:write",
+      "mint": true,
+      "consent": true,
+      "discovery": true,
+      "required": false,
+      "sdk": false,
+      "aliases": [],
+      "challenge": false
+    },
+    {
+      "name": "index:read",
+      "mint": true,
+      "consent": true,
+      "discovery": true,
+      "required": false,
+      "sdk": false,
+      "aliases": [],
+      "challenge": false
+    },
+    {
+      "name": "index:search",
       "mint": true,
       "consent": true,
       "discovery": true,

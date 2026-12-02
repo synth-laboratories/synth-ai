@@ -140,7 +140,9 @@
                     "swarms:write",
                     "account:write",
                     "account:billing:write",
-                    "account:limits:read"
+                    "account:limits:read",
+                    "index:read",
+                    "index:search"
                   ],
                   "type": "string"
                 },
@@ -219,7 +221,9 @@
                     "swarms:write",
                     "account:write",
                     "account:billing:write",
-                    "account:limits:read"
+                    "account:limits:read",
+                    "index:read",
+                    "index:search"
                   ],
                   "type": "string"
                 },

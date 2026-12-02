@@ -1398,6 +1398,8 @@ class Scope(StrEnum):
     ACCOUNT_WRITE = "account:write"
     ACCOUNT_BILLING_WRITE = "account:billing:write"
     ACCOUNT_LIMITS_READ = "account:limits:read"
+    INDEX_READ = "index:read"
+    INDEX_SEARCH = "index:search"
 
 
 class SelectionCandidateState(StrEnum):
@@ -1470,6 +1472,12 @@ class UsageExportState(StrEnum):
     RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"
+
+
+class UsageIndexClass(StrEnum):
+    FAST = "fast"
+    DEEP = "deep"
+    SOURCE_READ = "source_read"
 
 
 class UsageRecordKind(StrEnum):
@@ -2082,6 +2090,7 @@ class IndexExcerpt(WireModel):
     start_byte: Annotated[int, Field(ge=0)]
     end_byte: Annotated[int, Field(ge=0)]
     text: str
+    superseded: bool | None = None
 
 
 class IndexReference(WireModel):
@@ -2096,6 +2105,7 @@ class IndexReference(WireModel):
     contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
     revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
     revision_digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    superseded: bool | None = None
 
 
 class IndexSearchRequest(WireModel):
@@ -2145,6 +2155,37 @@ class InitResearchLogRequest(WireModel):
     notebook_id: str | None = None
     title: str
     summary: str | None = None
+
+
+class InputEventSummaryPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    actor_id: str | None = None
+    attempt_id: str | None = None
+    command_kind: str | None = None
+    tool: str | None = None
+    owner: str | None = None
+    observation_kind: str | None = None
+    availability: str | None = None
+    operation_id: str | None = None
+    dimension: str | None = None
+    quantity: int | None = None
+    outcome: str | None = None
+    deployment_id: str | None = None
+    pool_id: str | None = None
+    rollout_id: str | None = None
+    status: str | None = None
+    plugin: str | None = None
+    role: str | None = None
+    wait_id: str | None = None
+    action: str | None = None
+    cause: str | None = None
 
 
 class InputFile(WireModel):
@@ -4354,6 +4395,23 @@ class UsageExportRequest(WireModel):
     format: Literal["csv"]
 
 
+class UsageIndex(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    class_: Annotated[UsageIndexClass, BeforeValidator(enum_value(UsageIndexClass))] = Field(
+        alias="class"
+    )
+    search_id: Annotated[str, Field(pattern="^isr_[A-Za-z0-9_-]{22}$")] | None
+    operation_id: Annotated[str, Field(pattern="^iop_[A-Za-z0-9_-]{22}$")] | None
+    hosted: bool
+
+
 class UsageMeter(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -4366,6 +4424,29 @@ class UsageMeter(WireModel):
     kind: str
     quantity: int
     unit: str
+
+
+class UsageUpdatedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    dimension: Annotated[str, Field(min_length=1)]
+    milestone: Annotated[str, Field(min_length=1)]
+    used: Annotated[int, Field(ge=0)]
+    cap: Annotated[int, Field(ge=0)] | None = None
+    percent_of_cap: Annotated[int, Field(ge=0)] | None = None
+    spend_micros: Annotated[int, Field(ge=0)] | None = None
+    tokens: Annotated[int, Field(ge=0)] | None = None
+    input_tokens: Annotated[int, Field(ge=0)] | None = None
+    cached_input_tokens: Annotated[int, Field(ge=0)] | None = None
+    output_tokens: Annotated[int, Field(ge=0)] | None = None
+    calls: Annotated[int, Field(ge=0)] | None = None
+    observed_at_ms: Annotated[int, Field(ge=0)]
 
 
 class VolumeSnapshotFileInput(WireModel):
@@ -6718,6 +6799,7 @@ class UsageRecord(WireModel):
     charge: Money
     created_at: str
     meter: UsageMeter | None = None
+    index: UsageIndex | None = None
 
 
 class UsageSummaryPending(WireModel):
@@ -7972,6 +8054,7 @@ class UsageSummaryBySource(WireModel):
     )
     runs: UsageTotals
     sessions: UsageTotals
+    index: UsageTotals
     unattributed: UsageTotals
 
 
@@ -8810,6 +8893,8 @@ class RunEvent(WireModel):
             | TrialChildRefusedPayload
             | RolloutProgressPayload
             | TargetVisualPayload
+            | InputEventSummaryPayload
+            | UsageUpdatedPayload
             | None,
             BeforeValidator(
                 event_payload(
@@ -8857,6 +8942,15 @@ class RunEvent(WireModel):
                         "trial_child.refused": TrialChildRefusedPayload,
                         "rollout.progress": RolloutProgressPayload,
                         "target.visual": TargetVisualPayload,
+                        "actor.action": InputEventSummaryPayload,
+                        "owner.observation": InputEventSummaryPayload,
+                        "resource.observation": InputEventSummaryPayload,
+                        "timer.fired": InputEventSummaryPayload,
+                        "effect.cancelled": InputEventSummaryPayload,
+                        "paused": InputEventSummaryPayload,
+                        "resumed": InputEventSummaryPayload,
+                        "cancel_requested": InputEventSummaryPayload,
+                        "usage_updated": UsageUpdatedPayload,
                     }
                 )
             ),
@@ -9050,6 +9144,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "IndexSearchRequest": IndexSearchRequest,
     "IndexWindowLimits": IndexWindowLimits,
     "InitResearchLogRequest": InitResearchLogRequest,
+    "InputEventSummaryPayload": InputEventSummaryPayload,
     "InputFile": InputFile,
     "LaunchBudget": LaunchBudget,
     "LaunchChoiceExclusion": LaunchChoiceExclusion,
@@ -9174,7 +9269,9 @@ MODELS: dict[str, type[BaseModel]] = {
     "UploadGrant": UploadGrant,
     "UsageExport": UsageExport,
     "UsageExportRequest": UsageExportRequest,
+    "UsageIndex": UsageIndex,
     "UsageMeter": UsageMeter,
+    "UsageUpdatedPayload": UsageUpdatedPayload,
     "VolumeSnapshotFileInput": VolumeSnapshotFileInput,
     "ActorLimitsProgress": ActorLimitsProgress,
     "ApiKey": ApiKey,
