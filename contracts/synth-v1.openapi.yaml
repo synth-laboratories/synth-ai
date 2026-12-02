@@ -5761,6 +5761,7 @@ paths:
       tags:
       - index
       operationId: getIndexCapabilities
+      x-synth-mcp-name: index_capabilities
       x-synth-scope: index:search
       x-synth-retry: safe_read
       x-synth-idempotency: safe_read
@@ -5839,6 +5840,7 @@ paths:
       tags:
       - index
       operationId: searchIndex
+      x-synth-mcp-name: index_search
       x-synth-scope: index:search
       x-synth-retry: deduplicated
       x-synth-idempotency: domain_key
@@ -5931,6 +5933,7 @@ paths:
       tags:
       - index
       operationId: createIndexSearch
+      x-synth-mcp-name: index_search_start
       x-synth-scope: index:search
       x-synth-retry: deduplicated
       x-synth-idempotency: domain_key
@@ -6005,6 +6008,7 @@ paths:
       tags:
       - index
       operationId: getIndexSearch
+      x-synth-mcp-name: index_search_get
       x-synth-scope: index:search
       x-synth-retry: safe_read
       x-synth-idempotency: safe_read
@@ -6064,6 +6068,7 @@ paths:
       tags:
       - index
       operationId: getIndexSearchResult
+      x-synth-mcp-name: index_search_result
       x-synth-scope: index:search
       x-synth-retry: safe_read
       x-synth-idempotency: safe_read
@@ -6136,6 +6141,7 @@ paths:
       tags:
       - index
       operationId: cancelIndexSearch
+      x-synth-mcp-name: index_search_cancel
       x-synth-scope: index:search
       x-synth-retry: deduplicated
       x-synth-idempotency: domain_key
@@ -6202,6 +6208,7 @@ paths:
       tags:
       - index
       operationId: readIndexContents
+      x-synth-mcp-name: index_contents
       x-synth-scope: index:search
       x-synth-retry: deduplicated
       x-synth-idempotency: domain_key
