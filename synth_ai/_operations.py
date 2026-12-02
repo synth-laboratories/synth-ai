@@ -16,6 +16,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from ._generated.models import MODELS, Problem
 from ._generated.operations import GATED_OPERATIONS, OPERATIONS
+from ._pending import PENDING_STATUS, raise_pending
 from ._retry import (
     ADMISSION_RETRY_BUDGET_SECONDS,
     admission_pending,
@@ -304,6 +305,9 @@ class OperationExecutor:
                 error.attempts = progress.attempts
                 error.elapsed_seconds = max(0.0, self.clock() - admission_started)
             raise
+        if response.status_code == PENDING_STATUS and op["pending_model"] is not None:
+            # A declared 202 "not yet" reply is a typed refusal, never the 200 model.
+            raise_pending(operation_id, op["pending_model"], response, headers["X-Request-Id"])
         replayed = response.headers.get("Idempotent-Replayed") == "true"
         if op["binary"]:
             return OperationResult(response.content, replayed)

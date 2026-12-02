@@ -223,7 +223,7 @@ def sdk_model_roots(operations: Mapping[str, JSONObject]) -> set[str]:
     """Public exports, typed runtime imports, and dynamic transport lookups are live."""
     roots: set[str] = set()
     for operation in operations.values():
-        for key in ("request_model", "response_model"):
+        for key in ("request_model", "response_model", "pending_model"):
             if operation.get(key) is not None:
                 roots.add(operation.text(key))
     for path in (ROOT / "synth_ai").rglob("*.py"):

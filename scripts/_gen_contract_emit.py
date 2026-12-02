@@ -47,6 +47,7 @@ def render_operations(
         "binary": False,
         "idempotent": False,
         "nullable_response": False,
+        "pending_model": None,
         "path_params": [],
         "query_params": [],
         "request_model": None,
@@ -72,6 +73,7 @@ class Operation(TypedDict):
     response_model: str | None
     binary: bool
     nullable_response: bool
+    pending_model: str | None
     auth: bool
 
 def _operation(
@@ -79,7 +81,7 @@ def _operation(
     auth: bool = True, binary: bool = False, idempotent: bool = False,
     nullable_response: bool = False, path_params: Sequence[str] = (),
     query_params: Sequence[str] = (), request_model: str | None = None,
-    response_model: str | None = None,
+    response_model: str | None = None, pending_model: str | None = None,
 ) -> Operation:
     return {{
         "auth": auth,
@@ -90,6 +92,7 @@ def _operation(
         "nullable_response": nullable_response,
         "path": path,
         "path_params": list(path_params),
+        "pending_model": pending_model,
         "query_params": list(query_params),
         "request_model": request_model,
         "response_model": response_model,
@@ -154,6 +157,36 @@ def _flatten_schema(
     return merged
 
 
+def _response_view(
+    doc: JSONObject, schemas: dict[str, JSONObject], oid: str, resp: JSONObject
+) -> tuple[str | None, bool, bool]:
+    """Name one 2xx response's model: (model, nullable, binary)."""
+    content = _resolve_ref(doc, resp).object("content", optional=True)
+    if "application/json" not in content:
+        return None, False, bool(content)
+    schema = content.object("application/json").object("schema")
+    nullable = False
+    branches = schema.object_array("oneOf", optional=True)
+    refs = [b for b in branches if "$ref" in b]
+    nulls = [b for b in branches if b.get("type") == "null"]
+    views = [b for b in branches if b.get("type") == "object"]
+    if branches and len(views) == len(branches) >= 2:
+        if not all(
+            oid[0].upper() + oid[1:] + "Response" + str(i) in INLINE_NAMES_FOR_VIEWS
+            for i in range(len(views))
+        ):
+            raise ValueError(oid + ": name every view of its oneOf response")
+    elif branches:
+        if len(refs) != 1 or len(nulls) != 1 or len(branches) != 2:
+            raise ValueError(oid + ": unsupported oneOf response")
+        schema, nullable = refs[0], True
+    result = schema.text("$ref", "").split("/")[-1]
+    if not result:
+        result = oid[0].upper() + oid[1:] + "Response"
+        schemas[result] = schema
+    return result, nullable, False
+
+
 def _collect_operations(
     doc: JSONObject, schemas: dict[str, JSONObject], json_object_cls: type[JSONObject]
 ) -> dict[str, JSONObject]:
@@ -188,37 +221,28 @@ def _collect_operations(
                 if not req:
                     req = oid[0].upper() + oid[1:] + "Request"
                     schemas[req] = body
-            result = None
-            nullable = False
-            binary = False
-            for status, resp in op.objects("responses").items():
-                if not status.startswith("2"):
-                    continue
-                resolved = _resolve_ref(doc, resp)
-                content = resolved.object("content", optional=True)
-                if "application/json" in content:
-                    schema = content.object("application/json").object("schema")
-                    branches = schema.object_array("oneOf", optional=True)
-                    refs = [b for b in branches if "$ref" in b]
-                    nulls = [b for b in branches if b.get("type") == "null"]
-                    views = [b for b in branches if b.get("type") == "object"]
-                    if branches and len(views) == len(branches) >= 2:
-                        if not all(
-                            oid[0].upper() + oid[1:] + "Response" + str(i) in INLINE_NAMES_FOR_VIEWS
-                            for i in range(len(views))
-                        ):
-                            raise ValueError(oid + ": name every view of its oneOf response")
-                    elif branches:
-                        if len(refs) != 1 or len(nulls) != 1 or len(branches) != 2:
-                            raise ValueError(oid + ": unsupported oneOf response")
-                        schema, nullable = refs[0], True
-                    result = schema.text("$ref", "").split("/")[-1]
-                    if not result:
-                        result = oid[0].upper() + oid[1:] + "Response"
-                        schemas[result] = schema
-                elif content:
-                    binary = True
-                break
+            successes = {
+                status: resp
+                for status, resp in op.objects("responses").items()
+                if status.startswith("2")
+            }
+            # The declared success is 200 when present; a 202 beside it whose schema
+            # differs is a typed "not yet" reply (`pending_model`), never the success.
+            primary = "200" if "200" in successes else next(iter(successes), None)
+            result, nullable, binary = (
+                (None, False, False)
+                if primary is None
+                else _response_view(doc, schemas, oid, successes[primary])
+            )
+            pending = None
+            if primary == "200" and "202" in successes:
+                pending, pending_nullable, pending_binary = _response_view(
+                    doc, schemas, oid + "Pending", successes["202"]
+                )
+                if pending_nullable or pending_binary or pending is None:
+                    raise ValueError(oid + ": a 202 beside 200 must be one JSON object schema")
+                if pending == result:
+                    pending = None
             ops[oid] = json_object_cls(
                 {
                     "method": method.upper(),
@@ -233,6 +257,7 @@ def _collect_operations(
                     "response_model": result,
                     "binary": binary,
                     "nullable_response": nullable,
+                    "pending_model": pending,
                     "auth": op.get("security") != [],
                     **({"gated": True} if gated else {}),
                 }

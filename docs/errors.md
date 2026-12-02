@@ -362,6 +362,16 @@ the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is loc
   Idempotency-Key was used with a different request. Use a new key for a new intent.
 - `index_result_not_ready` (409, `IndexResultNotReadyError`): the Deep search is not
   terminal. Poll after `retry_after_seconds`, or call `index.wait`.
+- `index_result_review_pending` (server 202, `IndexResultReviewPendingError`, a
+  subclass of `IndexResultNotReadyError`): the Deep search completed but its Monitor
+  delivery review has not decided (`review_state` `review_pending`); no result and no
+  charge are decided yet. The SDK never decodes the 202 body as a result: it raises
+  this retryable refusal (`problem.upstream_status` 202) with `retry_after_seconds`
+  from `Retry-After`, and `index.wait` keeps polling.
+- `index_result_withheld` (403, `IndexResultWithheldError`): the Monitor review
+  withheld the Deep result. Final; never delivered, charged $0.
+- `index_result_review_unavailable` (503, `IndexResultReviewUnavailableError`): the
+  Monitor review exhausted its attempts. Final, not retryable; charged $0.
 - `index_result_unavailable` (410, `IndexResultUnavailableError`): the search failed,
   was cancelled, or its result expired or is unavailable. Read `index.get` for why.
 - `index_search_not_found` (404, `IndexSearchNotFoundError`): no such search for this

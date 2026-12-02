@@ -27,7 +27,10 @@ from synth_ai import (
     IndexQuotaExceededError,
     IndexRequestRefusedError,
     IndexResultNotReadyError,
+    IndexResultReviewPendingError,
+    IndexResultReviewUnavailableError,
     IndexResultUnavailableError,
+    IndexResultWithheldError,
     IndexRetrievalUnavailableError,
     IndexScopeMissingError,
     IndexSearchNotFoundError,
@@ -58,7 +61,14 @@ from synth_ai._generated.models import (
 )
 from synth_ai._generated.operations import GATED_OPERATIONS, OPERATIONS
 from synth_ai._transport import RetryPolicy, Transport
-from synth_ai.errors import InvalidRequestError, RateLimitedError, SwarmsAPIError
+from synth_ai.errors import (
+    ForbiddenError,
+    InvalidRequestError,
+    RateLimitedError,
+    ResponseContractError,
+    SwarmsAPIError,
+    UpstreamUnavailableError,
+)
 from synth_ai.index import AsyncIndex
 from synth_ai.index_errors import IndexAPIError, index_error
 
@@ -115,7 +125,13 @@ def golden(name: str) -> tuple[int, dict[str, JsonValue]]:
     return status, body
 
 
-def index(handler, *, sleeps: list[float] | None = None, clock: list[float] | None = None):
+def index(
+    handler,
+    *,
+    sleeps: list[float] | None = None,
+    clock: list[float] | None = None,
+    attempts: int = 1,
+):
     now = clock if clock is not None else [0.0]
 
     async def fake_sleep(seconds: float) -> None:
@@ -128,7 +144,7 @@ def index(handler, *, sleeps: list[float] | None = None, clock: list[float] | No
         "https://example.test",
         "fixture",
         client=client,
-        retry_policy=RetryPolicy(attempts=1),
+        retry_policy=RetryPolicy(attempts=attempts),
         sleep=fake_sleep,
         clock=lambda: now[0],
     )
@@ -504,3 +520,88 @@ async def test_cancel_get_contents_and_capabilities_hit_the_contract_routes():
     assert keys["/v1/index/capabilities"] is None
     assert keys[f"/v1/index/searches/{SEARCH_ID}/cancel"] == "cancel-1"
     assert keys["/v1/index/contents"] == read.idempotency_key
+
+
+def _review_pending() -> dict[str, JsonValue]:
+    """The 202 body Core answers while the Monitor delivery review runs (SYN-6219)."""
+    _, status = golden("deep_status_queued")
+    return {
+        **status,
+        "status": "completed",
+        "result_state": "available",
+        "review_state": "review_pending",
+        "code": "index_result_review_pending",
+    }
+
+
+async def test_result_202_review_pending_is_a_typed_not_ready_refusal():
+    client = index(
+        lambda request: httpx.Response(202, json=_review_pending(), headers={"Retry-After": "2"})
+    )
+    with pytest.raises(IndexResultReviewPendingError) as raised:
+        await client.result(SEARCH_ID)
+    assert isinstance(raised.value, IndexResultNotReadyError)
+    assert raised.value.code == IndexErrorCode.RESULT_REVIEW_PENDING
+    assert raised.value.retry_after_seconds == 2
+    assert raised.value.review_state == "review_pending"
+    assert raised.value.search_id == SEARCH_ID
+    assert raised.value.problem.upstream_status == 202
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {key: value for key, value in _review_pending().items() if key != "code"},
+        {**_review_pending(), "search_id": "not-a-search-id"},
+    ],
+    ids=["missing_code", "malformed_search_id"],
+)
+async def test_malformed_202_is_a_contract_error_not_a_result(body):
+    client = index(lambda request: httpx.Response(202, json=body))
+    with pytest.raises(ResponseContractError):
+        await client.result(SEARCH_ID)
+
+
+async def test_wait_polls_review_pending_then_returns_the_result():
+    _, done = golden("deep_answered")
+    done = {**done, "review_state": "available"}
+    replies = [(202, _review_pending(), {"Retry-After": "2"}), (200, done, {})]
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        status, body, headers = replies.pop(0)
+        return httpx.Response(status, json=body, headers=headers)
+
+    sleeps: list[float] = []
+    result = await index(handle, sleeps=sleeps).wait(SEARCH_ID)
+    assert isinstance(result.result, IndexDeepAnswered)
+    assert result.review_state == "available"
+    assert sleeps == [2.0]
+    assert replies == []
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "kind", "parents"),
+    [
+        (403, "index_result_withheld", IndexResultWithheldError, (ForbiddenError,)),
+        (
+            503,
+            "index_result_review_unavailable",
+            IndexResultReviewUnavailableError,
+            (UpstreamUnavailableError,),
+        ),
+    ],
+)
+async def test_monitor_review_verdicts_are_final_typed_refusals(status, code, kind, parents):
+    requests: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        return httpx.Response(status, json=_problem(status, code))
+
+    client = index(handle, attempts=3)
+    with pytest.raises(kind) as raised:
+        await client.wait(SEARCH_ID)
+    assert isinstance(raised.value, parents)
+    assert not isinstance(raised.value, IndexResultNotReadyError)
+    assert raised.value.code == code
+    assert requests == [f"/v1/index/searches/{SEARCH_ID}/result"]

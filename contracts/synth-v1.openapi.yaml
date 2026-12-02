@@ -6097,6 +6097,43 @@ paths:
           type: string
           pattern: ^isr_[A-Za-z0-9_-]{22}$
       responses:
+        '202':
+          description: The completed Deep result's Monitor delivery review has not decided yet
+            (code index_result_review_pending, review_state review_pending). Retry after Retry-After seconds;
+            no result bytes and no charge decided.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexSearchReviewPending'
+              example:
+                search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
+                mode: deep
+                status: completed
+                outcome: answered
+                failure_code: null
+                result_state: available
+                review_state: review_pending
+                version: 2
+                admitted_at: '2026-12-02T05:00:00Z'
+                deadline_at: '2026-12-02T05:03:00Z'
+                terminal_at: '2026-12-02T05:00:20Z'
+                receipt:
+                  operation_id: iop_ERITFBUWFxgZGhscHR4fIA
+                  receipt_id: irc_ISIjJCUmJygpKissLS4vMA
+                  version: 2
+                  state: held
+                  tariff_id: index-tariff-2026-12-02
+                  maximum_charge:
+                    amount: '0.50'
+                    currency: USD
+                  charge_reason: null
+                  hold_state: held
+                  rate_counted: true
+                code: index_result_review_pending
         '200':
           description: Read the immutable terminal result of a completed search.
           content:
@@ -11507,6 +11544,19 @@ components:
           - unavailable
           - expired
           - none
+        review_state:
+          type: string
+          enum:
+          - not_required
+          - review_pending
+          - available
+          - withheld
+          - review_unavailable
+          description: The stored Monitor delivery review of a completed public Deep result. review_pending
+            until the asynchronous review decides; available (GET result answers 200 from the stored verdict),
+            withheld (403 index_result_withheld, charged $0 monitor_withheld) or review_unavailable (503
+            index_result_review_unavailable, charged $0 monitor_unavailable). An answered Deep search is
+            charged only after its verdict. not_required for Fast and other rows (reviewed per read).
         version:
           type: integer
           minimum: 1
@@ -11578,6 +11628,11 @@ components:
             index_lexical_unavailable beside failure_code index_retrieval_unavailable).
         result_state:
           const: available
+        review_state:
+          type: string
+          enum:
+          - not_required
+          - available
         version:
           type: integer
           minimum: 1
@@ -11653,6 +11708,11 @@ components:
             index_lexical_unavailable beside failure_code index_retrieval_unavailable).
         result_state:
           const: available
+        review_state:
+          type: string
+          enum:
+          - not_required
+          - available
         version:
           type: integer
           minimum: 1
@@ -11673,6 +11733,23 @@ components:
           - $ref: '#/components/schemas/IndexFastNoMatch'
           - $ref: '#/components/schemas/IndexDeepAnswered'
           - $ref: '#/components/schemas/IndexDeepInsufficientEvidence'
+    IndexSearchReviewPending:
+      description: A completed Deep search whose Monitor delivery review is still running (202 from GET
+        result). The status fields plus code index_result_review_pending; no result bytes.
+      type: object
+      additionalProperties: true
+      required:
+      - search_id
+      - status
+      - result_state
+      - review_state
+      - receipt
+      - code
+      properties:
+        code:
+          const: index_result_review_pending
+        review_state:
+          const: review_pending
     IndexSearchRequest:
       description: Collections restrict inside the caller scope; never a grant.
       type: object

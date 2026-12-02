@@ -199,7 +199,12 @@ class AsyncIndex:
             )
 
     async def result(self, search_id: str) -> IndexSearchResult:
-        """Read the terminal result; raises `IndexResultNotReadyError` until it exists."""
+        """Read the terminal result; raises `IndexResultNotReadyError` until it exists.
+
+        A completed Deep search whose Monitor delivery review is still running raises
+        `IndexResultReviewPendingError` (a not-ready refusal); a withheld result raises
+        `IndexResultWithheldError` and an exhausted review `IndexResultReviewUnavailableError`.
+        """
         with _typed_refusals():
             return await self._transport.request(
                 "getIndexSearchResult",

@@ -47,7 +47,10 @@ __all__ = [
     "IndexQuotaExceededError",
     "IndexRequestRefusedError",
     "IndexResultNotReadyError",
+    "IndexResultReviewPendingError",
+    "IndexResultReviewUnavailableError",
     "IndexResultUnavailableError",
+    "IndexResultWithheldError",
     "IndexRetrievalUnavailableError",
     "IndexScopeMissingError",
     "IndexSearchNotFoundError",
@@ -94,6 +97,37 @@ class IndexIdempotencyConflictError(IndexAPIError, ConflictError):
 
 class IndexResultNotReadyError(IndexAPIError, ConflictError):
     """409: the search is not terminal; poll again after `retry_after_seconds`."""
+
+
+class IndexResultReviewPendingError(IndexResultNotReadyError):
+    """202 `index_result_review_pending`: the Deep search completed but its Monitor
+    delivery review has not decided yet. No result bytes and no charge are decided;
+    poll again after `retry_after_seconds` (`wait` does). The SDK raises this from
+    the server's 202 reply: `problem.upstream_status` is 202 and `problem.status`
+    the not-ready 409 of its parent class.
+    """
+
+    @property
+    def search_id(self) -> str | None:
+        return self.problem.search_id
+
+    @property
+    def review_state(self) -> str | None:
+        """The search's `review_state` (`review_pending`), from the 202 body."""
+        value = (self.problem.model_extra or {}).get("review_state")
+        return None if value is None else str(value)
+
+
+class IndexResultWithheldError(IndexAPIError, ForbiddenError):
+    """403: the Monitor delivery review withheld the Deep result; it is never
+    delivered and the search is charged $0. Final, not retryable.
+    """
+
+
+class IndexResultReviewUnavailableError(IndexAPIError, UpstreamUnavailableError):
+    """503: the Monitor delivery review exhausted its attempts without a verdict.
+    Final, not retryable: the result is never delivered and the search is charged $0.
+    """
 
 
 class IndexResultUnavailableError(IndexAPIError):
@@ -237,6 +271,9 @@ class IndexErrorCode(StrEnum):
     IDEMPOTENCY_CONFLICT = "index_idempotency_conflict"
     RESULT_NOT_READY = "index_result_not_ready"
     RESULT_UNAVAILABLE = "index_result_unavailable"
+    RESULT_REVIEW_PENDING = "index_result_review_pending"
+    RESULT_WITHHELD = "index_result_withheld"
+    RESULT_REVIEW_UNAVAILABLE = "index_result_review_unavailable"
     SEARCH_NOT_FOUND = "index_search_not_found"
     SOURCE_NOT_FOUND = "index_source_not_found"
     SOURCE_SUPERSEDED = "index_source_superseded"
@@ -273,6 +310,9 @@ _BY_CODE: Final[Mapping[IndexErrorCode, type[IndexAPIError]]] = MappingProxyType
         IndexErrorCode.IDEMPOTENCY_CONFLICT: IndexIdempotencyConflictError,
         IndexErrorCode.RESULT_NOT_READY: IndexResultNotReadyError,
         IndexErrorCode.RESULT_UNAVAILABLE: IndexResultUnavailableError,
+        IndexErrorCode.RESULT_REVIEW_PENDING: IndexResultReviewPendingError,
+        IndexErrorCode.RESULT_WITHHELD: IndexResultWithheldError,
+        IndexErrorCode.RESULT_REVIEW_UNAVAILABLE: IndexResultReviewUnavailableError,
         IndexErrorCode.SEARCH_NOT_FOUND: IndexSearchNotFoundError,
         IndexErrorCode.SOURCE_NOT_FOUND: IndexSourceNotFoundError,
         IndexErrorCode.SOURCE_SUPERSEDED: IndexSourceSupersededError,

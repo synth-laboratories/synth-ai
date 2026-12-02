@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from scripts.gen_contract import JSONObject, sdk_model_roots, select_sdk_schemas
-from synth_ai._generated.operations import OPERATIONS
+from synth_ai._generated.operations import GATED_OPERATIONS, OPERATIONS
 
 ROOT = Path(__file__).parents[1]
 
@@ -85,7 +85,12 @@ def unreachable_python_definitions(source, roots):
 
 def test_generated_python_has_no_orphan_definitions():
     # Verify emitted Python independently of the producer's JSON-schema traversal.
-    operations = {name: JSONObject.parse(operation) for name, operation in OPERATIONS.items()}
+    # Gated operations are callable (the executor looks up their models by name), so
+    # their response and pending models are live roots too, as the generator treats them.
+    operations = {
+        name: JSONObject.parse(operation)
+        for name, operation in {**OPERATIONS, **GATED_OPERATIONS}.items()
+    }
     roots = sdk_model_roots(operations)
     source = (ROOT / "synth_ai/_generated/models.py").read_text()
     assert not unreachable_python_definitions(source, roots)

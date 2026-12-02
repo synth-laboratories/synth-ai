@@ -284,6 +284,11 @@ class IndexFastSearchResultOutcome(StrEnum):
     NO_MATCH = "no_match"
 
 
+class IndexFastSearchResultReviewState(StrEnum):
+    NOT_REQUIRED = "not_required"
+    AVAILABLE = "available"
+
+
 class IndexReceiptHoldState(StrEnum):
     NONE = "none"
     HELD = "held"
@@ -314,6 +319,11 @@ class IndexSearchResultOutcome(StrEnum):
     INSUFFICIENT_EVIDENCE = "insufficient_evidence"
 
 
+class IndexSearchResultReviewState(StrEnum):
+    NOT_REQUIRED = "not_required"
+    AVAILABLE = "available"
+
+
 class IndexSearchStatusFailureUpstreamService(StrEnum):
     SYNTH_INDEX = "synth_index"
     AGENTS = "agents"
@@ -330,6 +340,14 @@ class IndexSearchStatusResultState(StrEnum):
     UNAVAILABLE = "unavailable"
     EXPIRED = "expired"
     NONE = "none"
+
+
+class IndexSearchStatusReviewState(StrEnum):
+    NOT_REQUIRED = "not_required"
+    REVIEW_PENDING = "review_pending"
+    AVAILABLE = "available"
+    WITHHELD = "withheld"
+    REVIEW_UNAVAILABLE = "review_unavailable"
 
 
 class IndexSearchStatusStatus(StrEnum):
@@ -2147,6 +2165,19 @@ class IndexSearchRequest(WireModel):
         | None
     ) = None
     result_count: Annotated[int, Field(ge=1, le=20)] | None = None
+
+
+class IndexSearchReviewPending(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    code: Literal["index_result_review_pending"]
+    review_state: Literal["review_pending"]
 
 
 class IndexWindowLimits(WireModel):
@@ -7236,6 +7267,12 @@ class IndexSearchStatus(WireModel):
     result_state: Annotated[
         IndexSearchStatusResultState, BeforeValidator(enum_value(IndexSearchStatusResultState))
     ]
+    review_state: (
+        Annotated[
+            IndexSearchStatusReviewState, BeforeValidator(enum_value(IndexSearchStatusReviewState))
+        ]
+        | None
+    ) = None
     version: Annotated[int, Field(ge=1)]
     admitted_at: str
     deadline_at: str
@@ -8212,6 +8249,13 @@ class IndexFastSearchResult(WireModel):
     failure_upstream_status: Annotated[int, Field(ge=0, le=599)] | None = None
     failure_upstream_code: Annotated[str, Field(pattern="^[a-z0-9_.]{1,64}$")] | None = None
     result_state: Literal["available"]
+    review_state: (
+        Annotated[
+            IndexFastSearchResultReviewState,
+            BeforeValidator(enum_value(IndexFastSearchResultReviewState)),
+        ]
+        | None
+    ) = None
     version: Annotated[int, Field(ge=1)]
     admitted_at: str
     deadline_at: str
@@ -8873,6 +8917,12 @@ class IndexSearchResult(WireModel):
     failure_upstream_status: Annotated[int, Field(ge=0, le=599)] | None = None
     failure_upstream_code: Annotated[str, Field(pattern="^[a-z0-9_.]{1,64}$")] | None = None
     result_state: Literal["available"]
+    review_state: (
+        Annotated[
+            IndexSearchResultReviewState, BeforeValidator(enum_value(IndexSearchResultReviewState))
+        ]
+        | None
+    ) = None
     version: Annotated[int, Field(ge=1)]
     admitted_at: str
     deadline_at: str
@@ -9195,6 +9245,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "IndexExcerpt": IndexExcerpt,
     "IndexReference": IndexReference,
     "IndexSearchRequest": IndexSearchRequest,
+    "IndexSearchReviewPending": IndexSearchReviewPending,
     "IndexWindowLimits": IndexWindowLimits,
     "InitResearchLogRequest": InitResearchLogRequest,
     "InputEventSummaryPayload": InputEventSummaryPayload,

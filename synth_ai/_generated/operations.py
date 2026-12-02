@@ -19,6 +19,7 @@ class Operation(TypedDict):
     response_model: str | None
     binary: bool
     nullable_response: bool
+    pending_model: str | None
     auth: bool
 
 
@@ -37,6 +38,7 @@ def _operation(
     query_params: Sequence[str] = (),
     request_model: str | None = None,
     response_model: str | None = None,
+    pending_model: str | None = None,
 ) -> Operation:
     return {
         "auth": auth,
@@ -47,6 +49,7 @@ def _operation(
         "nullable_response": nullable_response,
         "path": path,
         "path_params": list(path_params),
+        "pending_model": pending_model,
         "query_params": list(query_params),
         "request_model": request_model,
         "response_model": response_model,
@@ -1225,6 +1228,7 @@ GATED_OPERATIONS: dict[str, Operation] = {
         method="GET",
         path="/v1/index/searches/{search_id}/result",
         path_params=["search_id"],
+        pending_model="IndexSearchReviewPending",
         response_model="IndexSearchResult",
         retry="safe_read",
         scope="index:read",
