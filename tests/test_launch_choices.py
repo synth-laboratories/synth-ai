@@ -206,6 +206,59 @@ async def test_allocation_reads_runtime_inference_assignments(contract):
     assert "provider" not in stripped.actors[0].inference_assignment.model_dump()
 
 
+async def test_allocation_v2_negotiates_capability_and_parses_full_payload(contract):
+    raw = example(contract, "/v1/runs/{run_id}/allocation")
+    raw["runtime_inference"] = {"state": "observed", "sequence": 42}
+    raw["usage_authority"] = "settled"
+    raw["usage_coverage"] = "known"
+    raw["settled_as_of"] = "2026-12-01T12:00:00Z"
+    raw["actors"][0]["inference_assignment"] = {
+        "state": "locked",
+        "revision": 2,
+        "profile_id": "luna-high",
+        "profile_digest": "sha256:" + "b" * 64,
+        "model": "gpt-6-luna",
+        "effort": "high",
+    }
+    raw["actors"][0]["usage_authority"] = "settled"
+    raw["actors"][0]["usage_coverage"] = "known"
+    raw["actors"][0]["settled_as_of"] = "2026-12-01T12:00:00Z"
+    raw["actors"][0]["usage_interval"] = {
+        "first_observed_at": "2026-12-01T11:55:00Z",
+        "last_observed_at": "2026-12-01T11:59:30Z",
+        "model_time_ms": 12450,
+        "token_scope": "input_includes_cached_output_includes_reasoning",
+    }
+    seen_headers: list[str] = []
+
+    def handle(request):
+        seen_headers.append(request.headers["X-Synth-Client"])
+        return httpx.Response(200, json=raw)
+
+    result = await call(handle, lambda api: api.swarms.allocation(raw["run_id"]))
+    assert len(seen_headers) == 1
+    assert "capabilities=allocation-v2" in seen_headers[0]
+    assert result.runtime_inference is not None
+    assert result.runtime_inference.state.value == "observed"
+    assert result.runtime_inference.sequence == 42
+    assert result.usage_authority is not None and result.usage_authority.value == "settled"
+    assert result.usage_coverage is not None and result.usage_coverage.value == "known"
+    assert result.settled_as_of == "2026-12-01T12:00:00Z"
+    actor = result.actors[0]
+    assert actor.inference_assignment is not None
+    assert actor.inference_assignment.profile_id == "luna-high"
+    assert actor.usage_authority is not None and actor.usage_authority.value == "settled"
+    assert actor.usage_coverage is not None and actor.usage_coverage.value == "known"
+    assert actor.settled_as_of == "2026-12-01T12:00:00Z"
+    assert actor.usage_interval is not None
+    assert actor.usage_interval.first_observed_at == "2026-12-01T11:55:00Z"
+    assert actor.usage_interval.last_observed_at == "2026-12-01T11:59:30Z"
+    assert actor.usage_interval.model_time_ms == 12450
+    assert (
+        actor.usage_interval.token_scope.value == "input_includes_cached_output_includes_reasoning"
+    )
+
+
 def test_mcp_exposes_choices_allocation_and_launch_fields():
     names = {tool["name"]: tool for tool in TOOLS}
     assert names["swarms_launch_choices"]["operationId"] == "getLaunchChoices"

@@ -7,6 +7,7 @@ checkpoint before yield makes cancellation at generator suspension explicit.
 from __future__ import annotations
 
 import asyncio
+import json
 import math
 from contextlib import aclosing
 from typing import TYPE_CHECKING, cast
@@ -173,6 +174,18 @@ async def decode_events(
             state.pending_event_ids.clear()
             if not duplicate:
                 yield milestone
+            continue
+        if frame.event == "state":
+            if frame.id is not None:
+                raise ValueError("state frame must not carry an event cursor")
+            payload: object = json.loads(frame.data)
+            if not isinstance(payload, dict):
+                raise ValueError("state frame payload must be a JSON object")
+            if payload.get("run_id") != run_id:
+                raise ValueError("state frame belongs to another run")
+            run_state = payload.get("state")
+            if not isinstance(run_state, str) or not run_state.strip():
+                raise ValueError("state frame missing non-empty state")
             continue
         if frame.event not in {"message", "event"}:
             raise ValueError("unknown event frame type")

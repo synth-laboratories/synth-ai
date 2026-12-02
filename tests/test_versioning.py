@@ -67,6 +67,7 @@ async def test_transport_sends_version_and_client_headers(contract: dict[str, ob
     assert req.headers["X-Synth-Client"].startswith(
         f"synth-ai/{__version__}; contract={CONTRACT_VERSION}; channel="
     )
+    assert req.headers["X-Synth-Client"].endswith("; capabilities=allocation-v2")
 
 
 def test_sync_client_version(contract: dict[str, object]) -> None:

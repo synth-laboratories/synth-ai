@@ -107,7 +107,7 @@ class Transport:
             "Synth-API-Major": str(CONTRACT_MAJOR),
             "X-Synth-Client": (
                 f"synth-ai/{__version__}; contract={CONTRACT_VERSION}; "
-                f"channel={_client_channel(__version__)}"
+                f"channel={_client_channel(__version__)}; capabilities=allocation-v2"
             ),
             "X-Request-Id": str(uuid4()),
         }
