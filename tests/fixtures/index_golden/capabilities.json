@@ -1,0 +1,69 @@
+{
+  "body": {
+    "content_retention_seconds": 604800,
+    "contract_version": "synth-index-search-v1",
+    "currency": "USD",
+    "deep_profile": "gateway:luna-medium",
+    "fast_profile": "index:ranked",
+    "modes": [
+      "fast",
+      "deep"
+    ],
+    "prices": {
+      "deep_default_maximum_charge": {
+        "amount": "0.50",
+        "currency": "USD"
+      },
+      "deep_maximum_charge": {
+        "amount": "5.00",
+        "currency": "USD"
+      },
+      "deep_minimum": {
+        "amount": "0.05",
+        "currency": "USD"
+      },
+      "deep_supplier_multiplier": "1.5",
+      "fast_search": {
+        "amount": "0.004",
+        "currency": "USD"
+      },
+      "source_read": {
+        "amount": "0.001",
+        "currency": "USD"
+      }
+    },
+    "rate_limits": {
+      "deep": {
+        "day": 200,
+        "hour": 50,
+        "minute": 5
+      },
+      "fast": {
+        "day": 5000,
+        "hour": 1000,
+        "minute": 60
+      },
+      "source": {
+        "day": 10000,
+        "hour": 2000,
+        "minute": 120
+      }
+    },
+    "rate_windows": "fixed_utc",
+    "request_limits": {
+      "deep_deadline_seconds": {
+        "default": 180,
+        "max": 600,
+        "min": 30
+      },
+      "max_body_bytes": 16384,
+      "max_collections": 8,
+      "max_idempotency_key_bytes": 255,
+      "max_query_bytes": 2048,
+      "max_result_count": 20,
+      "max_source_bytes": 16384
+    },
+    "tariff_id": "index-tariff-2026-12-02"
+  },
+  "status_code": 200
+}

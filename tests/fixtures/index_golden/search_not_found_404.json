@@ -1,0 +1,14 @@
+{
+  "body": {
+    "code": "index_search_not_found",
+    "detail": "Not Found",
+    "instance": "urn:request:ID",
+    "outcome": "not_accepted",
+    "service": "synth-backend",
+    "stage": "index_search",
+    "status": 404,
+    "title": "Not Found",
+    "type": "https://docs.usesynth.ai/errors/index_search_not_found"
+  },
+  "status_code": 404
+}

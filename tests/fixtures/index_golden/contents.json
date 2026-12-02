@@ -1,0 +1,20 @@
+{
+  "body": {
+    "asset_id": "ast_1",
+    "contribution_id": "ctr_cccccccccccccccccccccccccccccccc",
+    "customer_charge": {
+      "amount": "0.00",
+      "currency": "USD"
+    },
+    "end_byte": 19,
+    "generation": "cg1.fixture",
+    "next_start_byte": null,
+    "operation_id": "iop_ID",
+    "receipt_id": "irc_ID",
+    "revision_digest_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "revision_id": "rev_dddddddddddddddddddddddddddddddd",
+    "start_byte": 0,
+    "text": "héllo exact source"
+  },
+  "status_code": 200
+}

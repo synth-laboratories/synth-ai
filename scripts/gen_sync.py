@@ -30,6 +30,7 @@ def generate() -> str:
         "from .artifactory import (ArtifactoryAuthorKind, ArtifactoryCategory, ArtifactoryOrigin,"
         " ArtifactoryPayload, AsyncArtifactory, AsyncNotebooks)",
         "from .billing import AsyncBilling",
+        "from .index import INDEX_POLL_SECONDS_DEFAULT, INDEX_WAIT_SECONDS_DEFAULT, AsyncIndex, IndexKeyed",
         "from .research import (",
         "    ArtifactBundleFile,",
         "    ArtifactKind,",
@@ -74,6 +75,7 @@ def generate() -> str:
         "account",
         "billing",
         "artifactory",
+        "index",
         "research",
         "sandbox_primitives",
     ]:

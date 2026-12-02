@@ -1,0 +1,14 @@
+{
+  "body": {
+    "code": "index_result_unavailable",
+    "detail": "Gone",
+    "instance": "urn:request:ID",
+    "outcome": "not_accepted",
+    "service": "synth-backend",
+    "stage": "public_index_search",
+    "status": 410,
+    "title": "Gone",
+    "type": "https://docs.usesynth.ai/errors/index_result_unavailable"
+  },
+  "status_code": 410
+}

@@ -8,6 +8,7 @@ from ._generated.models import ApiVersionInfo
 from ._transport import RetryPolicy, Transport
 from .account import AsyncAccount
 from .artifactory import AsyncArtifactory, AsyncNotebooks
+from .index import AsyncIndex
 from .auth import credentials
 from .billing import AsyncBilling
 from .environments import Environment, resolve_base_url
@@ -63,6 +64,7 @@ class AsyncSynthClient:
         self.research_logs = AsyncResearchLogs(self._transport)
         self.notebooks = AsyncNotebooks(self._transport)
         self.artifactory = AsyncArtifactory(self._transport)
+        self.index = AsyncIndex(self._transport)
         self.registry_credentials = AsyncRegistryCredentials(self._transport)
         self.images = AsyncImages(self._transport)
         self.volumes = AsyncVolumes(self._transport)

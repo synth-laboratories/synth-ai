@@ -1,0 +1,73 @@
+{
+  "body": {
+    "admitted_at": "TIME",
+    "deadline_at": "TIME",
+    "failure_code": null,
+    "mode": "deep",
+    "outcome": "answered",
+    "receipt": {
+      "charge_reason": "answered",
+      "customer_charge": {
+        "amount": "0.05",
+        "currency": "USD"
+      },
+      "hold_state": "settled",
+      "maximum_charge": {
+        "amount": "0.50",
+        "currency": "USD"
+      },
+      "operation_id": "iop_ID",
+      "rate_counted": true,
+      "receipt_id": "irc_ID",
+      "state": "settled",
+      "tariff_id": "index-tariff-2026-12-02",
+      "version": 3
+    },
+    "result": {
+      "answer": {
+        "claims": [
+          {
+            "citations": [
+              {
+                "asset_id": "ast_1",
+                "chunk_id": "c1",
+                "contribution_id": "ctr_cccccccccccccccccccccccccccccccc",
+                "end_byte": 11,
+                "revision_digest_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "revision_id": "rev_dddddddddddddddddddddddddddddddd",
+                "start_byte": 3,
+                "text": "méthode"
+              }
+            ],
+            "text": "Section 4 reports the ablation."
+          }
+        ],
+        "notes": [],
+        "text": "The ablation in section 4 supports it."
+      },
+      "citations": [
+        {
+          "asset_id": "ast_1",
+          "chunk_id": "c1",
+          "contribution_id": "ctr_cccccccccccccccccccccccccccccccc",
+          "end_byte": 11,
+          "revision_digest_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "revision_id": "rev_dddddddddddddddddddddddddddddddd",
+          "start_byte": 3,
+          "text": "méthode"
+        }
+      ],
+      "corpus": {
+        "generation": "cg1.fixture",
+        "projection_version": ""
+      },
+      "outcome": "answered"
+    },
+    "result_state": "available",
+    "search_id": "isr_ID",
+    "status": "completed",
+    "terminal_at": "TIME",
+    "version": 3
+  },
+  "status_code": 200
+}

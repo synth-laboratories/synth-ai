@@ -1,0 +1,30 @@
+{
+  "body": {
+    "admitted_at": "TIME",
+    "deadline_at": "TIME",
+    "failure_code": null,
+    "mode": "deep",
+    "outcome": null,
+    "receipt": {
+      "charge_reason": null,
+      "customer_charge": null,
+      "hold_state": "held",
+      "maximum_charge": {
+        "amount": "0.50",
+        "currency": "USD"
+      },
+      "operation_id": "iop_ID",
+      "rate_counted": true,
+      "receipt_id": "irc_ID",
+      "state": "held",
+      "tariff_id": "index-tariff-2026-12-02",
+      "version": 1
+    },
+    "result_state": "pending",
+    "search_id": "isr_ID",
+    "status": "cancelling",
+    "terminal_at": null,
+    "version": 2
+  },
+  "status_code": 200
+}

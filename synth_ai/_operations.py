@@ -15,7 +15,7 @@ import httpx
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from ._generated.models import MODELS, Problem
-from ._generated.operations import OPERATIONS
+from ._generated.operations import GATED_OPERATIONS, OPERATIONS
 from ._retry import (
     ADMISSION_RETRY_BUDGET_SECONDS,
     admission_pending,
@@ -181,7 +181,7 @@ class OperationExecutor:
         progress: _Progress,
         started: float,
     ) -> OperationResult:
-        op = OPERATIONS[operation_id]
+        op = OPERATIONS.get(operation_id) or GATED_OPERATIONS[operation_id]
         route = op["path"]
         if set(path or {}) != set(op["path_params"]):
             raise ValueError("path parameters do not match operation")
@@ -191,7 +191,10 @@ class OperationExecutor:
         params = {k: v for k, v in (query or {}).items() if v is not None}
         if set(params) - set(op["query_params"]):
             raise ValueError("query parameters do not match operation")
-        validated_key = validate_idempotency_key(idempotency_key)
+        # Index domain keys are 1..255 bytes (`IndexIdempotencyKey`); the others 1..128.
+        validated_key = validate_idempotency_key(
+            idempotency_key, max_bytes=255 if op["idempotency"] == "domain_key" else 128
+        )
         payload = (
             body.model_dump(mode="json", exclude_unset=True)
             if isinstance(body, BaseModel)
@@ -207,7 +210,7 @@ class OperationExecutor:
         # change request semantics between retries under the same identity.
         content = None if payload is None else json.dumps(payload, allow_nan=False).encode("utf-8")
         headers = self.headers(op["auth"])
-        if op["idempotency"] in {"durable_key", "owner_key", "mq_owner_key"}:
+        if op["idempotency"] in {"durable_key", "owner_key", "mq_owner_key", "domain_key"}:
             headers["Idempotency-Key"] = (
                 validated_key if validated_key is not None else str(uuid4())
             )

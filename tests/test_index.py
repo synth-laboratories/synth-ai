@@ -1,0 +1,315 @@
+"""Index SDK: synth-backend goldens, keyed replay, Retry-After waits, typed refusals (SYN-6214)."""
+
+from __future__ import annotations
+
+import json
+from decimal import Decimal
+from pathlib import Path
+
+import httpx
+import pytest
+from pydantic import BaseModel, JsonValue
+
+from synth_ai import (
+    IndexApiRetiredError,
+    IndexBudgetError,
+    IndexIdempotencyConflictError,
+    IndexNotAvailableError,
+    IndexQuotaExceededError,
+    IndexResultNotReadyError,
+    IndexResultUnavailableError,
+    IndexScopeMissingError,
+    IndexSearchNotFoundError,
+    IndexUnavailableError,
+    IndexWaitTimeoutError,
+)
+from synth_ai._generated.models import (
+    IndexCapabilities,
+    IndexContents,
+    IndexDeepAnswered,
+    IndexDeepInsufficientEvidence,
+    IndexFastMatched,
+    IndexFastNoMatch,
+    IndexFastSearchResult,
+    IndexSearchResult,
+    IndexSearchStatus,
+)
+from synth_ai._transport import RetryPolicy, Transport
+from synth_ai.errors import InvalidRequestError, SwarmsAPIError
+from synth_ai.index import AsyncIndex
+
+GOLDEN = Path(__file__).parent / "fixtures" / "index_golden"
+SEARCH_ID = "isr_AQIDBAUGBwgJCgsMDQ4PEA"
+PLACEHOLDERS = {
+    "TIME": "2026-12-02T05:00:00Z",
+    "isr_ID": SEARCH_ID,
+    "iop_ID": "iop_ERITFBUWFxgZGhscHR4fIA",
+    "irc_ID": "irc_ISIjJCUmJygpKissLS4vMA",
+}
+SUCCESS_MODELS: dict[str, type[BaseModel]] = {
+    "capabilities": IndexCapabilities,
+    "contents": IndexContents,
+    "deep_admitted_default_cap": IndexSearchStatus,
+    "deep_admitted_held": IndexSearchStatus,
+    "deep_cancelled_status": IndexSearchStatus,
+    "deep_cancelling": IndexSearchStatus,
+    "deep_status_queued": IndexSearchStatus,
+    "deep_answered": IndexSearchResult,
+    "deep_no_answer_null_settled": IndexSearchResult,
+    "fast_matched": IndexFastSearchResult,
+    "fast_no_match_empty_hits": IndexFastSearchResult,
+}
+REFUSALS: dict[str, type[SwarmsAPIError]] = {
+    "fast_quota_429": IndexQuotaExceededError,
+    "deep_idempotency_conflict_409": IndexIdempotencyConflictError,
+    "deep_result_not_ready_409": IndexResultNotReadyError,
+    "deep_cancelled_result_410": IndexResultUnavailableError,
+    "fast_failed_503": IndexUnavailableError,
+    "scope_missing_403": IndexScopeMissingError,
+    "search_not_found_404": IndexSearchNotFoundError,
+    "idempotency_key_required_400": InvalidRequestError,
+    "invalid_request_422": InvalidRequestError,
+}
+
+
+def _fill(value: JsonValue) -> JsonValue:
+    if isinstance(value, dict):
+        return {key: _fill(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_fill(item) for item in value]
+    if isinstance(value, str):
+        return PLACEHOLDERS.get(value, value)
+    return value
+
+
+def golden(name: str) -> tuple[int, dict[str, JsonValue]]:
+    raw = json.loads((GOLDEN / f"{name}.json").read_text())
+    body = _fill(raw["body"])
+    assert isinstance(body, dict)
+    return raw["status_code"], body
+
+
+def index(handler, *, sleeps: list[float] | None = None, clock: list[float] | None = None):
+    now = clock if clock is not None else [0.0]
+
+    async def fake_sleep(seconds: float) -> None:
+        if sleeps is not None:
+            sleeps.append(seconds)
+        now[0] += seconds
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    transport = Transport(
+        "https://example.test",
+        "fixture",
+        client=client,
+        retry_policy=RetryPolicy(attempts=1),
+        sleep=fake_sleep,
+        clock=lambda: now[0],
+    )
+    return AsyncIndex(transport)
+
+
+def test_every_golden_is_vendored_and_classified():
+    names = {path.stem for path in GOLDEN.glob("*.json")}
+    assert len(names) == 20
+    assert names == set(SUCCESS_MODELS) | set(REFUSALS)
+
+
+@pytest.mark.parametrize("name", sorted(SUCCESS_MODELS))
+def test_golden_round_trips_through_sdk_model(name):
+    status, body = golden(name)
+    assert status in {200, 202}
+    parsed = SUCCESS_MODELS[name].model_validate(body)
+    assert parsed.model_dump(mode="json") == body
+
+
+def test_insufficient_evidence_answer_is_null_not_coerced():
+    _, body = golden("deep_no_answer_null_settled")
+    parsed = IndexSearchResult.model_validate(body)
+    assert isinstance(parsed.result, IndexDeepInsufficientEvidence)
+    assert parsed.result.answer is None
+    assert parsed.result.citations == []
+    assert parsed.receipt.customer_charge is not None
+    assert parsed.receipt.customer_charge.amount == "0.00"
+
+
+def test_answered_and_fast_union_members_are_exact():
+    _, answered = golden("deep_answered")
+    result = IndexSearchResult.model_validate(answered).result
+    assert isinstance(result, IndexDeepAnswered)
+    assert result.answer.claims[0].citations[0].text == "méthode"
+    _, matched = golden("fast_matched")
+    assert isinstance(IndexFastSearchResult.model_validate(matched).result, IndexFastMatched)
+    _, empty = golden("fast_no_match_empty_hits")
+    no_match = IndexFastSearchResult.model_validate(empty).result
+    assert isinstance(no_match, IndexFastNoMatch)
+    assert no_match.hits == []
+
+
+def test_money_stays_a_decimal_string():
+    _, body = golden("deep_admitted_default_cap")
+    receipt = IndexSearchStatus.model_validate(body).receipt
+    assert receipt.maximum_charge.amount == "0.50"
+    assert isinstance(receipt.maximum_charge.amount, str)
+    _, caps = golden("capabilities")
+    prices = IndexCapabilities.model_validate(caps).prices
+    assert prices.fast_search.amount == "0.004"
+    assert prices.deep_supplier_multiplier == "1.5"
+
+
+async def test_search_mints_a_key_and_replays_it_after_a_lost_reply():
+    _, body = golden("fast_matched")
+    seen: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if len(seen) == 1:
+            raise httpx.ReadTimeout("reply lost", request=request)
+        return httpx.Response(200, json=body)
+
+    client = index(handle)
+    with pytest.raises(SwarmsAPIError) as lost:
+        await client.search("hello world", result_count=5)
+    key = lost.value.idempotency_key
+    assert key is not None and len(key) == 36
+    replay = await client.search("hello world", result_count=5, idempotency_key=key)
+    assert replay.idempotency_key == key
+    assert [r.headers["Idempotency-Key"] for r in seen] == [key, key]
+    assert json.loads(seen[1].content) == {"query": "hello world", "result_count": 5}
+    assert seen[1].url.path == "/v1/index/search"
+    assert isinstance(replay.value.result, IndexFastMatched)
+
+
+async def test_start_sends_decimal_money_and_returns_the_key():
+    _, body = golden("deep_admitted_held")
+    seen: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(202, json=body, headers={"Location": "/v1/index/searches/x"})
+
+    admitted = await index(handle).start(
+        "q", maximum_charge=Decimal("1.25"), deadline_seconds=60
+    )
+    assert admitted.value.receipt.hold_state == "held"
+    assert seen[0].headers["Idempotency-Key"] == admitted.idempotency_key
+    assert json.loads(seen[0].content) == {
+        "query": "q",
+        "limits": {"maximum_charge": {"amount": "1.25", "currency": "USD"}, "deadline_seconds": 60},
+    }
+    with pytest.raises(TypeError):
+        await index(handle).start("q", maximum_charge=0.5)  # type: ignore[arg-type]
+
+
+async def test_wait_honors_retry_after_then_returns_the_result():
+    _, not_ready = golden("deep_result_not_ready_409")
+    _, done = golden("deep_answered")
+    replies = [(409, not_ready, {"Retry-After": "3"}), (409, not_ready, {}), (200, done, {})]
+    paths: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        status, body, headers = replies.pop(0)
+        return httpx.Response(status, json=body, headers=headers)
+
+    sleeps: list[float] = []
+    result = await index(handle, sleeps=sleeps).wait(SEARCH_ID, poll_seconds=1.5)
+    assert isinstance(result.result, IndexDeepAnswered)
+    assert sleeps == [3.0, 1.5]
+    assert set(paths) == {f"/v1/index/searches/{SEARCH_ID}/result"}
+
+
+async def test_wait_is_bounded_and_clamps_retry_after():
+    _, not_ready = golden("deep_result_not_ready_409")
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(409, json=not_ready, headers={"Retry-After": "120"})
+
+    sleeps: list[float] = []
+    with pytest.raises(IndexWaitTimeoutError) as timed_out:
+        await index(handle, sleeps=sleeps).wait(SEARCH_ID, timeout_seconds=70)
+    assert timed_out.value.search_id == SEARCH_ID
+    assert sleeps == [30.0, 30.0, 10.0]
+
+
+async def test_wait_surfaces_410_unavailable():
+    _, gone = golden("deep_cancelled_result_410")
+    client = index(lambda request: httpx.Response(410, json=gone))
+    with pytest.raises(IndexResultUnavailableError):
+        await client.wait(SEARCH_ID)
+
+
+@pytest.mark.parametrize("name", sorted(REFUSALS))
+async def test_each_golden_refusal_raises_its_typed_error(name):
+    status, body = golden(name)
+    headers = {"Retry-After": "7"} if status in {409, 429} else {}
+    client = index(lambda request: httpx.Response(status, json=body, headers=headers))
+    with pytest.raises(REFUSALS[name]) as raised:
+        await client.search("q", idempotency_key="caller-key")
+    assert raised.value.code == body["code"]
+    assert raised.value.idempotency_key == "caller-key"
+    if name == "fast_quota_429":
+        assert isinstance(raised.value, IndexQuotaExceededError)
+        assert raised.value.retry_after_seconds == 7
+        assert raised.value.operation_class == "fast"
+        assert raised.value.rate_window == "minute"
+    if name == "fast_failed_503":
+        assert isinstance(raised.value, IndexUnavailableError)
+        assert raised.value.search_id == SEARCH_ID
+
+
+def _problem(status: int, code: str, **extra: JsonValue) -> dict[str, JsonValue]:
+    return {
+        "type": f"https://docs.usesynth.ai/errors/{code}",
+        "title": code,
+        "status": status,
+        "detail": code,
+        "instance": "urn:request:test",
+        "code": code,
+        "service": "synth-backend",
+        "stage": "public_index_search",
+        "outcome": "not_accepted",
+        **extra,
+    }
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "extra", "kind"),
+    [
+        (410, "index_api_retired", {"successor": "/v1/index"}, IndexApiRetiredError),
+        (402, "insufficient_credits", {}, IndexBudgetError),
+        (404, "index_not_available", {}, IndexNotAvailableError),
+    ],
+)
+async def test_contract_only_refusals_are_typed(status, code, extra, kind):
+    body = _problem(status, code, **extra)
+    client = index(lambda request: httpx.Response(status, json=body))
+    with pytest.raises(kind) as raised:
+        await client.contents("ctr_" + "c" * 32, "rev_" + "d" * 32)
+    if kind is IndexApiRetiredError:
+        assert raised.value.successor == "/v1/index"
+
+
+async def test_cancel_get_contents_and_capabilities_hit_the_contract_routes():
+    routes = {
+        ("GET", "/v1/index/capabilities"): golden("capabilities")[1],
+        ("GET", f"/v1/index/searches/{SEARCH_ID}"): golden("deep_status_queued")[1],
+        ("POST", f"/v1/index/searches/{SEARCH_ID}/cancel"): golden("deep_cancelling")[1],
+        ("POST", "/v1/index/contents"): golden("contents")[1],
+    }
+    keys: dict[str, str | None] = {}
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        keys[request.url.path] = request.headers.get("Idempotency-Key")
+        return httpx.Response(200, json=routes[(request.method, request.url.path)])
+
+    client = index(handle)
+    assert (await client.capabilities()).tariff_id == "index-tariff-2026-12-02"
+    assert (await client.get(SEARCH_ID)).search_id == SEARCH_ID
+    cancelled = await client.cancel(SEARCH_ID, idempotency_key="cancel-1")
+    assert cancelled.idempotency_key == "cancel-1"
+    read = await client.contents("ctr_" + "c" * 32, "rev_" + "d" * 32, max_bytes=64)
+    assert read.value.customer_charge.amount == "0.00"
+    assert keys["/v1/index/capabilities"] is None
+    assert keys[f"/v1/index/searches/{SEARCH_ID}/cancel"] == "cancel-1"
+    assert keys["/v1/index/contents"] == read.idempotency_key

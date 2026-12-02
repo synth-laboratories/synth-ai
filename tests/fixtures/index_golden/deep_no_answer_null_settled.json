@@ -1,0 +1,42 @@
+{
+  "body": {
+    "admitted_at": "TIME",
+    "deadline_at": "TIME",
+    "failure_code": null,
+    "mode": "deep",
+    "outcome": "insufficient_evidence",
+    "receipt": {
+      "charge_reason": "insufficient_evidence",
+      "customer_charge": {
+        "amount": "0.00",
+        "currency": "USD"
+      },
+      "hold_state": "released",
+      "maximum_charge": {
+        "amount": "0.50",
+        "currency": "USD"
+      },
+      "operation_id": "iop_ID",
+      "rate_counted": true,
+      "receipt_id": "irc_ID",
+      "state": "settled",
+      "tariff_id": "index-tariff-2026-12-02",
+      "version": 3
+    },
+    "result": {
+      "answer": null,
+      "citations": [],
+      "corpus": {
+        "generation": "cg1.fixture",
+        "projection_version": ""
+      },
+      "outcome": "insufficient_evidence"
+    },
+    "result_state": "available",
+    "search_id": "isr_ID",
+    "status": "completed",
+    "terminal_at": "TIME",
+    "version": 3
+  },
+  "status_code": 200
+}

@@ -97,18 +97,23 @@ def _operation(
         "scope": scope,
     }}
 
-OPERATIONS: dict[str, Operation] = {{
 """
-    lines = [preamble.rstrip()]
-    for name, op in sorted(ops.items()):
-        lines.append(f"    {name!r}: _operation(")
-        lines.extend(
-            f"        {key}={value!r},"
-            for key, value in sorted(op.items())
-            if key not in defaults or value != defaults[key]
-        )
-        lines.append("    ),")
-    return "\n".join([*lines, "}", ""])
+    lines = [preamble.rstrip(), ""]
+    for title, selected in (
+        ("OPERATIONS", {n: op for n, op in ops.items() if "gated" not in op}),
+        ("GATED_OPERATIONS", {n: op for n, op in ops.items() if "gated" in op}),
+    ):
+        lines.append(f"{title}: dict[str, Operation] = {{")
+        for name, op in sorted(selected.items()):
+            lines.append(f"    {name!r}: _operation(")
+            lines.extend(
+                f"        {key}={value!r},"
+                for key, value in sorted(op.items())
+                if key != "gated" and (key not in defaults or value != defaults[key])
+            )
+            lines.append("    ),")
+        lines.append("}")
+    return "\n".join([*lines, ""])
 
 
 def _resolve_ref(doc: JSONObject, value: JSONObject) -> JSONObject:
@@ -162,7 +167,10 @@ def _collect_operations(
             if method not in {"get", "post", "put", "patch", "delete", "head", "options", "trace"}:
                 continue
             op = json_object_cls.require(raw_op)
-            if op.get("x-synth-status") != "implemented":
+            # A planned operation behind a server exposure gate is generated into
+            # GATED_OPERATIONS: callable, refused by the server until the gate opens.
+            gated = op.get("x-synth-status") == "planned" and "x-synth-exposure-gate" in op
+            if op.get("x-synth-status") != "implemented" and not gated:
                 continue
             oid = op.text("operationId")
             parameters = [
@@ -226,6 +234,7 @@ def _collect_operations(
                     "binary": binary,
                     "nullable_response": nullable,
                     "auth": op.get("security") != [],
+                    **({"gated": True} if gated else {}),
                 }
             )
     return ops

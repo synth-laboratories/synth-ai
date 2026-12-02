@@ -1,0 +1,62 @@
+{
+  "body": {
+    "admitted_at": "TIME",
+    "deadline_at": "TIME",
+    "failure_code": null,
+    "mode": "fast",
+    "outcome": "matched",
+    "receipt": {
+      "charge_reason": "fast_completed",
+      "customer_charge": {
+        "amount": "0.004",
+        "currency": "USD"
+      },
+      "hold_state": "settled",
+      "maximum_charge": {
+        "amount": "0.004",
+        "currency": "USD"
+      },
+      "operation_id": "iop_ID",
+      "rate_counted": true,
+      "receipt_id": "irc_ID",
+      "state": "settled",
+      "tariff_id": "index-tariff-2026-12-02",
+      "version": 3
+    },
+    "result": {
+      "corpus": {
+        "generation": "cg1.fixture",
+        "projection_version": "p1"
+      },
+      "hits": [
+        {
+          "highlights": [
+            {
+              "asset_id": "ast_1",
+              "chunk_id": "c1",
+              "contribution_id": "ctr_cccccccccccccccccccccccccccccccc",
+              "end_byte": 11,
+              "revision_digest_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "revision_id": "rev_dddddddddddddddddddddddddddddddd",
+              "start_byte": 3,
+              "text": "méthode"
+            }
+          ],
+          "rank": 1,
+          "reference": {
+            "contribution_id": "ctr_cccccccccccccccccccccccccccccccc",
+            "revision_digest_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "revision_id": "rev_dddddddddddddddddddddddddddddddd"
+          }
+        }
+      ],
+      "outcome": "matched"
+    },
+    "result_state": "available",
+    "search_id": "isr_ID",
+    "status": "completed",
+    "terminal_at": "TIME",
+    "version": 2
+  },
+  "status_code": 200
+}

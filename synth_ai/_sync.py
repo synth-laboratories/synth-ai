@@ -34,6 +34,11 @@ from ._generated.models import (
     FilePage,
     HostedArtifact,
     HostedArtifactDiff,
+    IndexCapabilities,
+    IndexContents,
+    IndexFastSearchResult,
+    IndexSearchResult,
+    IndexSearchStatus,
     LaunchChoices,
     LaunchRequest,
     LimitList,
@@ -136,6 +141,7 @@ from .artifactory import (
     AsyncNotebooks,
 )
 from .billing import AsyncBilling
+from .index import INDEX_POLL_SECONDS_DEFAULT, INDEX_WAIT_SECONDS_DEFAULT, AsyncIndex, IndexKeyed
 from .interactions import AsyncRunInteractions
 from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead
 from .research import (
@@ -1193,6 +1199,99 @@ class ArtifactoryClient:
 
 
 _copy_method_docs(ArtifactoryClient, AsyncArtifactory)
+
+
+class IndexClient:
+    def __init__(self, runner: Runner, source: AsyncIndex) -> None:
+        self._runner = runner
+        self._async = source
+
+    def capabilities(self) -> IndexCapabilities:
+        return self._runner.call(self._async.capabilities())
+
+    def search(
+        self,
+        query: str,
+        *,
+        collections: Sequence[str] | None = None,
+        result_count: int | None = None,
+        idempotency_key: str | None = None,
+    ) -> IndexKeyed[IndexFastSearchResult]:
+        return self._runner.call(
+            self._async.search(
+                query,
+                collections=collections,
+                result_count=result_count,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def start(
+        self,
+        query: str,
+        *,
+        collections: Sequence[str] | None = None,
+        result_count: int | None = None,
+        maximum_charge: str | Decimal | None = None,
+        deadline_seconds: int | None = None,
+        idempotency_key: str | None = None,
+    ) -> IndexKeyed[IndexSearchStatus]:
+        return self._runner.call(
+            self._async.start(
+                query,
+                collections=collections,
+                result_count=result_count,
+                maximum_charge=maximum_charge,
+                deadline_seconds=deadline_seconds,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def get(self, search_id: str) -> IndexSearchStatus:
+        return self._runner.call(self._async.get(search_id))
+
+    def result(self, search_id: str) -> IndexSearchResult:
+        return self._runner.call(self._async.result(search_id))
+
+    def wait(
+        self,
+        search_id: str,
+        *,
+        timeout_seconds: float = INDEX_WAIT_SECONDS_DEFAULT,
+        poll_seconds: float = INDEX_POLL_SECONDS_DEFAULT,
+    ) -> IndexSearchResult:
+        return self._runner.call(
+            self._async.wait(search_id, timeout_seconds=timeout_seconds, poll_seconds=poll_seconds)
+        )
+
+    def cancel(
+        self, search_id: str, *, idempotency_key: str | None = None
+    ) -> IndexKeyed[IndexSearchStatus]:
+        return self._runner.call(self._async.cancel(search_id, idempotency_key=idempotency_key))
+
+    def contents(
+        self,
+        contribution_id: str,
+        revision_id: str,
+        *,
+        asset_id: str | None = None,
+        start_byte: int | None = None,
+        max_bytes: int | None = None,
+        idempotency_key: str | None = None,
+    ) -> IndexKeyed[IndexContents]:
+        return self._runner.call(
+            self._async.contents(
+                contribution_id,
+                revision_id,
+                asset_id=asset_id,
+                start_byte=start_byte,
+                max_bytes=max_bytes,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+
+_copy_method_docs(IndexClient, AsyncIndex)
 
 
 class ArtifactsClient:

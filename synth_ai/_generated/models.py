@@ -270,6 +270,62 @@ class ImageVisibility(StrEnum):
     PRIVATE = "private"
 
 
+class IndexFastSearchResultMode(StrEnum):
+    FAST = "fast"
+
+
+class IndexFastSearchResultOutcome(StrEnum):
+    MATCHED = "matched"
+    NO_MATCH = "no_match"
+
+
+class IndexReceiptHoldState(StrEnum):
+    NONE = "none"
+    HELD = "held"
+    RELEASED = "released"
+    SETTLED = "settled"
+
+
+class IndexReceiptState(StrEnum):
+    PENDING = "pending"
+    HELD = "held"
+    SETTLED = "settled"
+
+
+class IndexSearchResultMode(StrEnum):
+    FAST = "fast"
+    DEEP = "deep"
+
+
+class IndexSearchResultOutcome(StrEnum):
+    MATCHED = "matched"
+    NO_MATCH = "no_match"
+    ANSWERED = "answered"
+    INSUFFICIENT_EVIDENCE = "insufficient_evidence"
+
+
+class IndexSearchStatusMode(StrEnum):
+    FAST = "fast"
+    DEEP = "deep"
+
+
+class IndexSearchStatusResultState(StrEnum):
+    PENDING = "pending"
+    AVAILABLE = "available"
+    UNAVAILABLE = "unavailable"
+    EXPIRED = "expired"
+    NONE = "none"
+
+
+class IndexSearchStatusStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    CANCELLING = "cancelling"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
 class LaunchChoiceExclusionCause(StrEnum):
     LOCALITY = "locality"
     NOT_EXECUTABLE = "not_executable"
@@ -1964,6 +2020,117 @@ class HostedArtifactShareGrant(WireModel):
     url: str
     revoked: bool
     created_at: str
+
+
+class IndexCapabilitiesRequestLimitsDeepDeadlineSeconds(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    min: int
+    max: int
+    default: int
+
+
+class IndexContentsRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
+    revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
+    asset_id: Annotated[str, Field(min_length=1)] | None = None
+    start_byte: Annotated[int, Field(ge=0)] | None = None
+    max_bytes: Annotated[int, Field(ge=1, le=16384)] | None = None
+
+
+class IndexCorpus(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    generation: str
+    projection_version: str
+
+
+class IndexExcerpt(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
+    revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
+    revision_digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    asset_id: str | None
+    chunk_id: str | None
+    start_byte: Annotated[int, Field(ge=0)]
+    end_byte: Annotated[int, Field(ge=0)]
+    text: str
+
+
+class IndexReference(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
+    revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
+    revision_digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+
+
+class IndexSearchRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    query: Annotated[str, Field(min_length=1, max_length=2048)]
+    collections: (
+        Annotated[
+            list[Annotated[str, Field(min_length=1, max_length=128)]],
+            Field(max_length=8),
+            AfterValidator(unique_items),
+        ]
+        | None
+    ) = None
+    result_count: Annotated[int, Field(ge=1, le=20)] | None = None
+
+
+class IndexWindowLimits(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    minute: Annotated[int, Field(ge=0)]
+    hour: Annotated[int, Field(ge=0)]
+    day: Annotated[int, Field(ge=0)]
 
 
 class InitResearchLogRequest(WireModel):
@@ -4734,6 +4901,154 @@ class IncludedAllowance(WireModel):
     reset_at: str
 
 
+class IndexCapabilitiesPrices(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    fast_search: Money
+    source_read: Money
+    deep_minimum: Money
+    deep_supplier_multiplier: Annotated[str, Field(pattern="^[0-9]+(\\.[0-9]+)?$")]
+    deep_default_maximum_charge: Money
+    deep_maximum_charge: Money
+
+
+class IndexCapabilitiesRateLimits(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    fast: IndexWindowLimits
+    deep: IndexWindowLimits
+    source: IndexWindowLimits
+
+
+class IndexCapabilitiesRequestLimits(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    max_body_bytes: int
+    max_query_bytes: int
+    max_result_count: int
+    max_collections: int
+    max_source_bytes: int
+    max_idempotency_key_bytes: int
+    deep_deadline_seconds: IndexCapabilitiesRequestLimitsDeepDeadlineSeconds
+
+
+class IndexClaim(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    text: Annotated[str, Field(min_length=1)]
+    citations: Annotated[list[IndexExcerpt], Field(min_length=1)]
+
+
+class IndexContents(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
+    revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
+    revision_digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    asset_id: str
+    text: str
+    start_byte: Annotated[int, Field(ge=0)]
+    end_byte: Annotated[int, Field(ge=0)]
+    next_start_byte: Annotated[int, Field(ge=0)] | None
+    generation: str
+    operation_id: Annotated[str, Field(pattern="^iop_[A-Za-z0-9_-]{22}$")]
+    receipt_id: Annotated[str, Field(pattern="^irc_[A-Za-z0-9_-]{22}$")]
+    customer_charge: Money
+
+
+class IndexDeepInsufficientEvidence(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    outcome: Literal["insufficient_evidence"]
+    answer: None
+    citations: Annotated[list[IndexExcerpt], Field(max_length=0)]
+    corpus: IndexCorpus
+
+
+class IndexDeepLimits(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    maximum_charge: Money | None = None
+    deadline_seconds: Annotated[int, Field(ge=30, le=600)] | None = None
+
+
+class IndexHit(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    rank: Annotated[int, Field(ge=1)]
+    reference: IndexReference
+    highlights: list[IndexExcerpt]
+
+
+class IndexReceipt(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(pattern="^iop_[A-Za-z0-9_-]{22}$")]
+    receipt_id: Annotated[str, Field(pattern="^irc_[A-Za-z0-9_-]{22}$")]
+    version: Annotated[int, Field(ge=1)]
+    state: Annotated[IndexReceiptState, BeforeValidator(enum_value(IndexReceiptState))]
+    tariff_id: Literal["index-tariff-2026-12-02"]
+    maximum_charge: Money
+    customer_charge: Money | None
+    charge_reason: str | None
+    hold_state: Annotated[IndexReceiptHoldState, BeforeValidator(enum_value(IndexReceiptHoldState))]
+    rate_counted: bool
+
+
 class LaunchChoiceInference(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -6701,6 +7016,116 @@ class HostedArtifact(WireModel):
     pinned: bool
 
 
+class IndexAnswer(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    text: Annotated[str, Field(min_length=1)]
+    claims: Annotated[list[IndexClaim], Field(min_length=1)]
+    notes: list[str]
+
+
+class IndexCapabilities(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contract_version: Literal["synth-index-search-v1"]
+    tariff_id: Literal["index-tariff-2026-12-02"]
+    modes: list[Literal["fast", "deep"]]
+    fast_profile: str
+    deep_profile: str
+    currency: Literal["USD"]
+    prices: IndexCapabilitiesPrices
+    request_limits: IndexCapabilitiesRequestLimits
+    rate_limits: IndexCapabilitiesRateLimits
+    rate_windows: Literal["fixed_utc"]
+    content_retention_seconds: Annotated[int, Field(ge=1)]
+
+
+class IndexDeepSearchRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    query: Annotated[str, Field(min_length=1, max_length=2048)]
+    collections: (
+        Annotated[
+            list[Annotated[str, Field(min_length=1, max_length=128)]],
+            Field(max_length=8),
+            AfterValidator(unique_items),
+        ]
+        | None
+    ) = None
+    result_count: Annotated[int, Field(ge=1, le=20)] | None = None
+    limits: IndexDeepLimits | None = None
+
+
+class IndexFastMatched(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    outcome: Literal["matched"]
+    hits: Annotated[list[IndexHit], Field(min_length=1)]
+    corpus: IndexCorpus
+
+
+class IndexFastNoMatch(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    outcome: Literal["no_match"]
+    hits: Annotated[list[IndexHit], Field(max_length=0)]
+    corpus: IndexCorpus
+
+
+class IndexSearchStatus(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    search_id: Annotated[str, Field(pattern="^isr_[A-Za-z0-9_-]{22}$")]
+    mode: Annotated[IndexSearchStatusMode, BeforeValidator(enum_value(IndexSearchStatusMode))]
+    status: Annotated[IndexSearchStatusStatus, BeforeValidator(enum_value(IndexSearchStatusStatus))]
+    outcome: Literal["matched", "no_match", "answered", "insufficient_evidence", None]
+    failure_code: str | None
+    result_state: Annotated[
+        IndexSearchStatusResultState, BeforeValidator(enum_value(IndexSearchStatusResultState))
+    ]
+    version: Annotated[int, Field(ge=1)]
+    admitted_at: str
+    deadline_at: str
+    terminal_at: str | None
+    receipt: IndexReceipt
+
+
 class LaunchChoiceSandbox(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -7626,6 +8051,48 @@ class HostedArtifactList(WireModel):
     has_more: bool
 
 
+class IndexDeepAnswered(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    outcome: Literal["answered"]
+    answer: IndexAnswer
+    citations: list[IndexExcerpt]
+    corpus: IndexCorpus
+
+
+class IndexFastSearchResult(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    search_id: Annotated[str, Field(pattern="^isr_[A-Za-z0-9_-]{22}$")]
+    mode: Annotated[
+        IndexFastSearchResultMode, BeforeValidator(enum_value(IndexFastSearchResultMode))
+    ]
+    status: Literal["completed"]
+    outcome: Annotated[
+        IndexFastSearchResultOutcome, BeforeValidator(enum_value(IndexFastSearchResultOutcome))
+    ]
+    failure_code: str | None
+    result_state: Literal["available"]
+    version: Annotated[int, Field(ge=1)]
+    admitted_at: str
+    deadline_at: str
+    terminal_at: str
+    receipt: IndexReceipt
+    result: IndexFastMatched | IndexFastNoMatch
+
+
 class LaunchChoices(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -8253,6 +8720,31 @@ class BillingOverview(WireModel):
     plans: PlanCatalog
 
 
+class IndexSearchResult(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    search_id: Annotated[str, Field(pattern="^isr_[A-Za-z0-9_-]{22}$")]
+    mode: Annotated[IndexSearchResultMode, BeforeValidator(enum_value(IndexSearchResultMode))]
+    status: Literal["completed"]
+    outcome: Annotated[
+        IndexSearchResultOutcome, BeforeValidator(enum_value(IndexSearchResultOutcome))
+    ]
+    failure_code: str | None
+    result_state: Literal["available"]
+    version: Annotated[int, Field(ge=1)]
+    admitted_at: str
+    deadline_at: str
+    terminal_at: str
+    receipt: IndexReceipt
+    result: IndexFastMatched | IndexFastNoMatch | IndexDeepAnswered | IndexDeepInsufficientEvidence
+
+
 class ResearchExperimentList(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -8550,6 +9042,13 @@ MODELS: dict[str, type[BaseModel]] = {
     "HostedArtifactBundleFile": HostedArtifactBundleFile,
     "HostedArtifactDiffEntry": HostedArtifactDiffEntry,
     "HostedArtifactShareGrant": HostedArtifactShareGrant,
+    "IndexCapabilitiesRequestLimitsDeepDeadlineSeconds": IndexCapabilitiesRequestLimitsDeepDeadlineSeconds,
+    "IndexContentsRequest": IndexContentsRequest,
+    "IndexCorpus": IndexCorpus,
+    "IndexExcerpt": IndexExcerpt,
+    "IndexReference": IndexReference,
+    "IndexSearchRequest": IndexSearchRequest,
+    "IndexWindowLimits": IndexWindowLimits,
     "InitResearchLogRequest": InitResearchLogRequest,
     "InputFile": InputFile,
     "LaunchBudget": LaunchBudget,
@@ -8704,6 +9203,15 @@ MODELS: dict[str, type[BaseModel]] = {
     "HostedArtifactRevision": HostedArtifactRevision,
     "ImageLayer": ImageLayer,
     "IncludedAllowance": IncludedAllowance,
+    "IndexCapabilitiesPrices": IndexCapabilitiesPrices,
+    "IndexCapabilitiesRateLimits": IndexCapabilitiesRateLimits,
+    "IndexCapabilitiesRequestLimits": IndexCapabilitiesRequestLimits,
+    "IndexClaim": IndexClaim,
+    "IndexContents": IndexContents,
+    "IndexDeepInsufficientEvidence": IndexDeepInsufficientEvidence,
+    "IndexDeepLimits": IndexDeepLimits,
+    "IndexHit": IndexHit,
+    "IndexReceipt": IndexReceipt,
     "LaunchChoiceInference": LaunchChoiceInference,
     "LaunchChoiceSandboxOptionsItem": LaunchChoiceSandboxOptionsItem,
     "LaunchChoicesAffordability": LaunchChoicesAffordability,
@@ -8798,6 +9306,12 @@ MODELS: dict[str, type[BaseModel]] = {
     "FamilyList": FamilyList,
     "FundingSummary": FundingSummary,
     "HostedArtifact": HostedArtifact,
+    "IndexAnswer": IndexAnswer,
+    "IndexCapabilities": IndexCapabilities,
+    "IndexDeepSearchRequest": IndexDeepSearchRequest,
+    "IndexFastMatched": IndexFastMatched,
+    "IndexFastNoMatch": IndexFastNoMatch,
+    "IndexSearchStatus": IndexSearchStatus,
     "LaunchChoiceSandbox": LaunchChoiceSandbox,
     "LimitList": LimitList,
     "OutputPage": OutputPage,
@@ -8836,6 +9350,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "AutoReload": AutoReload,
     "BillingHistoryPage": BillingHistoryPage,
     "HostedArtifactList": HostedArtifactList,
+    "IndexDeepAnswered": IndexDeepAnswered,
+    "IndexFastSearchResult": IndexFastSearchResult,
     "LaunchChoices": LaunchChoices,
     "LaunchRequest": LaunchRequest,
     "NotebookPage": NotebookPage,
@@ -8862,6 +9378,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "UsageSummary": UsageSummary,
     "ArtifactoryRecordList": ArtifactoryRecordList,
     "BillingOverview": BillingOverview,
+    "IndexSearchResult": IndexSearchResult,
     "ResearchExperimentList": ResearchExperimentList,
     "RunEvent": RunEvent,
     "RunMessagePage": RunMessagePage,

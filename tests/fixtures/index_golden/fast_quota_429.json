@@ -1,0 +1,17 @@
+{
+  "body": {
+    "code": "index_quota_exceeded",
+    "detail": "Too Many Requests",
+    "instance": "urn:request:ID",
+    "operation_class": "fast",
+    "outcome": "not_accepted",
+    "rate_window": "minute",
+    "retryable": true,
+    "service": "synth-backend",
+    "stage": "index_search",
+    "status": 429,
+    "title": "Too Many Requests",
+    "type": "https://docs.usesynth.ai/errors/index_quota_exceeded"
+  },
+  "status_code": 429
+}

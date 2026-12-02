@@ -12,6 +12,7 @@ from ._sync import (
     BillingClient,
     ExperimentsClient,
     ImagesClient,
+    IndexClient,
     NotebooksClient,
     RegistryCredentialsClient,
     ResearchLogsClient,
@@ -72,6 +73,7 @@ class SynthClient:
         self.research_logs = ResearchLogsClient(self._runner, self._async.research_logs)
         self.notebooks = NotebooksClient(self._runner, self._async.notebooks)
         self.artifactory = ArtifactoryClient(self._runner, self._async.artifactory)
+        self.index = IndexClient(self._runner, self._async.index)
         self.registry_credentials = RegistryCredentialsClient(
             self._runner, self._async.registry_credentials
         )

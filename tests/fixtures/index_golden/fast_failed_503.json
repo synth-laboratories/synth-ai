@@ -1,0 +1,17 @@
+{
+  "body": {
+    "cause": "index_scope_unavailable",
+    "code": "index_unavailable",
+    "detail": "Index retrieval is unavailable; the search failed and was not charged.",
+    "instance": "urn:request:ID",
+    "outcome": "not_accepted",
+    "retryable": false,
+    "search_id": "isr_ID",
+    "service": "synth-backend",
+    "stage": "public_index_search",
+    "status": 503,
+    "title": "Service Unavailable",
+    "type": "https://docs.usesynth.ai/errors/index_unavailable"
+  },
+  "status_code": 503
+}
