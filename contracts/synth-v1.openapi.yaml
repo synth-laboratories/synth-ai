@@ -11849,6 +11849,10 @@ components:
             x-synth-event-kind: trial_child.ready
           - $ref: '#/components/schemas/TrialChildRefusedPayload'
             x-synth-event-kind: trial_child.refused
+          - $ref: '#/components/schemas/RolloutProgressPayload'
+            x-synth-event-kind: rollout.progress
+          - $ref: '#/components/schemas/TargetVisualPayload'
+            x-synth-event-kind: target.visual
           - type: 'null'
     RunGuidance:
       type: object
@@ -18168,6 +18172,396 @@ components:
       - terminal_state
       - refusal_code
       - refused_at
+
+    RolloutProgressPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `rollout.progress` (`synth.rollout-progress.v1`, SYN-6204).
+      properties:
+        schema_version:
+          type: string
+          const: synth.rollout-progress.v1
+        as_of_ms:
+          type: integer
+          minimum: 0
+        observed_at_unix_ms:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        rollout_id:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 128
+        trial_id:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 128
+        phase:
+          type:
+          - string
+          - 'null'
+          enum: [setup, agent, work, verification, verifier, publication, cleanup, null]
+        sequence:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        run_id:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 128
+        source:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 128
+        sandbox_id:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 128
+        operation_id:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 128
+        actor_id:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 128
+        allowance:
+          type: object
+          additionalProperties: false
+          required:
+          - availability
+          - dimensions
+          properties:
+            availability:
+              type: string
+              enum: [known, unavailable, stale, not_applicable]
+            limits_revision:
+              type: integer
+              minimum: 0
+            dimensions:
+              type: array
+              maxItems: 16
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                - dimension
+                - unit
+                - used
+                - cap
+                - state
+                - availability
+                properties:
+                  dimension:
+                    type: string
+                    minLength: 1
+                    maxLength: 64
+                  unit:
+                    type: string
+                    minLength: 1
+                    maxLength: 40
+                  used:
+                    type:
+                    - number
+                    - 'null'
+                    minimum: 0
+                  reserved:
+                    type:
+                    - number
+                    - 'null'
+                    minimum: 0
+                  cap:
+                    type:
+                    - number
+                    - 'null'
+                    minimum: 0
+                  remaining:
+                    type:
+                    - number
+                    - 'null'
+                    minimum: 0
+                  state:
+                    type: string
+                    enum: [ok, warning, reached, unavailable]
+                  availability:
+                    type: string
+                    enum: [known, unavailable, stale, not_applicable]
+                  reason_code:
+                    type:
+                    - string
+                    - 'null'
+                    minLength: 1
+                    maxLength: 64
+        work_coverage:
+          type: object
+          additionalProperties: false
+          required:
+          - unit
+          - completed
+          - planned
+          - in_flight
+          - failed
+          - availability
+          properties:
+            unit:
+              type: string
+              minLength: 1
+              maxLength: 40
+            completed:
+              type: integer
+              minimum: 0
+            planned:
+              type:
+              - integer
+              - 'null'
+              minimum: 0
+            in_flight:
+              type: integer
+              minimum: 0
+            failed:
+              type: integer
+              minimum: 0
+            split:
+              type:
+              - string
+              - 'null'
+              enum: [train, public, validation, sealed, heldout, null]
+            availability:
+              type: string
+              enum: [known, unavailable, stale, not_applicable]
+        objective_metric:
+          type: object
+          additionalProperties: false
+          required:
+          - objective_id
+          - split
+          - current
+          - best
+          - samples
+          - authority
+          - availability
+          properties:
+            objective_id:
+              type:
+              - string
+              - 'null'
+              minLength: 1
+              maxLength: 160
+            split:
+              type:
+              - string
+              - 'null'
+              enum: [train, public, validation, sealed, heldout, null]
+            current:
+              type:
+              - number
+              - 'null'
+            best:
+              type:
+              - number
+              - 'null'
+            samples:
+              type: integer
+              minimum: 0
+            unit:
+              type: string
+              maxLength: 40
+            authority:
+              type: string
+              enum: [settled, provisional, agent_reported]
+            availability:
+              type: string
+              enum: [known, unavailable, stale, not_applicable]
+        liveness:
+          type: object
+          additionalProperties: false
+          required:
+          - status
+          - active_workers
+          - last_heartbeat_at
+          - heartbeat_age_ms
+          - availability
+          properties:
+            status:
+              type: string
+              enum: [active, waiting, stalled, draining, closed, in_doubt]
+            active_workers:
+              type: integer
+              minimum: 0
+            last_heartbeat_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            heartbeat_age_ms:
+              type:
+              - integer
+              - 'null'
+              minimum: 0
+            phase:
+              type:
+              - string
+              - 'null'
+              minLength: 1
+              maxLength: 128
+            availability:
+              type: string
+              enum: [known, unavailable, stale, not_applicable]
+      required:
+      - schema_version
+      - as_of_ms
+      - allowance
+      - work_coverage
+      - objective_metric
+      - liveness
+
+    TargetVisualPayload:
+      type: object
+      additionalProperties: false
+      description: Typed RunEvent payload for `target.visual` (`synth.target-visual.v1`, <= 16_384 bytes inline summary + optional Artifact Platform ref, SYN-6204).
+      properties:
+        schema_version:
+          type: string
+          const: synth.target-visual.v1
+        target_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        join_key:
+          type: object
+          additionalProperties: false
+          required:
+          - trial_id
+          - policy_id
+          - origin
+          properties:
+            trial_id:
+              type: string
+              minLength: 1
+              maxLength: 128
+            policy_id:
+              type: string
+              minLength: 1
+              maxLength: 128
+            rollout_id:
+              type:
+              - string
+              - 'null'
+              minLength: 1
+              maxLength: 128
+            task_id:
+              type:
+              - string
+              - 'null'
+              minLength: 1
+              maxLength: 128
+            seed:
+              type:
+              - integer
+              - 'null'
+            split:
+              type:
+              - string
+              - 'null'
+              enum: [train, public, validation, sealed, heldout, null]
+            origin:
+              oneOf:
+              - type: string
+                const: fresh
+              - type: object
+                additionalProperties: false
+                required:
+                - checkpoint
+                properties:
+                  checkpoint:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - parent_rollout_id
+                    - policy_call_index
+                    properties:
+                      parent_rollout_id:
+                        type: string
+                        minLength: 1
+                        maxLength: 128
+                      policy_call_index:
+                        type: integer
+                        minimum: 0
+        inline_summary_bytes:
+          type: integer
+          minimum: 0
+          maximum: 16384
+        inline_summary:
+          type: object
+          maxProperties: 64
+        summary_text:
+          type:
+          - string
+          - 'null'
+          maxLength: 16384
+        artifact_ref:
+          oneOf:
+          - type: 'null'
+          - type: object
+            additionalProperties: false
+            required:
+            - artifact_id
+            - revision_id
+            - digest_sha256
+            - media_type
+            - size_bytes
+            properties:
+              artifact_id:
+                type: string
+                minLength: 1
+                maxLength: 160
+              revision_id:
+                type: string
+                minLength: 1
+                maxLength: 128
+              digest_sha256:
+                type: string
+                pattern: ^sha256:[0-9a-f]{64}$
+              media_type:
+                type: string
+                minLength: 1
+                maxLength: 128
+              size_bytes:
+                type: integer
+                minimum: 0
+        artifact_id:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 160
+        artifact_digest_sha256:
+          type:
+          - string
+          - 'null'
+          pattern: ^sha256:[0-9a-f]{64}$
+      required:
+      - schema_version
+      - target_id
+      - join_key
+      - inline_summary_bytes
+      - inline_summary
 
     NotebookSummary:
       type: object

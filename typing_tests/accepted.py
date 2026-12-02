@@ -30,9 +30,11 @@ from synth_ai.errors import WaitTimeoutError
 from synth_ai.models import (
     DirectSandboxPage,
     InputFile,
+    RolloutProgressPayload,
     RunInputs,
     RunProfileCatalog,
     StreamCheckpoint,
+    TargetVisualPayload,
 )
 
 
@@ -151,3 +153,15 @@ async def sandbox_primitives_contract(
     sandboxes = sync_client.swarms.sandboxes("run")
     if sandboxes.resources is not None:
         assert_type(sandboxes.resources, DirectSandboxPage)
+
+
+def observation_event_payloads(event: RunEvent) -> None:
+    if isinstance(event.payload, RolloutProgressPayload):
+        assert_type(event.payload.as_of_ms, int)
+        assert_type(event.payload.work_coverage.completed, int)
+        assert_type(event.payload.objective_metric.samples, int)
+        assert_type(event.payload.liveness.active_workers, int)
+    elif isinstance(event.payload, TargetVisualPayload):
+        assert_type(event.payload.target_id, str)
+        assert_type(event.payload.inline_summary_bytes, int)
+        assert_type(event.payload.inline_summary, dict[str, JsonValue])

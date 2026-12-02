@@ -666,6 +666,63 @@ class ReviseArtifactoryRecordRequestAuthorKind(StrEnum):
     SWARM_ACTOR = "swarm_actor"
 
 
+class RolloutProgressPayloadAllowanceAvailability(StrEnum):
+    KNOWN = "known"
+    UNAVAILABLE = "unavailable"
+    STALE = "stale"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class RolloutProgressPayloadAllowanceDimensionsItemAvailability(StrEnum):
+    KNOWN = "known"
+    UNAVAILABLE = "unavailable"
+    STALE = "stale"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class RolloutProgressPayloadAllowanceDimensionsItemState(StrEnum):
+    OK = "ok"
+    WARNING = "warning"
+    REACHED = "reached"
+    UNAVAILABLE = "unavailable"
+
+
+class RolloutProgressPayloadLivenessAvailability(StrEnum):
+    KNOWN = "known"
+    UNAVAILABLE = "unavailable"
+    STALE = "stale"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class RolloutProgressPayloadLivenessStatus(StrEnum):
+    ACTIVE = "active"
+    WAITING = "waiting"
+    STALLED = "stalled"
+    DRAINING = "draining"
+    CLOSED = "closed"
+    IN_DOUBT = "in_doubt"
+
+
+class RolloutProgressPayloadObjectiveMetricAuthority(StrEnum):
+    SETTLED = "settled"
+    PROVISIONAL = "provisional"
+    AGENT_REPORTED = "agent_reported"
+
+
+class RolloutProgressPayloadObjectiveMetricAvailability(StrEnum):
+    KNOWN = "known"
+    UNAVAILABLE = "unavailable"
+    STALE = "stale"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class RolloutProgressPayloadWorkCoverageAvailability(StrEnum):
+    KNOWN = "known"
+    UNAVAILABLE = "unavailable"
+    STALE = "stale"
+    NOT_APPLICABLE = "not_applicable"
+
+
 class RunAllocationActorComputeMetering(StrEnum):
     NOT_METERED = "not_metered"
     PENDING = "pending"
@@ -2821,6 +2878,101 @@ class RoleAssignment(WireModel):
     ) = None
 
 
+class RolloutProgressPayloadAllowanceDimensionsItem(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    dimension: Annotated[str, Field(min_length=1, max_length=64)]
+    unit: Annotated[str, Field(min_length=1, max_length=40)]
+    used: Annotated[float, Field(ge=0)] | None
+    reserved: Annotated[float, Field(ge=0)] | None = None
+    cap: Annotated[float, Field(ge=0)] | None
+    remaining: Annotated[float, Field(ge=0)] | None = None
+    state: Annotated[
+        RolloutProgressPayloadAllowanceDimensionsItemState,
+        BeforeValidator(enum_value(RolloutProgressPayloadAllowanceDimensionsItemState)),
+    ]
+    availability: Annotated[
+        RolloutProgressPayloadAllowanceDimensionsItemAvailability,
+        BeforeValidator(enum_value(RolloutProgressPayloadAllowanceDimensionsItemAvailability)),
+    ]
+    reason_code: Annotated[str, Field(min_length=1, max_length=64)] | None = None
+
+
+class RolloutProgressPayloadLiveness(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    status: Annotated[
+        RolloutProgressPayloadLivenessStatus,
+        BeforeValidator(enum_value(RolloutProgressPayloadLivenessStatus)),
+    ]
+    active_workers: Annotated[int, Field(ge=0)]
+    last_heartbeat_at: str | None
+    heartbeat_age_ms: Annotated[int, Field(ge=0)] | None
+    phase: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    availability: Annotated[
+        RolloutProgressPayloadLivenessAvailability,
+        BeforeValidator(enum_value(RolloutProgressPayloadLivenessAvailability)),
+    ]
+
+
+class RolloutProgressPayloadObjectiveMetric(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    objective_id: Annotated[str, Field(min_length=1, max_length=160)] | None
+    split: Literal["train", "public", "validation", "sealed", "heldout", None]
+    current: float | None
+    best: float | None
+    samples: Annotated[int, Field(ge=0)]
+    unit: Annotated[str, Field(max_length=40)] | None = None
+    authority: Annotated[
+        RolloutProgressPayloadObjectiveMetricAuthority,
+        BeforeValidator(enum_value(RolloutProgressPayloadObjectiveMetricAuthority)),
+    ]
+    availability: Annotated[
+        RolloutProgressPayloadObjectiveMetricAvailability,
+        BeforeValidator(enum_value(RolloutProgressPayloadObjectiveMetricAvailability)),
+    ]
+
+
+class RolloutProgressPayloadWorkCoverage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    unit: Annotated[str, Field(min_length=1, max_length=40)]
+    completed: Annotated[int, Field(ge=0)]
+    planned: Annotated[int, Field(ge=0)] | None
+    in_flight: Annotated[int, Field(ge=0)]
+    failed: Annotated[int, Field(ge=0)]
+    split: Literal["train", "public", "validation", "sealed", "heldout", None] | None = None
+    availability: Annotated[
+        RolloutProgressPayloadWorkCoverageAvailability,
+        BeforeValidator(enum_value(RolloutProgressPayloadWorkCoverageAvailability)),
+    ]
+
+
 class RoutingActor(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -3779,6 +3931,35 @@ class SwarmsVariantVersion(WireModel):
     )
     id: Annotated[str, Field(min_length=1, max_length=128)]
     version: Annotated[str, Field(pattern="^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")]
+
+
+class TargetVisualPayloadArtifactRef1(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    artifact_id: Annotated[str, Field(min_length=1, max_length=160)]
+    revision_id: Annotated[str, Field(min_length=1, max_length=128)]
+    digest_sha256: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")]
+    media_type: Annotated[str, Field(min_length=1, max_length=128)]
+    size_bytes: Annotated[int, Field(ge=0)]
+
+
+class TargetVisualPayloadJoinKeyOrigin1Checkpoint(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    parent_rollout_id: Annotated[str, Field(min_length=1, max_length=128)]
+    policy_call_index: Annotated[int, Field(ge=0)]
 
 
 class TermsAcceptance(WireModel):
@@ -5113,6 +5294,23 @@ class ResolvedOptimizer(WireModel):
     definition_digest: str
 
 
+class RolloutProgressPayloadAllowance(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    availability: Annotated[
+        RolloutProgressPayloadAllowanceAvailability,
+        BeforeValidator(enum_value(RolloutProgressPayloadAllowanceAvailability)),
+    ]
+    limits_revision: Annotated[int, Field(ge=0)] | None = None
+    dimensions: Annotated[list[RolloutProgressPayloadAllowanceDimensionsItem], Field(max_length=16)]
+
+
 class RoutingCatalog(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -6002,6 +6200,18 @@ class SubscriptionChangePreview(WireModel):
     new_period_end: str | None
 
 
+class TargetVisualPayloadJoinKeyOrigin1(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    checkpoint: TargetVisualPayloadJoinKeyOrigin1Checkpoint
+
+
 class TopologyCatalogEntry(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -6722,6 +6932,38 @@ class ReviseArtifactoryRecordRequest(WireModel):
     finding: ArtifactoryFinding | None = None
 
 
+class RolloutProgressPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_version: Literal["synth.rollout-progress.v1"]
+    as_of_ms: Annotated[int, Field(ge=0)]
+    observed_at_unix_ms: Annotated[int, Field(ge=0)] | None = None
+    rollout_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    trial_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    phase: (
+        Literal[
+            "setup", "agent", "work", "verification", "verifier", "publication", "cleanup", None
+        ]
+        | None
+    ) = None
+    sequence: Annotated[int, Field(ge=0)] | None = None
+    run_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    source: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    sandbox_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    operation_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    actor_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    allowance: RolloutProgressPayloadAllowance
+    work_coverage: RolloutProgressPayloadWorkCoverage
+    objective_metric: RolloutProgressPayloadObjectiveMetric
+    liveness: RolloutProgressPayloadLiveness
+
+
 class RoutingReadback(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -7230,6 +7472,24 @@ class SandboxVolumePage(WireModel):
     items: list[SandboxVolume]
     next_cursor: str | None = None
     has_more: bool
+
+
+class TargetVisualPayloadJoinKey(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    trial_id: Annotated[str, Field(min_length=1, max_length=128)]
+    policy_id: Annotated[str, Field(min_length=1, max_length=128)]
+    rollout_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    task_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    seed: int | None = None
+    split: Literal["train", "public", "validation", "sealed", "heldout", None] | None = None
+    origin: Literal["fresh"] | TargetVisualPayloadJoinKeyOrigin1
 
 
 class UsageRecordPage(WireModel):
@@ -7892,6 +8152,26 @@ class SandboxEnvironmentImagePage(WireModel):
     has_more: bool
 
 
+class TargetVisualPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_version: Literal["synth.target-visual.v1"]
+    target_id: Annotated[str, Field(min_length=1, max_length=128)]
+    join_key: TargetVisualPayloadJoinKey
+    inline_summary_bytes: Annotated[int, Field(ge=0, le=16384)]
+    inline_summary: dict[str, JsonValue]
+    summary_text: Annotated[str, Field(max_length=16384)] | None = None
+    artifact_ref: TargetVisualPayloadArtifactRef1 | None = None
+    artifact_id: Annotated[str, Field(min_length=1, max_length=160)] | None = None
+    artifact_digest_sha256: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+
+
 class UsageSummary(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -8006,6 +8286,8 @@ class RunEvent(WireModel):
             | ColdScorerRefusedPayload
             | TrialChildReadyPayload
             | TrialChildRefusedPayload
+            | RolloutProgressPayload
+            | TargetVisualPayload
             | None,
             BeforeValidator(
                 event_payload(
@@ -8051,6 +8333,8 @@ class RunEvent(WireModel):
                         "cold_scorer.refused": ColdScorerRefusedPayload,
                         "trial_child.ready": TrialChildReadyPayload,
                         "trial_child.refused": TrialChildRefusedPayload,
+                        "rollout.progress": RolloutProgressPayload,
+                        "target.visual": TargetVisualPayload,
                     }
                 )
             ),
@@ -8287,6 +8571,10 @@ MODELS: dict[str, type[BaseModel]] = {
     "ResolvedActor": ResolvedActor,
     "ReviseResearchExperimentRequest": ReviseResearchExperimentRequest,
     "RoleAssignment": RoleAssignment,
+    "RolloutProgressPayloadAllowanceDimensionsItem": RolloutProgressPayloadAllowanceDimensionsItem,
+    "RolloutProgressPayloadLiveness": RolloutProgressPayloadLiveness,
+    "RolloutProgressPayloadObjectiveMetric": RolloutProgressPayloadObjectiveMetric,
+    "RolloutProgressPayloadWorkCoverage": RolloutProgressPayloadWorkCoverage,
     "RoutingActor": RoutingActor,
     "RoutingModelCapability": RoutingModelCapability,
     "RunAllocationActorPlacementsItem": RunAllocationActorPlacementsItem,
@@ -8343,6 +8631,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "Subscription": Subscription,
     "SubscriptionChangeRequest": SubscriptionChangeRequest,
     "SwarmsVariantVersion": SwarmsVariantVersion,
+    "TargetVisualPayloadArtifactRef1": TargetVisualPayloadArtifactRef1,
+    "TargetVisualPayloadJoinKeyOrigin1Checkpoint": TargetVisualPayloadJoinKeyOrigin1Checkpoint,
     "TermsAcceptance": TermsAcceptance,
     "TermsAcceptanceRequest": TermsAcceptanceRequest,
     "TopologyParamBounds": TopologyParamBounds,
@@ -8413,6 +8703,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "ResearchTrialCharge": ResearchTrialCharge,
     "ResearchTrialScore": ResearchTrialScore,
     "ResolvedOptimizer": ResolvedOptimizer,
+    "RolloutProgressPayloadAllowance": RolloutProgressPayloadAllowance,
     "RoutingCatalog": RoutingCatalog,
     "RoutingConstraints": RoutingConstraints,
     "RunAllocationActorLaunch": RunAllocationActorLaunch,
@@ -8453,6 +8744,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "SetSpendAlertsRequest": SetSpendAlertsRequest,
     "SpendAlerts": SpendAlerts,
     "SubscriptionChangePreview": SubscriptionChangePreview,
+    "TargetVisualPayloadJoinKeyOrigin1": TargetVisualPayloadJoinKeyOrigin1,
     "TopologyCatalogEntry": TopologyCatalogEntry,
     "TrialComparisonObjective": TrialComparisonObjective,
     "UpdateApiKeyRequest": UpdateApiKeyRequest,
@@ -8487,6 +8779,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "ResearchLogEntryList": ResearchLogEntryList,
     "ResearchTrialRecord": ResearchTrialRecord,
     "ReviseArtifactoryRecordRequest": ReviseArtifactoryRecordRequest,
+    "RolloutProgressPayload": RolloutProgressPayload,
     "RoutingReadback": RoutingReadback,
     "RunAllocationActor": RunAllocationActor,
     "RunApproval": RunApproval,
@@ -8506,6 +8799,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunSelection": RunSelection,
     "SandboxEnvironmentImage": SandboxEnvironmentImage,
     "SandboxVolumePage": SandboxVolumePage,
+    "TargetVisualPayloadJoinKey": TargetVisualPayloadJoinKey,
     "UsageRecordPage": UsageRecordPage,
     "UsageSummaryBySource": UsageSummaryBySource,
     "ArtifactoryRecord": ArtifactoryRecord,
@@ -8534,6 +8828,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunSnapshot": RunSnapshot,
     "RunTrialComparisonsPage": RunTrialComparisonsPage,
     "SandboxEnvironmentImagePage": SandboxEnvironmentImagePage,
+    "TargetVisualPayload": TargetVisualPayload,
     "UsageSummary": UsageSummary,
     "ArtifactoryRecordList": ArtifactoryRecordList,
     "BillingOverview": BillingOverview,
