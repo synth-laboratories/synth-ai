@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from synth_ai._generated.models import MODELS, UsageKeyBucket
 from synth_ai._generated.operations import OPERATIONS
 from synth_ai._transport import Transport
+from synth_ai.mcp.index_tools import INDEX_TOOLS
 from synth_ai.mcp.tools import TOOLS
 
 ROOT = Path(__file__).parents[1]
@@ -56,7 +57,15 @@ def test_mcp_inventory(contract):
         for op in item.values()
         if isinstance(op, dict) and "x-synth-mcp-name" in op
     }
-    assert {tool["operationId"]: tool["name"] for tool in TOOLS} == declared
+    # Exposure-gated Index ops are hand-registered (not in the generated catalog) under the
+    # same contract names; waitIndexSearch is a client-side composite with no contract op.
+    gated = {
+        tool["operationId"]: tool["name"]
+        for tool in INDEX_TOOLS
+        if tool["operationId"] != "waitIndexSearch"
+    }
+    assert {tool["operationId"]: tool["name"] for tool in TOOLS} | gated == declared
+    assert not gated.keys() & {tool["operationId"] for tool in TOOLS}
     assert json.loads((ROOT / "contracts/mcp-tools.json").read_text())["tools"] == TOOLS
 
 
