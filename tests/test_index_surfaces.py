@@ -140,3 +140,27 @@ async def test_mcp_lists_index_tools_and_round_trips_a_deep_start():
         "maximum_charge": {"amount": "0.25", "currency": "USD"}
     }
     assert refused.isError and len(seen) == 1
+
+
+def test_mcp_index_tool_names_are_the_contract_names():
+    """Full cutover: every contract Index op is served under its x-synth-mcp-name, no aliases."""
+    from pathlib import Path
+
+    import yaml
+
+    from synth_ai.mcp.index_tools import INDEX_TOOLS
+
+    document = yaml.safe_load(
+        (Path(__file__).parents[1] / "contracts/synth-v1.openapi.yaml").read_text()
+    )
+    contract = {
+        operation["operationId"]: operation["x-synth-mcp-name"]
+        for item in document["paths"].values()
+        for operation in item.values()
+        if isinstance(operation, dict) and "index" in operation.get("tags", [])
+    }
+    assert len(contract) == 7
+    served = {tool["operationId"]: tool["name"] for tool in INDEX_TOOLS}
+    # waitIndexSearch is the one client-side composite (polls getIndexSearchResult).
+    assert served.pop("waitIndexSearch") == "index_search_wait"
+    assert served == contract

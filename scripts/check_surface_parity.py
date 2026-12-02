@@ -29,6 +29,10 @@ TRANSPORT_METHODS = frozenset({"request", "invoke", "stream", "event_stream", "d
 # Public browser share-link resolution endpoints that Core intentionally publishes on /v1/
 # with optional/anonymous auth and no x-synth-mcp-name; still required on SDK and CLI.
 NON_MCP_OPERATIONS = frozenset({"resolveArtifactShare"})
+# Exposure-gated (x-synth-status: planned + x-synth-exposure-gate) operations are not in the
+# generated catalog; their MCP tools are registered by hand here as `_tool(name, operationId, ...)`
+# and must carry exactly the contract's x-synth-mcp-name (SYN-6214).
+GATED_TOOL_REGISTRIES = ("synth_ai/mcp/index_tools.py",)
 
 
 class Code(StrEnum):
@@ -213,6 +217,27 @@ def mcp_domain(operation: dict[str, object], scope_domains: frozenset[str]) -> s
     return scope.split(":")[0]
 
 
+def gated_tool_names(root: Path) -> dict[str, str]:
+    """operationId -> tool name from literal `_tool(name, operationId, ...)` registrations."""
+    names: dict[str, str] = {}
+    for relative in GATED_TOOL_REGISTRIES:
+        path = root / relative
+        if not path.is_file():
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            if not (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "_tool"
+                and len(node.args) >= 2
+            ):
+                continue
+            name, operation = node.args[0], node.args[1]
+            if isinstance(name, ast.Constant) and isinstance(operation, ast.Constant):
+                names[str(operation.value)] = str(name.value)
+    return names
+
+
 def audit(root: Path) -> tuple[Finding, ...]:
     document = yaml.safe_load((root / "contracts/synth-v1.openapi.yaml").read_text())
     scope_domains = frozenset(
@@ -267,6 +292,19 @@ def audit(root: Path) -> tuple[Finding, ...]:
         calls[surface] = frozenset(collected)
     tools = json.loads((root / "contracts/mcp-tools.json").read_text())["tools"]
     names = {tool["operationId"]: tool["name"] for tool in tools}
+    gated = frozenset(
+        operation["operationId"]
+        for item in document["paths"].values()
+        for method, operation in item.items()
+        if method in HTTP_METHODS
+        and operation.get("x-synth-status") == "planned"
+        and "x-synth-exposure-gate" in operation
+    )
+    names.update(
+        (operation, name)
+        for operation, name in gated_tool_names(root).items()
+        if operation in gated and operation not in names
+    )
     for operation, expected_name, domain in operations:
         methods = frozenset(name for identifier, name in bindings if identifier == operation)
         reachable = frozenset(

@@ -1,9 +1,11 @@
 """Stdio MCP tools for Index search (`synth-index-search-v1`, SYN-6214).
 
-The seven Index operations are exposure-gated (`x-synth-status: planned`) and
-carry no `x-synth-mcp-name`, so the generated catalog does not list them. These
-definitions mirror the closed request schemas of the pinned contract. Keyed
-tools accept an optional `idempotency_key` and return it with the value.
+The seven Index operations are exposure-gated (`x-synth-status: planned`), so
+the generated catalog does not list them. Each tool here carries exactly the
+operation's contract `x-synth-mcp-name` (enforced by check_surface_parity.py);
+`index_search_wait` is the one client-side composite over the result read.
+These definitions mirror the closed request schemas of the pinned contract.
+Keyed tools accept an optional `idempotency_key` and return it with the value.
 """
 
 from __future__ import annotations
