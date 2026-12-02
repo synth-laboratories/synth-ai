@@ -16,10 +16,13 @@ pre-commit:
         python3 -c '
         import pathlib, sys
         limit = 250 * 1024
+        # Generated from the pinned contract (scripts/gen_contract.py); owner raised its
+        # cap to 320 KiB on 2026-12-02 (SYN-6214). Every other path keeps the 250 KiB cap.
         allow = {"contracts/synth-v1.openapi.yaml", "uv.lock"}
-        bad = [p for p in sys.argv[1:] if p not in allow and pathlib.Path(p).is_file() and pathlib.Path(p).stat().st_size > limit]
+        raised = {"synth_ai/_generated/models.py": 320 * 1024}
+        bad = [p for p in sys.argv[1:] if p not in allow and pathlib.Path(p).is_file() and pathlib.Path(p).stat().st_size > raised.get(p, limit)]
         if bad:
-            print("BLOCKED >250 KiB blobs:", ", ".join(bad), file=sys.stderr)
+            print("BLOCKED oversized blobs (250 KiB default):", ", ".join(bad), file=sys.stderr)
             sys.exit(1)
         ' {staged_files}
     landmines-staged:
