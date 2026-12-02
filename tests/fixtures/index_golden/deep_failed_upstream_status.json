@@ -1,0 +1,36 @@
+{
+  "body": {
+    "admitted_at": "TIME",
+    "deadline_at": "TIME",
+    "failure_code": "agents_model_refused",
+    "failure_upstream_code": "model_refused",
+    "failure_upstream_service": "agents",
+    "failure_upstream_status": 0,
+    "mode": "deep",
+    "outcome": null,
+    "receipt": {
+      "charge_reason": "not_completed",
+      "customer_charge": {
+        "amount": "0.00",
+        "currency": "USD"
+      },
+      "hold_state": "released",
+      "maximum_charge": {
+        "amount": "0.50",
+        "currency": "USD"
+      },
+      "operation_id": "iop_ID",
+      "rate_counted": true,
+      "receipt_id": "irc_ID",
+      "state": "settled",
+      "tariff_id": "index-tariff-2026-12-02",
+      "version": 3
+    },
+    "result_state": "none",
+    "search_id": "isr_ID",
+    "status": "failed",
+    "terminal_at": "TIME",
+    "version": 3
+  },
+  "status_code": 200
+}

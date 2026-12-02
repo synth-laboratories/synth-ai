@@ -5999,7 +5999,7 @@ paths:
         '422':
           $ref: '#/components/responses/IndexInvalidRequest'
         '429':
-          $ref: '#/components/responses/IndexQuotaExceeded'
+          $ref: '#/components/responses/IndexDeepTooManyRequests'
         '503':
           $ref: '#/components/responses/IndexDeepCapacityRefused'
         default:
@@ -6266,8 +6266,12 @@ paths:
           $ref: '#/components/responses/IndexInvalidRequest'
         '429':
           $ref: '#/components/responses/IndexQuotaExceeded'
+        '502':
+          $ref: '#/components/responses/IndexUpstreamRefused'
         '503':
           $ref: '#/components/responses/IndexUnavailable'
+        '504':
+          $ref: '#/components/responses/IndexDeadlineExceeded'
         default:
           $ref: '#/components/responses/Problem'
       requestBody:
@@ -9951,6 +9955,28 @@ components:
       headers:
         Retry-After:
           $ref: '#/components/headers/Retry-After'
+    IndexDeepTooManyRequests:
+      description: an Index rate window is exhausted (index_quota_exceeded) or this organization already runs its share of Deep searches (index_deep_org_share_exhausted); nothing was admitted, held or charged
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_deep_org_share_exhausted
+            title: this organization already runs its share of Deep searches
+            status: 429
+            detail: this organization already runs its share of Deep searches; retry after one finishes; nothing was admitted, held or charged
+            instance: urn:request:example
+            code: index_deep_org_share_exhausted
+            service: synth-backend
+            stage: index_platform_deep
+            outcome: not_accepted
+            operation_class: deep
+            dimension: org_in_flight
+            retryable: true
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
     IndexDeepCapacityRefused:
       description: new Deep searches are paused (index_deep_paused) or platform Deep capacity is exhausted (index_deep_capacity_exhausted); nothing was admitted, held or charged
       content:
@@ -9974,7 +10000,15 @@ components:
         Retry-After:
           $ref: '#/components/headers/Retry-After'
     IndexUnavailable:
-      description: Index retrieval is unavailable
+      description: >-
+        Index retrieval is unavailable. A failed Fast search answers index_unavailable with search_id; cause is
+        the stored failure code (index_retrieval_unavailable, index_overloaded, index_unreachable,
+        index_transport_failed, index_scope_unavailable, ...). An exact-source read answers the specific code:
+        index_retrieval_unavailable (synth-index could not serve retrieval, for example a replica without its
+        lexical snapshot; cause is synth-index's code such as index_lexical_unavailable; Retry-After),
+        index_overloaded (synth-index shed load; Retry-After), index_unreachable or index_transport_failed
+        (cause is the transport class), or index_unavailable (a revision-status check did not answer).
+        upstream_status is synth-index's HTTP status when it answered.
       content:
         application/problem+json:
           schema:
@@ -9988,9 +10022,58 @@ components:
             code: index_unavailable
             service: synth-backend
             stage: public_index_search
+            upstream_status: 503
+            upstream_service: synth_index
+            upstream_code: index_lexical_unavailable
+            cause: index_retrieval_unavailable
             outcome: not_accepted
             search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
             retryable: false
+    IndexUpstreamRefused:
+      description: >-
+        synth-index refused or mis-answered Core's own request (Core's fault, not the caller's):
+        index_capability_refused (401/403; cause is synth-index's code such as index_capability_expired),
+        index_request_refused (other 4xx), index_upstream_failed (5xx other than 503/504; outcome unknown),
+        index_response_invalid, index_corpus_unidentified, index_source_window_invalid or
+        index_retrieval_unclassified. Nothing is charged.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_capability_refused
+            title: Bad Gateway
+            status: 502
+            detail: Bad Gateway
+            instance: urn:request:example
+            code: index_capability_refused
+            service: synth-backend
+            stage: index_source_read
+            upstream_status: 401
+            upstream_service: synth_index
+            upstream_code: index_capability_expired
+            cause: index_capability_expired
+            outcome: not_accepted
+    IndexDeadlineExceeded:
+      description: >-
+        synth-index did not answer within the deadline (index_deadline_exceeded); the read may have run
+        (outcome unknown). Nothing is charged.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_deadline_exceeded
+            title: Gateway Timeout
+            status: 504
+            detail: Gateway Timeout
+            instance: urn:request:example
+            code: index_deadline_exceeded
+            service: synth-backend
+            stage: index_source_read
+            upstream_status: 504
+            cause: index_deadline_exceeded
+            outcome: unknown
     IndexApiRetired:
       description: this Index route is retired; use /v1/index
       content:
@@ -11397,6 +11480,22 @@ components:
           type:
           - string
           - 'null'
+        failure_upstream_service:
+          type: string
+          enum: [synth_index, agents]
+          description: On a failed search only, the upstream that refused it (synth-index retrieval or the
+            Agents Deep execution). Absent when Core decided the failure itself.
+        failure_upstream_status:
+          type: integer
+          minimum: 0
+          maximum: 599
+          description: With failure_upstream_service only, the upstream HTTP status; 0 when the upstream
+            reported the failure in its terminal state (an Agents execution that closed failed).
+        failure_upstream_code:
+          type: string
+          pattern: ^[a-z0-9_.]{1,64}$
+          description: With failure_upstream_service only, the upstream's own error code (for example
+            index_lexical_unavailable beside failure_code index_retrieval_unavailable).
         result_state:
           type: string
           enum:
@@ -11458,6 +11557,22 @@ components:
           type:
           - string
           - 'null'
+        failure_upstream_service:
+          type: string
+          enum: [synth_index, agents]
+          description: On a failed search only, the upstream that refused it (synth-index retrieval or the
+            Agents Deep execution). Absent when Core decided the failure itself.
+        failure_upstream_status:
+          type: integer
+          minimum: 0
+          maximum: 599
+          description: With failure_upstream_service only, the upstream HTTP status; 0 when the upstream
+            reported the failure in its terminal state (an Agents execution that closed failed).
+        failure_upstream_code:
+          type: string
+          pattern: ^[a-z0-9_.]{1,64}$
+          description: With failure_upstream_service only, the upstream's own error code (for example
+            index_lexical_unavailable beside failure_code index_retrieval_unavailable).
         result_state:
           const: available
         version:
@@ -11517,6 +11632,22 @@ components:
           type:
           - string
           - 'null'
+        failure_upstream_service:
+          type: string
+          enum: [synth_index, agents]
+          description: On a failed search only, the upstream that refused it (synth-index retrieval or the
+            Agents Deep execution). Absent when Core decided the failure itself.
+        failure_upstream_status:
+          type: integer
+          minimum: 0
+          maximum: 599
+          description: With failure_upstream_service only, the upstream HTTP status; 0 when the upstream
+            reported the failure in its terminal state (an Agents execution that closed failed).
+        failure_upstream_code:
+          type: string
+          pattern: ^[a-z0-9_.]{1,64}$
+          description: With failure_upstream_service only, the upstream's own error code (for example
+            index_lexical_unavailable beside failure_code index_retrieval_unavailable).
         result_state:
           const: available
         version:
@@ -17516,6 +17647,17 @@ components:
           type: string
         upstream_status:
           type: integer
+        upstream_service:
+          type: string
+          enum: [synth_index, agents]
+          description: On index_* errors only, the upstream that refused (synth-index retrieval or the Agents
+            Deep execution). Absent when Core decided the failure itself.
+        upstream_code:
+          type: string
+          pattern: ^[a-z0-9_.]{1,64}$
+          description: On index_* errors only, the upstream's own error code (for example
+            index_lexical_unavailable beside index_retrieval_unavailable; `unclassified` when the upstream
+            named none). A failed Fast search's replay carries the code stored with the failure.
         cause:
           type: string
         outcome:

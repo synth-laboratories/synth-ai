@@ -270,6 +270,11 @@ class ImageVisibility(StrEnum):
     PRIVATE = "private"
 
 
+class IndexFastSearchResultFailureUpstreamService(StrEnum):
+    SYNTH_INDEX = "synth_index"
+    AGENTS = "agents"
+
+
 class IndexFastSearchResultMode(StrEnum):
     FAST = "fast"
 
@@ -292,6 +297,11 @@ class IndexReceiptState(StrEnum):
     SETTLED = "settled"
 
 
+class IndexSearchResultFailureUpstreamService(StrEnum):
+    SYNTH_INDEX = "synth_index"
+    AGENTS = "agents"
+
+
 class IndexSearchResultMode(StrEnum):
     FAST = "fast"
     DEEP = "deep"
@@ -302,6 +312,11 @@ class IndexSearchResultOutcome(StrEnum):
     NO_MATCH = "no_match"
     ANSWERED = "answered"
     INSUFFICIENT_EVIDENCE = "insufficient_evidence"
+
+
+class IndexSearchStatusFailureUpstreamService(StrEnum):
+    SYNTH_INDEX = "synth_index"
+    AGENTS = "agents"
 
 
 class IndexSearchStatusMode(StrEnum):
@@ -603,6 +618,11 @@ class ProblemRateWindow(StrEnum):
 
 class ProblemUnit(StrEnum):
     MICROCENTS = "microcents"
+
+
+class ProblemUpstreamService(StrEnum):
+    SYNTH_INDEX = "synth_index"
+    AGENTS = "agents"
 
 
 class ProblemWindow(StrEnum):
@@ -5498,6 +5518,11 @@ class Problem(WireModel):
     service: str
     stage: str
     upstream_status: int | None = None
+    upstream_service: (
+        Annotated[ProblemUpstreamService, BeforeValidator(enum_value(ProblemUpstreamService))]
+        | None
+    ) = None
+    upstream_code: Annotated[str, Field(pattern="^[a-z0-9_.]{1,64}$")] | None = None
     cause: str | None = None
     outcome: Annotated[ProblemOutcome, BeforeValidator(enum_value(ProblemOutcome))]
     retryable: bool | None = None
@@ -7198,6 +7223,15 @@ class IndexSearchStatus(WireModel):
     status: Annotated[IndexSearchStatusStatus, BeforeValidator(enum_value(IndexSearchStatusStatus))]
     outcome: Literal["matched", "no_match", "answered", "insufficient_evidence", None]
     failure_code: str | None
+    failure_upstream_service: (
+        Annotated[
+            IndexSearchStatusFailureUpstreamService,
+            BeforeValidator(enum_value(IndexSearchStatusFailureUpstreamService)),
+        ]
+        | None
+    ) = None
+    failure_upstream_status: Annotated[int, Field(ge=0, le=599)] | None = None
+    failure_upstream_code: Annotated[str, Field(pattern="^[a-z0-9_.]{1,64}$")] | None = None
     result_state: Annotated[
         IndexSearchStatusResultState, BeforeValidator(enum_value(IndexSearchStatusResultState))
     ]
@@ -8167,6 +8201,15 @@ class IndexFastSearchResult(WireModel):
         IndexFastSearchResultOutcome, BeforeValidator(enum_value(IndexFastSearchResultOutcome))
     ]
     failure_code: str | None
+    failure_upstream_service: (
+        Annotated[
+            IndexFastSearchResultFailureUpstreamService,
+            BeforeValidator(enum_value(IndexFastSearchResultFailureUpstreamService)),
+        ]
+        | None
+    ) = None
+    failure_upstream_status: Annotated[int, Field(ge=0, le=599)] | None = None
+    failure_upstream_code: Annotated[str, Field(pattern="^[a-z0-9_.]{1,64}$")] | None = None
     result_state: Literal["available"]
     version: Annotated[int, Field(ge=1)]
     admitted_at: str
@@ -8819,6 +8862,15 @@ class IndexSearchResult(WireModel):
         IndexSearchResultOutcome, BeforeValidator(enum_value(IndexSearchResultOutcome))
     ]
     failure_code: str | None
+    failure_upstream_service: (
+        Annotated[
+            IndexSearchResultFailureUpstreamService,
+            BeforeValidator(enum_value(IndexSearchResultFailureUpstreamService)),
+        ]
+        | None
+    ) = None
+    failure_upstream_status: Annotated[int, Field(ge=0, le=599)] | None = None
+    failure_upstream_code: Annotated[str, Field(pattern="^[a-z0-9_.]{1,64}$")] | None = None
     result_state: Literal["available"]
     version: Annotated[int, Field(ge=1)]
     admitted_at: str
