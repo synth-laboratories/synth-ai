@@ -5914,6 +5914,7 @@ paths:
                       start_byte: 0
                       end_byte: 11
                       text: hello world
+                      extent: whole_chunk
         '400':
           $ref: '#/components/responses/IndexIdempotencyKeyRequired'
         '402':
@@ -11279,6 +11280,56 @@ components:
         superseded:
           type: boolean
           description: Present and true when the Contribution now points at a newer revision. The excerpt is the stored one; exact contents of this revision are no longer readable (index_source_superseded).
+    IndexHighlight:
+      description: 'A bounded Fast search excerpt: text is exactly the approved UTF-8 asset bytes [start_byte, end_byte). A search is not a reader: each hit carries at most 600 bytes and a response at most 3000 bytes of source text around the best-matching span; the full text is the exact-revision source read.'
+      type: object
+      additionalProperties: false
+      required:
+      - contribution_id
+      - revision_id
+      - revision_digest_sha256
+      - asset_id
+      - chunk_id
+      - start_byte
+      - end_byte
+      - text
+      - extent
+      properties:
+        contribution_id:
+          type: string
+          pattern: ^ctr_[0-9a-f]{32}$
+        revision_id:
+          type: string
+          pattern: ^rev_[0-9a-f]{32}$
+        revision_digest_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        asset_id:
+          type:
+          - string
+          - 'null'
+        chunk_id:
+          type:
+          - string
+          - 'null'
+        start_byte:
+          type: integer
+          minimum: 0
+        end_byte:
+          type: integer
+          minimum: 0
+        text:
+          type: string
+        superseded:
+          type: boolean
+          description: Present and true when the Contribution now points at a newer revision. The excerpt is the stored one; exact contents of this revision are no longer readable (index_source_superseded).
+        extent:
+          type: string
+          enum:
+          - whole_chunk
+          - window
+          - unrecorded
+          description: 'whole_chunk: text is the entire indexed chunk. window: text is a bounded window inside a longer chunk; read the rest with the exact-revision source read. unrecorded: stored before extents were reported.'
     IndexCorpus:
       description: Non-sensitive identity of the corpus generation consulted.
       type: object
@@ -11307,7 +11358,7 @@ components:
         highlights:
           type: array
           items:
-            $ref: '#/components/schemas/IndexExcerpt'
+            $ref: '#/components/schemas/IndexHighlight'
     IndexFastMatched:
       type: object
       additionalProperties: false

@@ -516,7 +516,9 @@ async def test_cancel_get_contents_and_capabilities_hit_the_contract_routes():
     cancelled = await client.cancel(SEARCH_ID, idempotency_key="cancel-1")
     assert cancelled.idempotency_key == "cancel-1"
     read = await client.contents("ctr_" + "c" * 32, "rev_" + "d" * 32, max_bytes=64)
-    assert read.value.customer_charge.amount == "0.00"
+    assert (
+        read.value.customer_charge.amount == "0.001"
+    )  # recorded source-read tariff (synth-backend 0761ae32)
     assert keys["/v1/index/capabilities"] is None
     assert keys[f"/v1/index/searches/{SEARCH_ID}/cancel"] == "cancel-1"
     assert keys["/v1/index/contents"] == read.idempotency_key

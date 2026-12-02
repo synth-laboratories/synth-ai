@@ -24,6 +24,7 @@
       "version": 3
     },
     "result_state": "none",
+    "review_state": "not_required",
     "search_id": "isr_ID",
     "status": "cancelled",
     "terminal_at": "TIME",

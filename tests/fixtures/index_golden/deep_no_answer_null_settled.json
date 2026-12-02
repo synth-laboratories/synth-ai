@@ -33,10 +33,11 @@
       "outcome": "insufficient_evidence"
     },
     "result_state": "available",
+    "review_state": "available",
     "search_id": "isr_ID",
     "status": "completed",
     "terminal_at": "TIME",
-    "version": 3
+    "version": 4
   },
   "status_code": 200
 }

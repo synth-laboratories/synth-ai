@@ -3,7 +3,7 @@
     "asset_id": "ast_1",
     "contribution_id": "ctr_cccccccccccccccccccccccccccccccc",
     "customer_charge": {
-      "amount": "0.00",
+      "amount": "0.001",
       "currency": "USD"
     },
     "end_byte": 19,

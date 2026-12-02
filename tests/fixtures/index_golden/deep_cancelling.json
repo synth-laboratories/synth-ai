@@ -21,6 +21,7 @@
       "version": 1
     },
     "result_state": "pending",
+    "review_state": "not_required",
     "search_id": "isr_ID",
     "status": "cancelling",
     "terminal_at": null,

@@ -289,6 +289,12 @@ class IndexFastSearchResultReviewState(StrEnum):
     AVAILABLE = "available"
 
 
+class IndexHighlightExtent(StrEnum):
+    WHOLE_CHUNK = "whole_chunk"
+    WINDOW = "window"
+    UNRECORDED = "unrecorded"
+
+
 class IndexReceiptHoldState(StrEnum):
     NONE = "none"
     HELD = "held"
@@ -2129,6 +2135,27 @@ class IndexExcerpt(WireModel):
     end_byte: Annotated[int, Field(ge=0)]
     text: str
     superseded: bool | None = None
+
+
+class IndexHighlight(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
+    revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
+    revision_digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    asset_id: str | None
+    chunk_id: str | None
+    start_byte: Annotated[int, Field(ge=0)]
+    end_byte: Annotated[int, Field(ge=0)]
+    text: str
+    superseded: bool | None = None
+    extent: Annotated[IndexHighlightExtent, BeforeValidator(enum_value(IndexHighlightExtent))]
 
 
 class IndexReference(WireModel):
@@ -5158,7 +5185,7 @@ class IndexHit(WireModel):
     )
     rank: Annotated[int, Field(ge=1)]
     reference: IndexReference
-    highlights: list[IndexExcerpt]
+    highlights: list[IndexHighlight]
 
 
 class IndexReceipt(WireModel):
@@ -9243,6 +9270,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "IndexContentsRequest": IndexContentsRequest,
     "IndexCorpus": IndexCorpus,
     "IndexExcerpt": IndexExcerpt,
+    "IndexHighlight": IndexHighlight,
     "IndexReference": IndexReference,
     "IndexSearchRequest": IndexSearchRequest,
     "IndexSearchReviewPending": IndexSearchReviewPending,

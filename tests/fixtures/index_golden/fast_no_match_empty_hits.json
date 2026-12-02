@@ -32,6 +32,7 @@
       "outcome": "no_match"
     },
     "result_state": "available",
+    "review_state": "not_required",
     "search_id": "isr_ID",
     "status": "completed",
     "terminal_at": "TIME",

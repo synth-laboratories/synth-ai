@@ -36,6 +36,7 @@
               "chunk_id": "c1",
               "contribution_id": "ctr_cccccccccccccccccccccccccccccccc",
               "end_byte": 11,
+              "extent": "window",
               "revision_digest_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
               "revision_id": "rev_dddddddddddddddddddddddddddddddd",
               "start_byte": 3,
@@ -53,6 +54,7 @@
       "outcome": "matched"
     },
     "result_state": "available",
+    "review_state": "not_required",
     "search_id": "isr_ID",
     "status": "completed",
     "terminal_at": "TIME",

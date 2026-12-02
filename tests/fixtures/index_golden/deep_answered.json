@@ -21,7 +21,7 @@
       "receipt_id": "irc_ID",
       "state": "settled",
       "tariff_id": "index-tariff-2026-12-02",
-      "version": 3
+      "version": 4
     },
     "result": {
       "answer": {
@@ -64,10 +64,11 @@
       "outcome": "answered"
     },
     "result_state": "available",
+    "review_state": "available",
     "search_id": "isr_ID",
     "status": "completed",
     "terminal_at": "TIME",
-    "version": 3
+    "version": 4
   },
   "status_code": 200
 }
