@@ -20,6 +20,7 @@ from synth_ai import (
     IndexDeepCapacityRefusedError,
     IndexDeepOrgShareExhaustedError,
     IndexDeepPausedError,
+    IndexErrorCode,
     IndexIdempotencyConflictError,
     IndexNotAvailableError,
     IndexQuotaExceededError,
@@ -45,6 +46,10 @@ from synth_ai._generated.models import (
     IndexFastSearchResult,
     IndexSearchResult,
     IndexSearchStatus,
+    Problem,
+    ProblemOperationClass,
+    ProblemRateWindow,
+    ProblemUpstreamService,
     Scope,
     UsageIndex,
     UsageIndexClass,
@@ -54,6 +59,7 @@ from synth_ai._generated.operations import GATED_OPERATIONS, OPERATIONS
 from synth_ai._transport import RetryPolicy, Transport
 from synth_ai.errors import InvalidRequestError, RateLimitedError, SwarmsAPIError
 from synth_ai.index import AsyncIndex
+from synth_ai.index_errors import IndexAPIError, index_error
 
 GOLDEN = Path(__file__).parent / "fixtures" / "index_golden"
 SEARCH_ID = "isr_AQIDBAUGBwgJCgsMDQ4PEA"
@@ -284,8 +290,8 @@ async def test_each_golden_refusal_raises_its_typed_error(name):
     if name == "fast_quota_429":
         assert isinstance(raised.value, IndexQuotaExceededError)
         assert raised.value.retry_after_seconds == 7
-        assert raised.value.operation_class == "fast"
-        assert raised.value.rate_window == "minute"
+        assert raised.value.operation_class is ProblemOperationClass.FAST
+        assert raised.value.rate_window is ProblemRateWindow.MINUTE
     if name == "fast_failed_503":
         assert isinstance(raised.value, IndexUnavailableError)
         assert raised.value.search_id == SEARCH_ID
@@ -381,11 +387,49 @@ async def test_contract_only_refusals_are_typed(status, code, extra, kind):
     if kind in {IndexCapabilityRefusedError, IndexRequestRefusedError}:
         assert isinstance(raised.value, IndexUpstreamRefusedError)
     if "upstream_service" in extra:
-        assert raised.value.upstream_service == extra["upstream_service"]
+        assert raised.value.upstream_service is ProblemUpstreamService(extra["upstream_service"])
         assert raised.value.upstream_code == extra["upstream_code"]
     else:
         assert raised.value.upstream_service is None
         assert raised.value.upstream_code is None
+
+
+def test_every_contract_index_code_is_an_index_error_code():
+    """The vendored contract's Index Problem codes are a subset of the closed enum, and
+    every enum member maps to its own typed refusal (no code falls back untyped).
+    """
+    import yaml
+
+    document = yaml.safe_load(
+        (Path(__file__).parents[1] / "contracts/synth-v1.openapi.yaml").read_text()
+    )
+
+    def codes(node: object) -> set[str]:
+        if isinstance(node, dict):
+            found = {
+                value
+                for key, value in node.items()
+                if key == "code" and isinstance(value, str) and value.startswith("index_")
+            }
+            return found.union(*(codes(value) for value in node.values()))
+        if isinstance(node, list):
+            empty: set[str] = set()
+            return empty.union(*(codes(value) for value in node))
+        return set()
+
+    contract = codes(document["components"])
+    assert len(contract) >= 14
+    assert contract <= {code.value for code in IndexErrorCode}
+    for code in IndexErrorCode:
+        problem = Problem.model_validate(_problem(503, code.value))
+        typed = index_error(SwarmsAPIError(problem))
+        assert isinstance(typed, IndexAPIError), code
+        assert typed.code == code
+
+
+def test_unknown_code_keeps_the_original_error():
+    error = SwarmsAPIError(Problem.model_validate(_problem(500, "internal_error")))
+    assert index_error(error) is error
 
 
 def test_failed_search_names_its_upstream():

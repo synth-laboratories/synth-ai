@@ -10,7 +10,9 @@ Keyed tools accept an optional `idempotency_key` and return it with the value.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from enum import StrEnum
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Final
 
 from synth_ai._generated.operations import GATED_OPERATIONS
 
@@ -28,6 +30,7 @@ if TYPE_CHECKING:
 __all__ = [
     "INDEX_TOOLS",
     "INDEX_WAIT_TOOL_SECONDS_DEFAULT",
+    "IndexOperation",
     "dispatch_index_tool",
     "find_index_tool",
 ]
@@ -49,13 +52,28 @@ _QUERY: dict[str, JsonValue] = {
 }
 
 
+class IndexOperation(StrEnum):
+    """The contract operation each Index tool runs (`waitIndexSearch` is client-side)."""
+
+    CAPABILITIES = "getIndexCapabilities"
+    SEARCH = "searchIndex"
+    START = "createIndexSearch"
+    GET = "getIndexSearch"
+    RESULT = "getIndexSearchResult"
+    WAIT = "waitIndexSearch"
+    CANCEL = "cancelIndexSearch"
+    CONTENTS = "readIndexContents"
+
+
 # The client-side composite takes the scope of the read it polls.
-_SCOPE_OPERATION: dict[str, str] = {"waitIndexSearch": "getIndexSearchResult"}
+_SCOPE_OPERATION: Final[Mapping[IndexOperation, IndexOperation]] = MappingProxyType(
+    {IndexOperation.WAIT: IndexOperation.RESULT}
+)
 
 
 def _tool(
     name: str,
-    operation_id: str,
+    operation: IndexOperation,
     description: str,
     properties: dict[str, JsonValue],
     required_names: list[str],
@@ -63,9 +81,9 @@ def _tool(
     return {
         "name": name,
         "description": description,
-        "scope": GATED_OPERATIONS[_SCOPE_OPERATION.get(operation_id, operation_id)]["scope"],
+        "scope": GATED_OPERATIONS[_SCOPE_OPERATION.get(operation, operation).value]["scope"],
         "access": "scoped",
-        "operationId": operation_id,
+        "operationId": operation.value,
         "inputSchema": {
             "type": "object",
             "properties": properties,
@@ -78,21 +96,21 @@ def _tool(
 INDEX_TOOLS: tuple[ToolDefinition, ...] = (
     _tool(
         "index_capabilities",
-        "getIndexCapabilities",
+        IndexOperation.CAPABILITIES,
         "Read Index contract version, tariff, limits and policy.",
         {},
         [],
     ),
     _tool(
         "index_search",
-        "searchIndex",
+        IndexOperation.SEARCH,
         "Run a keyed ranked-only Fast search (exact references, no synthesized answer).",
         dict(_QUERY),
         ["query"],
     ),
     _tool(
         "index_search_start",
-        "createIndexSearch",
+        IndexOperation.START,
         "Admit an asynchronous Deep search; maximum_charge is a decimal USD string.",
         {
             **_QUERY,
@@ -103,21 +121,21 @@ INDEX_TOOLS: tuple[ToolDefinition, ...] = (
     ),
     _tool(
         "index_search_get",
-        "getIndexSearch",
+        IndexOperation.GET,
         "Read a search observation (lifecycle, result availability, receipt).",
         {"search_id": _SEARCH_ID},
         ["search_id"],
     ),
     _tool(
         "index_search_result",
-        "getIndexSearchResult",
+        IndexOperation.RESULT,
         "Read the immutable terminal result of a completed search.",
         {"search_id": _SEARCH_ID},
         ["search_id"],
     ),
     _tool(
         "index_search_wait",
-        "waitIndexSearch",
+        IndexOperation.WAIT,
         "Poll a search result, honoring Retry-After, until ready or timeout_seconds.",
         {
             "search_id": _SEARCH_ID,
@@ -127,14 +145,14 @@ INDEX_TOOLS: tuple[ToolDefinition, ...] = (
     ),
     _tool(
         "index_search_cancel",
-        "cancelIndexSearch",
+        IndexOperation.CANCEL,
         "Request cancellation; returns the authoritative observation.",
         {"search_id": _SEARCH_ID, "idempotency_key": _KEY},
         ["search_id"],
     ),
     _tool(
         "index_contents",
-        "readIndexContents",
+        IndexOperation.CONTENTS,
         "Read an exact byte window of a cited source revision.",
         {
             "contribution_id": {"type": "string", "pattern": r"^ctr_[0-9a-f]{32}$"},
@@ -158,20 +176,25 @@ def find_index_tool(name: str) -> ToolDefinition | None:
 
 async def dispatch_index_tool(
     client: AsyncSynthClient, operation_id: str, arguments: Mapping[str, JsonValue]
-) -> BaseModel | None:
-    """Execute one validated Index tool through the public SDK."""
+) -> BaseModel:
+    """Execute one validated Index tool through the public SDK.
+
+    `operation_id` comes from a resolved Index tool definition; any other value is
+    a programming error and raises `ValueError` rather than answering `null`.
+    """
+    operation = IndexOperation(operation_id)
     key = optional(arguments, "idempotency_key", str)
-    match operation_id:
-        case "getIndexCapabilities":
+    match operation:
+        case IndexOperation.CAPABILITIES:
             return await client.index.capabilities()
-        case "searchIndex":
+        case IndexOperation.SEARCH:
             return await client.index.search(
                 required(arguments, "query", str),
                 collections=optional(arguments, "collections", list[str]),
                 result_count=optional(arguments, "result_count", int),
                 idempotency_key=key,
             )
-        case "createIndexSearch":
+        case IndexOperation.START:
             return await client.index.start(
                 required(arguments, "query", str),
                 collections=optional(arguments, "collections", list[str]),
@@ -180,21 +203,21 @@ async def dispatch_index_tool(
                 deadline_seconds=optional(arguments, "deadline_seconds", int),
                 idempotency_key=key,
             )
-        case "getIndexSearch":
+        case IndexOperation.GET:
             return await client.index.get(required(arguments, "search_id", str))
-        case "getIndexSearchResult":
+        case IndexOperation.RESULT:
             return await client.index.result(required(arguments, "search_id", str))
-        case "waitIndexSearch":
+        case IndexOperation.WAIT:
             timeout = optional(arguments, "timeout_seconds", float)
             return await client.index.wait(
                 required(arguments, "search_id", str),
                 timeout_seconds=INDEX_WAIT_TOOL_SECONDS_DEFAULT if timeout is None else timeout,
             )
-        case "cancelIndexSearch":
+        case IndexOperation.CANCEL:
             return await client.index.cancel(
                 required(arguments, "search_id", str), idempotency_key=key
             )
-        case "readIndexContents":
+        case IndexOperation.CONTENTS:
             return await client.index.contents(
                 required(arguments, "contribution_id", str),
                 required(arguments, "revision_id", str),
@@ -203,5 +226,3 @@ async def dispatch_index_tool(
                 max_bytes=optional(arguments, "max_bytes", int),
                 idempotency_key=key,
             )
-        case _:
-            return None

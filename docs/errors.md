@@ -349,6 +349,10 @@ deadline; a server delay outside the remaining budget surfaces the refusal.
 
 ### Index search
 
+Every Index `code` below is a member of `synth_ai.IndexErrorCode`; `upstream_service`,
+`operation_class` and `rate_window` on the typed errors are the generated StrEnums
+(`ProblemUpstreamService`, `ProblemOperationClass`, `ProblemRateWindow`).
+
 - `index_quota_exceeded` (429, `IndexQuotaExceededError`): an Index rate window is
   exhausted. `operation_class` (fast, deep, source) and `rate_window` (minute, hour,
   day, fixed UTC) say which; wait `retry_after_seconds`.

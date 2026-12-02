@@ -6,6 +6,7 @@ Keyed commands print `{"value": ..., "idempotency_key": ...}`; rerun with
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from .index import INDEX_POLL_SECONDS_DEFAULT, INDEX_WAIT_SECONDS_DEFAULT
@@ -18,9 +19,22 @@ if TYPE_CHECKING:
 
     from .aclient import AsyncSynthClient
 
-__all__ = ["INDEX_COMMANDS", "configure_index", "execute_index"]
+__all__ = ["INDEX_COMMANDS", "IndexAction", "configure_index", "execute_index"]
 
 INDEX_COMMANDS = frozenset({"index"})
+
+
+class IndexAction(StrEnum):
+    """`synth index` subcommands."""
+
+    CAPABILITIES = "capabilities"
+    SEARCH = "search"
+    START = "start"
+    GET = "get"
+    RESULT = "result"
+    WAIT = "wait"
+    CANCEL = "cancel"
+    CONTENTS = "contents"
 
 
 def configure_index(
@@ -28,26 +42,33 @@ def configure_index(
 ) -> None:
     """Register `synth index` subcommands."""
     actions = parsers["index"].add_subparsers(dest="index_action", required=True)
-    actions.add_parser("capabilities", parents=[common], help="tariff, limits and policy")
-    for name, helptext in (("search", "ranked-only Fast search"), ("start", "admit a Deep search")):
+    actions.add_parser(IndexAction.CAPABILITIES, parents=[common], help="tariff, limits and policy")
+    for name, helptext in (
+        (IndexAction.SEARCH, "ranked-only Fast search"),
+        (IndexAction.START, "admit a Deep search"),
+    ):
         child = actions.add_parser(name, parents=[common], help=helptext)
         child.add_argument("query")
         child.add_argument("--collection", action="append", dest="collections")
         child.add_argument("--result-count", type=int)
         child.add_argument("--idempotency-key")
-        if name == "start":
+        if name is IndexAction.START:
             child.add_argument("--maximum-charge", metavar="USD", help="decimal, e.g. 0.50")
             child.add_argument("--deadline-seconds", type=int)
-    for name in ("get", "result"):
+    for name in (IndexAction.GET, IndexAction.RESULT):
         actions.add_parser(name, parents=[common]).add_argument("search_id")
-    wait = actions.add_parser("wait", parents=[common], help="poll until the result is ready")
+    wait = actions.add_parser(
+        IndexAction.WAIT, parents=[common], help="poll until the result is ready"
+    )
     wait.add_argument("search_id")
     wait.add_argument("--timeout-seconds", type=float, default=INDEX_WAIT_SECONDS_DEFAULT)
     wait.add_argument("--poll-seconds", type=float, default=INDEX_POLL_SECONDS_DEFAULT)
-    cancel = actions.add_parser("cancel", parents=[common])
+    cancel = actions.add_parser(IndexAction.CANCEL, parents=[common])
     cancel.add_argument("search_id")
     cancel.add_argument("--idempotency-key")
-    contents = actions.add_parser("contents", parents=[common], help="exact source window")
+    contents = actions.add_parser(
+        IndexAction.CONTENTS, parents=[common], help="exact source window"
+    )
     contents.add_argument("contribution_id")
     contents.add_argument("revision_id")
     contents.add_argument("--asset-id")
@@ -59,17 +80,17 @@ def configure_index(
 async def execute_index(client: AsyncSynthClient, args: argparse.Namespace) -> BaseModel:
     """Execute one `synth index` subcommand against the public SDK."""
     index = client.index
-    match args.index_action:
-        case "capabilities":
+    match IndexAction(args.index_action):
+        case IndexAction.CAPABILITIES:
             return await index.capabilities()
-        case "search":
+        case IndexAction.SEARCH:
             return await index.search(
                 args.query,
                 collections=args.collections,
                 result_count=args.result_count,
                 idempotency_key=args.idempotency_key,
             )
-        case "start":
+        case IndexAction.START:
             return await index.start(
                 args.query,
                 collections=args.collections,
@@ -78,19 +99,19 @@ async def execute_index(client: AsyncSynthClient, args: argparse.Namespace) -> B
                 deadline_seconds=args.deadline_seconds,
                 idempotency_key=args.idempotency_key,
             )
-        case "get":
+        case IndexAction.GET:
             return await index.get(args.search_id)
-        case "result":
+        case IndexAction.RESULT:
             return await index.result(args.search_id)
-        case "wait":
+        case IndexAction.WAIT:
             return await index.wait(
                 args.search_id,
                 timeout_seconds=args.timeout_seconds,
                 poll_seconds=args.poll_seconds,
             )
-        case "cancel":
+        case IndexAction.CANCEL:
             return await index.cancel(args.search_id, idempotency_key=args.idempotency_key)
-        case "contents":
+        case IndexAction.CONTENTS:
             return await index.contents(
                 args.contribution_id,
                 args.revision_id,
@@ -99,5 +120,3 @@ async def execute_index(client: AsyncSynthClient, args: argparse.Namespace) -> B
                 max_bytes=args.max_bytes,
                 idempotency_key=args.idempotency_key,
             )
-        case other:
-            raise ValueError(f"unknown index action: {other}")

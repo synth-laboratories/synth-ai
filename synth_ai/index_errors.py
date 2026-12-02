@@ -9,6 +9,10 @@ When an upstream (synth-index or the Agents Deep execution) caused the refusal,
 
 from __future__ import annotations
 
+from enum import StrEnum
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Final
+
 from .errors import (
     ConflictError,
     ForbiddenError,
@@ -20,6 +24,11 @@ from .errors import (
     UpstreamUnavailableError,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from ._generated.models import ProblemOperationClass, ProblemRateWindow, ProblemUpstreamService
+
 __all__ = [
     "IndexAPIError",
     "IndexApiRetiredError",
@@ -30,6 +39,7 @@ __all__ = [
     "IndexDeepCapacityRefusedError",
     "IndexDeepOrgShareExhaustedError",
     "IndexDeepPausedError",
+    "IndexErrorCode",
     "IndexIdempotencyConflictError",
     "IndexNotAvailableError",
     "IndexQuotaExceededError",
@@ -52,10 +62,9 @@ class IndexAPIError(SwarmsAPIError):
     """Base class of every typed Index refusal."""
 
     @property
-    def upstream_service(self) -> str | None:
+    def upstream_service(self) -> ProblemUpstreamService | None:
         """The upstream that refused (`synth_index` or `agents`); None when Core decided."""
-        value = self.problem.upstream_service
-        return None if value is None else str(value)
+        return self.problem.upstream_service
 
     @property
     def upstream_code(self) -> str | None:
@@ -67,16 +76,14 @@ class IndexQuotaExceededError(IndexAPIError, RateLimitedError):
     """429: an Index rate window is exhausted; retry after `retry_after_seconds`."""
 
     @property
-    def operation_class(self) -> str | None:
+    def operation_class(self) -> ProblemOperationClass | None:
         """The exhausted bucket: `fast`, `deep` or `source`."""
-        value = self.problem.operation_class
-        return None if value is None else str(value)
+        return self.problem.operation_class
 
     @property
-    def rate_window(self) -> str | None:
+    def rate_window(self) -> ProblemRateWindow | None:
         """The fixed UTC window that binds: `minute`, `hour` or `day`."""
-        value = self.problem.rate_window
-        return None if value is None else str(value)
+        return self.problem.rate_window
 
 
 class IndexIdempotencyConflictError(IndexAPIError, ConflictError):
@@ -163,14 +170,17 @@ class IndexDeepCapacityRefusedError(IndexAPIError, UpstreamUnavailableError):
     """
 
     @property
-    def operation_class(self) -> str | None:
+    def operation_class(self) -> ProblemOperationClass | None:
         """The refused bucket (`deep`)."""
-        value = self.problem.operation_class
-        return None if value is None else str(value)
+        return self.problem.operation_class
 
     @property
     def dimension(self) -> str | None:
-        """The exhausted platform dimension (for example `in_flight`)."""
+        """The exhausted platform dimension (for example `in_flight`).
+
+        Read from the Problem's extension members: the vendored contract does not
+        declare `dimension` on Problem yet, so it stays an open string here.
+        """
         value = (self.problem.model_extra or {}).get("dimension")
         return None if value is None else str(value)
 
@@ -212,39 +222,79 @@ class IndexWaitTimeoutError(SynthError, TimeoutError):
         self.timeout_seconds = timeout_seconds
 
 
-_BY_CODE: dict[str, type[IndexAPIError]] = {
-    "index_quota_exceeded": IndexQuotaExceededError,
-    "index_idempotency_conflict": IndexIdempotencyConflictError,
-    "index_result_not_ready": IndexResultNotReadyError,
-    "index_result_unavailable": IndexResultUnavailableError,
-    "index_search_not_found": IndexSearchNotFoundError,
-    "index_source_not_found": IndexSourceNotFoundError,
-    "index_source_superseded": IndexSourceSupersededError,
-    "index_deep_paused": IndexDeepPausedError,
-    "index_deep_capacity_exhausted": IndexDeepCapacityExhaustedError,
-    "index_deep_org_share_exhausted": IndexDeepOrgShareExhaustedError,
-    "index_not_available": IndexNotAvailableError,
-    "index_scope_missing": IndexScopeMissingError,
-    "index_unavailable": IndexUnavailableError,
-    "index_overloaded": IndexUnavailableError,
-    "index_unreachable": IndexUnavailableError,
-    "index_transport_failed": IndexUnavailableError,
-    "index_retrieval_unavailable": IndexRetrievalUnavailableError,
-    "index_capability_refused": IndexCapabilityRefusedError,
-    "index_request_refused": IndexRequestRefusedError,
-    "index_upstream_failed": IndexUpstreamRefusedError,
-    "index_response_invalid": IndexUpstreamRefusedError,
-    "index_corpus_unidentified": IndexUpstreamRefusedError,
-    "index_source_window_invalid": IndexUpstreamRefusedError,
-    "index_retrieval_unclassified": IndexUpstreamRefusedError,
-    "index_deadline_exceeded": IndexDeadlineExceededError,
-    "index_api_retired": IndexApiRetiredError,
-}
+class IndexErrorCode(StrEnum):
+    """Every Problem `code` Core answers on an Index route (closed set)."""
+
+    QUOTA_EXCEEDED = "index_quota_exceeded"
+    IDEMPOTENCY_CONFLICT = "index_idempotency_conflict"
+    RESULT_NOT_READY = "index_result_not_ready"
+    RESULT_UNAVAILABLE = "index_result_unavailable"
+    SEARCH_NOT_FOUND = "index_search_not_found"
+    SOURCE_NOT_FOUND = "index_source_not_found"
+    SOURCE_SUPERSEDED = "index_source_superseded"
+    DEEP_PAUSED = "index_deep_paused"
+    DEEP_CAPACITY_EXHAUSTED = "index_deep_capacity_exhausted"
+    DEEP_ORG_SHARE_EXHAUSTED = "index_deep_org_share_exhausted"
+    NOT_AVAILABLE = "index_not_available"
+    SCOPE_MISSING = "index_scope_missing"
+    UNAVAILABLE = "index_unavailable"
+    OVERLOADED = "index_overloaded"
+    UNREACHABLE = "index_unreachable"
+    TRANSPORT_FAILED = "index_transport_failed"
+    RETRIEVAL_UNAVAILABLE = "index_retrieval_unavailable"
+    CAPABILITY_REFUSED = "index_capability_refused"
+    REQUEST_REFUSED = "index_request_refused"
+    UPSTREAM_FAILED = "index_upstream_failed"
+    RESPONSE_INVALID = "index_response_invalid"
+    CORPUS_UNIDENTIFIED = "index_corpus_unidentified"
+    SOURCE_WINDOW_INVALID = "index_source_window_invalid"
+    RETRIEVAL_UNCLASSIFIED = "index_retrieval_unclassified"
+    DEADLINE_EXCEEDED = "index_deadline_exceeded"
+    API_RETIRED = "index_api_retired"
+
+
+_CODES: Final[Mapping[str, IndexErrorCode]] = MappingProxyType(
+    {code.value: code for code in IndexErrorCode}
+)
+
+_BY_CODE: Final[Mapping[IndexErrorCode, type[IndexAPIError]]] = MappingProxyType(
+    {
+        IndexErrorCode.QUOTA_EXCEEDED: IndexQuotaExceededError,
+        IndexErrorCode.IDEMPOTENCY_CONFLICT: IndexIdempotencyConflictError,
+        IndexErrorCode.RESULT_NOT_READY: IndexResultNotReadyError,
+        IndexErrorCode.RESULT_UNAVAILABLE: IndexResultUnavailableError,
+        IndexErrorCode.SEARCH_NOT_FOUND: IndexSearchNotFoundError,
+        IndexErrorCode.SOURCE_NOT_FOUND: IndexSourceNotFoundError,
+        IndexErrorCode.SOURCE_SUPERSEDED: IndexSourceSupersededError,
+        IndexErrorCode.DEEP_PAUSED: IndexDeepPausedError,
+        IndexErrorCode.DEEP_CAPACITY_EXHAUSTED: IndexDeepCapacityExhaustedError,
+        IndexErrorCode.DEEP_ORG_SHARE_EXHAUSTED: IndexDeepOrgShareExhaustedError,
+        IndexErrorCode.NOT_AVAILABLE: IndexNotAvailableError,
+        IndexErrorCode.SCOPE_MISSING: IndexScopeMissingError,
+        IndexErrorCode.UNAVAILABLE: IndexUnavailableError,
+        IndexErrorCode.OVERLOADED: IndexUnavailableError,
+        IndexErrorCode.UNREACHABLE: IndexUnavailableError,
+        IndexErrorCode.TRANSPORT_FAILED: IndexUnavailableError,
+        IndexErrorCode.RETRIEVAL_UNAVAILABLE: IndexRetrievalUnavailableError,
+        IndexErrorCode.CAPABILITY_REFUSED: IndexCapabilityRefusedError,
+        IndexErrorCode.REQUEST_REFUSED: IndexRequestRefusedError,
+        IndexErrorCode.UPSTREAM_FAILED: IndexUpstreamRefusedError,
+        IndexErrorCode.RESPONSE_INVALID: IndexUpstreamRefusedError,
+        IndexErrorCode.CORPUS_UNIDENTIFIED: IndexUpstreamRefusedError,
+        IndexErrorCode.SOURCE_WINDOW_INVALID: IndexUpstreamRefusedError,
+        IndexErrorCode.RETRIEVAL_UNCLASSIFIED: IndexUpstreamRefusedError,
+        IndexErrorCode.DEADLINE_EXCEEDED: IndexDeadlineExceededError,
+        IndexErrorCode.API_RETIRED: IndexApiRetiredError,
+    }
+)
+if _BY_CODE.keys() != set(IndexErrorCode):  # exhaustive by construction, checked at import
+    raise AssertionError("index error table must map every IndexErrorCode")
 
 
 def index_error(error: SwarmsAPIError) -> SwarmsAPIError:
     """Return the typed Index refusal for `error`, or `error` when no Index type applies."""
-    kind = _BY_CODE.get(error.code)
+    code = _CODES.get(error.code)
+    kind = None if code is None else _BY_CODE[code]
     if kind is None and error.status == 402:
         kind = IndexBudgetError
     if kind is None or isinstance(error, kind):

@@ -164,3 +164,12 @@ def test_mcp_index_tool_names_are_the_contract_names():
     # waitIndexSearch is the one client-side composite (polls getIndexSearchResult).
     assert served.pop("waitIndexSearch") == "index_search_wait"
     assert served == contract
+
+
+async def test_mcp_index_dispatch_refuses_an_unknown_operation():
+    """Fail-before: an operation outside the Index set answered `null` silently."""
+    from synth_ai.mcp.index_tools import dispatch_index_tool
+
+    async with AsyncSynthClient("fixture", base_url="http://127.0.0.1:9") as client:
+        with pytest.raises(ValueError, match="listRuns"):
+            await dispatch_index_tool(client, "listRuns", {})
