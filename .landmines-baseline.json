@@ -19,9 +19,10 @@
           }
         },
         "universal-max-blob-bytes": {
-          "count": 1,
+          "count": 2,
           "files": {
-            "contracts/synth-v1.openapi.yaml": 1
+            "contracts/synth-v1.openapi.yaml": 1,
+            "synth_ai/_generated/models.py": 1
           }
         },
         "universal-max-file-lines": {
