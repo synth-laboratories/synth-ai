@@ -14,6 +14,7 @@ from pydantic import BaseModel, TypeAdapter
 from . import _cli_objectives as objectives_view
 from . import _cli_view as view
 from ._cli_artifactory import ARTIFACTORY_COMMANDS, execute_artifactory, render_artifactory
+from ._cli_index import INDEX_COMMANDS, execute_index
 from ._cli_parser import (
     COMMANDS as COMMANDS,
 )
@@ -31,9 +32,6 @@ from ._cli_parser import (
 )
 from ._cli_parser import (
     UsageError as UsageError,
-)
-from ._cli_parser import (
-    index_requested as index_requested,
 )
 from ._cli_parser import (
     parser as parser,
@@ -110,6 +108,7 @@ from .errors import (
     UploadTransferError,
     WaitTimeoutError,
 )
+from .index_errors import IndexWaitTimeoutError
 
 if TYPE_CHECKING:
     import argparse
@@ -121,9 +120,6 @@ EXIT_CLIENT_ERROR = 1
 EXIT_WAIT_TIMEOUT = 2
 EXIT_SERVER_REFUSAL = 4
 EXIT_RUN_PAUSED = 5
-INDEX_NOT_AVAILABLE = (
-    "Index is not available on the Swarms API; launch a run with files and a message."
-)
 _RESOURCE_COMMANDS = frozenset(
     {
         "files",
@@ -150,7 +146,6 @@ __all__ = [
     "EXIT_RUN_UNSUCCESSFUL",
     "EXIT_SERVER_REFUSAL",
     "EXIT_WAIT_TIMEOUT",
-    "INDEX_NOT_AVAILABLE",
     "ROOT_VALUE_OPTIONS",
     "UNSUCCESSFUL_STATES",
     "Output",
@@ -161,7 +156,6 @@ __all__ = [
     "fail",
     "finished_code",
     "follow",
-    "index_requested",
     "main",
     "mutation_key",
     "parse_guidance",
@@ -224,7 +218,9 @@ async def execute(
     ) as client:
         swarms = client.swarms
         command = str(args.command)
-        if command in ARTIFACTORY_COMMANDS:
+        if command in INDEX_COMMANDS:
+            print((await execute_index(client, args)).model_dump_json(), flush=True)
+        elif command in ARTIFACTORY_COMMANDS:
             record = await execute_artifactory(client, args)
             human = None if args.json else render_artifactory(record)
             print(human or record.model_dump_json(exclude_unset=True), flush=True)
@@ -530,10 +526,7 @@ def main(
             return exit_exc.code
         return EXIT_CLIENT_ERROR
     except UsageError as error:
-        if index_requested(raw):
-            fail("index_not_available", INDEX_NOT_AVAILABLE, as_json)
-        else:
-            fail("usage_error", str(error), as_json)
+        fail("usage_error", str(error), as_json)
         return EXIT_CLIENT_ERROR
     try:
         if args.command in {"login", "logout"}:
@@ -542,7 +535,7 @@ def main(
     except RunPausedError as error:
         fail(error.code, str(error), as_json)
         return EXIT_RUN_PAUSED
-    except WaitTimeoutError as error:
+    except (WaitTimeoutError, IndexWaitTimeoutError) as error:
         fail(error.code, str(error), as_json)
         return EXIT_WAIT_TIMEOUT
     except (TransportFailureError, ResponseContractError) as error:

@@ -1,0 +1,141 @@
+"""`synth index` CLI and stdio MCP Index tools over a fake transport (SYN-6214)."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+
+from synth_ai import AsyncSynthClient, cli
+from tests.test_index import SEARCH_ID, golden
+
+
+@pytest.fixture
+def env(monkeypatch, tmp_path):
+    monkeypatch.setenv("SYNTH_API_KEY", "fixture")
+    monkeypatch.setenv("SYNTH_API_BASE_URL", "https://api.example.test")
+    monkeypatch.setenv("SYNTH_AUTH_FILE", str(tmp_path / "credentials.json"))
+    monkeypatch.setenv("SYNTH_STATE_DIR", str(tmp_path / "state"))
+
+
+def run_cli(capsys, handler, *argv):
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    code = cli.main(list(argv), http_client=http)
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def test_cli_search_prints_value_and_replayable_key(env, capsys):
+    _, body = golden("fast_matched")
+    seen: list[httpx.Request] = []
+
+    def handle(request):
+        seen.append(request)
+        return httpx.Response(200, json=body)
+
+    code, out, err = run_cli(
+        capsys, handle, "index", "search", "hello", "--idempotency-key", "k-1", "--json"
+    )
+    assert code == cli.EXIT_OK, err
+    printed = json.loads(out)
+    assert printed["idempotency_key"] == "k-1"
+    assert printed["value"]["result"]["outcome"] == "matched"
+    assert seen[0].url.path == "/v1/index/search"
+    assert seen[0].headers["Idempotency-Key"] == "k-1"
+
+
+def test_cli_result_prints_null_answer_for_insufficient_evidence(env, capsys):
+    _, body = golden("deep_no_answer_null_settled")
+    code, out, _ = run_cli(
+        capsys, lambda r: httpx.Response(200, json=body), "index", "result", SEARCH_ID
+    )
+    assert code == cli.EXIT_OK
+    assert json.loads(out)["result"]["answer"] is None
+
+
+def test_cli_quota_refusal_exits_with_retry_after(env, capsys):
+    status, body = golden("fast_quota_429")
+    code, out, err = run_cli(
+        capsys,
+        lambda r: httpx.Response(status, json=body, headers={"Retry-After": "5"}),
+        "index",
+        "search",
+        "q",
+        "--json",
+    )
+    assert code == cli.EXIT_SERVER_REFUSAL and out == "", err
+    problem = json.loads(err)
+    assert problem["code"] == "index_quota_exceeded"
+    assert problem["retry_after_seconds"] == 5
+
+
+def test_cli_gate_closed_is_the_server_refusal_not_a_local_stub(env, capsys):
+    body = {
+        "type": "https://docs.usesynth.ai/errors/index_not_available",
+        "title": "index_not_available",
+        "status": 404,
+        "detail": "Index is not available",
+        "instance": "urn:request:test",
+        "code": "index_not_available",
+        "service": "synth-backend",
+        "stage": "public_index_search",
+        "outcome": "not_accepted",
+    }
+    seen: list[httpx.Request] = []
+
+    def handle(request):
+        seen.append(request)
+        return httpx.Response(404, json=body)
+
+    code, _, err = run_cli(capsys, handle, "index", "capabilities")
+    assert code == cli.EXIT_SERVER_REFUSAL
+    assert err.startswith("index_not_available: ")
+    assert [r.url.path for r in seen] == ["/v1/index/capabilities"]
+
+
+async def test_mcp_lists_index_tools_and_round_trips_a_deep_start():
+    pytest.importorskip("mcp")
+    from mcp.shared.memory import create_connected_server_and_client_session
+    from mcp.types import TextContent
+
+    from synth_ai.mcp.server import build_server
+
+    _, admitted = golden("deep_admitted_default_cap")
+    seen: list[httpx.Request] = []
+
+    def handle(request):
+        seen.append(request)
+        return httpx.Response(202, json=admitted)
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+    async with AsyncSynthClient(
+        "fixture", base_url="http://127.0.0.1:9", http_client=http
+    ) as client:
+        server = build_server(client, upload_descriptor=None)
+        async with create_connected_server_and_client_session(server) as session:
+            tools = {tool.name for tool in (await session.list_tools()).tools}
+            assert {
+                "index_capabilities",
+                "index_search",
+                "index_search_start",
+                "index_search_get",
+                "index_search_result",
+                "index_search_wait",
+                "index_search_cancel",
+                "index_contents",
+            } <= tools
+            result = await session.call_tool(
+                "index_search_start", {"query": "q", "maximum_charge": "0.25"}
+            )
+            refused = await session.call_tool("index_search", {"query": "q", "extra": 1})
+    content = result.content[0]
+    assert isinstance(content, TextContent)
+    assert not result.isError, content.text
+    started = json.loads(content.text)
+    assert started["value"]["receipt"]["maximum_charge"]["amount"] == "0.50"
+    assert started["idempotency_key"] == seen[0].headers["Idempotency-Key"]
+    assert json.loads(seen[0].content)["limits"] == {
+        "maximum_charge": {"amount": "0.25", "currency": "USD"}
+    }
+    assert refused.isError and len(seen) == 1

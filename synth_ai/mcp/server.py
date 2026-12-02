@@ -54,6 +54,7 @@ from . import directory, events, objectives, skills
 from ._arguments import required
 from .dispatch import dispatch
 from .elicitation import client_supports_elicitation
+from .index_tools import INDEX_TOOLS, dispatch_index_tool, find_index_tool
 from .progress import wait_run_with_progress
 from .tasks import (
     TASK_SUPPORTED_TOOLS,
@@ -101,6 +102,8 @@ def resolve_and_validate(
     if tool is None:
         tool = objectives.find_objective_tool(name)
     if tool is None:
+        tool = find_index_tool(name)
+    if tool is None:
         raise ValueError("Unknown tool")
     schema = tool["inputSchema"]
     unexpected = sorted(set(arguments) - set(schema["properties"]))
@@ -128,6 +131,8 @@ async def call_tool(
     operation_id, _ = resolve_and_validate(name, arguments)
     if objectives.find_objective_tool(name) is not None:
         result = await objectives.dispatch_objective_tool(client, operation_id, arguments)
+    elif find_index_tool(name) is not None:
+        result = await dispatch_index_tool(client, operation_id, arguments)
     else:
         result = await dispatch(client, operation_id, arguments)
     if result is None:
@@ -450,7 +455,7 @@ def build_server(client: AsyncSynthClient, *, upload_descriptor: int | None) -> 
                 if t["name"] in TASK_SUPPORTED_TOOLS
                 else None,
             )
-            for t in (*TOOLS, *objectives.OBJECTIVE_TOOLS)
+            for t in (*TOOLS, *objectives.OBJECTIVE_TOOLS, *INDEX_TOOLS)
         ]
         if upload_descriptor is not None:
             catalog_tools.append(

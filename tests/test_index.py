@@ -85,8 +85,9 @@ def _fill(value: JsonValue) -> JsonValue:
 def golden(name: str) -> tuple[int, dict[str, JsonValue]]:
     raw = json.loads((GOLDEN / f"{name}.json").read_text())
     body = _fill(raw["body"])
-    assert isinstance(body, dict)
-    return raw["status_code"], body
+    status = raw["status_code"]
+    assert isinstance(body, dict) and isinstance(status, int)
+    return status, body
 
 
 def index(handler, *, sleeps: list[float] | None = None, clock: list[float] | None = None):
@@ -188,9 +189,7 @@ async def test_start_sends_decimal_money_and_returns_the_key():
         seen.append(request)
         return httpx.Response(202, json=body, headers={"Location": "/v1/index/searches/x"})
 
-    admitted = await index(handle).start(
-        "q", maximum_charge=Decimal("1.25"), deadline_seconds=60
-    )
+    admitted = await index(handle).start("q", maximum_charge=Decimal("1.25"), deadline_seconds=60)
     assert admitted.value.receipt.hold_state == "held"
     assert seen[0].headers["Idempotency-Key"] == admitted.idempotency_key
     assert json.loads(seen[0].content) == {

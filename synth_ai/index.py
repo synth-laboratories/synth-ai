@@ -48,7 +48,7 @@ from .errors import SwarmsAPIError
 from .index_errors import IndexResultNotReadyError, IndexWaitTimeoutError, index_error
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Generator, Sequence
 
     from ._transport import Transport
 
@@ -106,7 +106,7 @@ def _money(amount: str | Decimal) -> Money:
 
 
 @contextmanager
-def _typed_refusals() -> Iterator[None]:
+def _typed_refusals() -> Generator[None]:
     try:
         yield
     except SwarmsAPIError as error:
@@ -166,11 +166,13 @@ class AsyncIndex:
             limits["maximum_charge"] = _money(maximum_charge)
         if deadline_seconds is not None:
             limits["deadline_seconds"] = deadline_seconds
-        body = IndexDeepSearchRequest(
-            query=query,
-            **({} if collections is None else {"collections": list(collections)}),
-            **({} if result_count is None else {"result_count": result_count}),
-            **({"limits": IndexDeepLimits.model_validate(limits)} if limits else {}),
+        body = IndexDeepSearchRequest.model_validate(
+            {
+                "query": query,
+                **({} if collections is None else {"collections": list(collections)}),
+                **({} if result_count is None else {"result_count": result_count}),
+                **({"limits": IndexDeepLimits.model_validate(limits)} if limits else {}),
+            }
         )
         key = _key(idempotency_key)
         with _typed_refusals():

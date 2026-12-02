@@ -14,7 +14,7 @@ from ._version import __version__
 from .environments import Environment
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Mapping
 
 DEFAULT_WAIT_SECONDS = 3600.0
 # Root options that take a value; the command is the first token after them.
@@ -65,6 +65,7 @@ COMMANDS: dict[str, str] = {
     "research-log": "Project research log",
     "notebooks": "Notebooks in your organization",
     "artifactory": "Human Artifactory preferences, hypotheses and findings",
+    "index": "Index search: Fast, Deep and exact source reads",
     "registry-credentials": "Purpose-typed encrypted registry and bucket credentials",
     "images": "Private content-addressed sandbox images",
     "volumes": "Persistent and BYO-bucket sandbox volumes",
@@ -92,17 +93,6 @@ class Parser(argparse.ArgumentParser):
     @override
     def error(self, message: str) -> NoReturn:
         raise UsageError(message)
-
-
-def index_requested(raw: Sequence[str]) -> bool:
-    """Return True when the first positional CLI verb token is `index`."""
-    tokens = iter(raw)
-    for item in tokens:
-        if item in ROOT_VALUE_OPTIONS:
-            next(tokens, None)
-        elif not item.startswith("-"):
-            return item == "index"
-    return False
 
 
 def _configure_auth_and_account(

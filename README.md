@@ -89,8 +89,25 @@ Notebook discovery and the Human Artifactory (typed preferences, hypotheses and
 findings with revisions) are `client.notebooks` and `client.artifactory`,
 `synth notebooks` and `synth artifactory`, and `swarms_notebooks_list` and
 `swarms_artifactory_*`.
-Metered usage records preserve `index_searches` when reported by Core; `/v1/index`
-routes remain gated until Index launches (`index_not_available`).
+Metered usage records preserve `index_searches` when reported by Core.
+
+Index search (`synth-index-search-v1`) is `client.index`, `synth index ...` and the
+`index_*` MCP tools: Fast `search` (ranked hits with exact `ctr_`/`rev_` references),
+Deep `start`/`get`/`result`/`wait`/`cancel`, and exact-source `contents`. Every POST
+sends an Idempotency-Key; when you omit one the SDK mints a UUID and returns it as
+`IndexKeyed.idempotency_key`, so resending with that key replays a lost reply. Money
+is a decimal string, and a Deep `insufficient_evidence` result has `answer` None.
+Refusals are typed (`IndexQuotaExceededError`, `IndexResultNotReadyError`,
+`IndexResultUnavailableError`, ...). Until Core opens the Index exposure gate the
+routes answer `index_not_available`. The legacy `/api/v1/index` API is retired
+(`index_api_retired`); there is no compatibility client.
+
+```python
+with SynthClient() as client:
+    fast = client.index.search("contrastive loss ablation", result_count=5)
+    deep = client.index.start("Does section 4 support the claim?", maximum_charge="0.50")
+    result = client.index.wait(deep.value.search_id)
+```
 
 Since 0.31.0, the SDK uses strict, frozen records, named nested models, and enum values.
 Use `CompletionMilestone.FINISHED` for a fully settled wait, `run.finished` to

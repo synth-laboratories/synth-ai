@@ -8,10 +8,10 @@ from ._generated.models import ApiVersionInfo
 from ._transport import RetryPolicy, Transport
 from .account import AsyncAccount
 from .artifactory import AsyncArtifactory, AsyncNotebooks
-from .index import AsyncIndex
 from .auth import credentials
 from .billing import AsyncBilling
 from .environments import Environment, resolve_base_url
+from .index import AsyncIndex
 from .research import AsyncArtifacts, AsyncExperiments, AsyncResearchLogs
 from .sandbox_primitives import AsyncImages, AsyncRegistryCredentials, AsyncVolumes
 from .swarms import AsyncSwarms

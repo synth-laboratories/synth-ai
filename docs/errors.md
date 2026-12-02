@@ -342,10 +342,35 @@ deadline; a server delay outside the remaining budget surfaces the refusal.
   Use the version published by the current catalog.
 - `launch_request_too_large`: the serialized launch exceeds the server's limit.
   Shorten the message or upload long material as files referenced by the launch.
-- `index_not_available` (404): Index requests are not served by the Swarms API in
-  this release. Core answers it for `/v1/index` routes and the CLI prints it for
-  `synth index ...` without sending a request. Launch a run with files and a
-  message instead; retrying will not help.
+- `index_not_available` (404, `IndexNotAvailableError`): the deployment has not opened
+  the Index exposure gate, so the seven `/v1/index` routes are not served yet. The
+  SDK, `synth index ...` and the `index_*` MCP tools send the request and surface
+  this server refusal; retrying will not help until Index launches.
+
+### Index search
+
+- `index_quota_exceeded` (429, `IndexQuotaExceededError`): an Index rate window is
+  exhausted. `operation_class` (fast, deep, source) and `rate_window` (minute, hour,
+  day, fixed UTC) say which; wait `retry_after_seconds`.
+- `index_idempotency_conflict` (409, `IndexIdempotencyConflictError`): the
+  Idempotency-Key was used with a different request. Use a new key for a new intent.
+- `index_result_not_ready` (409, `IndexResultNotReadyError`): the Deep search is not
+  terminal. Poll after `retry_after_seconds`, or call `index.wait`.
+- `index_result_unavailable` (410, `IndexResultUnavailableError`): the search failed,
+  was cancelled, or its result expired or is unavailable. Read `index.get` for why.
+- `index_search_not_found` (404, `IndexSearchNotFoundError`): no such search for this
+  caller; foreign ids answer the same.
+- `index_scope_missing` (403, `IndexScopeMissingError`): the credential lacks
+  `index:search`.
+- `index_unavailable` (503, `IndexUnavailableError`): retrieval failed. A failed Fast
+  search keeps its `search_id` readable; a retry needs a new Idempotency-Key.
+- `idempotency_key_required` (400): an Index POST arrived without an Idempotency-Key
+  (1-255 bytes). The SDK always sends one; raw HTTP callers must add it.
+- 402 on an Index operation (`IndexBudgetError`): the organization cannot fund it.
+- `index_api_retired` (410, `IndexApiRetiredError`): a retired Index route such as
+  `/api/v1/index`. Use `successor` (`/v1/index`); no alias or translation is served.
+- `index_wait_timeout` (local, `IndexWaitTimeoutError`): `index.wait` ran out of time;
+  the search continues server-side.
 - `route_not_found`: the requested API route is not served. Check the origin and
   current contract; retired products have no replacement route at that URL.
 - `billing_admin_required` (403): the operation requires an organization admin or owner.

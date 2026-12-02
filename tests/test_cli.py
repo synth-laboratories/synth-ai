@@ -59,6 +59,7 @@ EXPECTED_COMMANDS = [
     "research-log",
     "notebooks",
     "artifactory",
+    "index",
     "registry-credentials",
     "images",
     "volumes",
@@ -214,25 +215,6 @@ def test_run_requires_a_goal(api, capsys):
     code, out, err = invoke(api, capsys, "run", "--budget", "1.00")
     assert code == cli.EXIT_CLIENT_ERROR and out == ""
     assert err.startswith("usage_error: ")
-    assert api.calls == []
-
-
-@pytest.mark.parametrize(
-    "argv",
-    [
-        ("index", "search", "q"),
-        ("--json", "index"),
-        ("index",),
-        ("--env", "local", "index", "--json"),
-    ],
-)
-def test_index_is_a_typed_local_refusal(api, capsys, argv):
-    code, out, err = invoke(api, capsys, *argv)
-    assert code == cli.EXIT_CLIENT_ERROR and out == ""
-    if "--json" in argv:
-        assert json.loads(err)["code"] == "index_not_available"
-    else:
-        assert err.startswith("index_not_available: ")
     assert api.calls == []
 
 

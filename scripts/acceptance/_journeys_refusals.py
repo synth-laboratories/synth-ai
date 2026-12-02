@@ -114,16 +114,21 @@ def topology_version(context: JourneyContext) -> StepReceipt:
 
 
 def index(context: JourneyContext) -> StepReceipt:
-    """Index is not a Swarms surface; each client must refuse it readably."""
+    """Every surface reaches /v1/index; a closed gate is the typed server refusal.
+
+    Owner decision 2026-12-02: no legacy Index client. The SDK, CLI and MCP send the
+    `synth-index-search-v1` Fast search, and while Core keeps the exposure gate closed
+    the route answers 404 `index_not_available` (an open gate answers a result).
+    """
     step = Step.INDEX
+    codes = frozenset({"index_not_available"})
     if context.driver == SurfaceName.SDK:
-        # The SDK has no Index method; the route itself must refuse with a Problem.
         key_ = context.secrets.get("SYNTH_API_KEY", "")
         with httpx.Client(timeout=30) as client:
-            response = client.get(
+            response = client.post(
                 context.origin + "/v1/index/search",
-                params={"q": "syn5695"},
-                headers={"Authorization": "Bearer " + key_},
+                json={"query": "syn5695"},
+                headers={"Authorization": "Bearer " + key_, "Idempotency-Key": "syn5695-index"},
             )
         try:
             problem = response.json()
@@ -137,22 +142,25 @@ def index(context: JourneyContext) -> StepReceipt:
             code=code if isinstance(code, str) else None,
             problem=comparable(problem) if isinstance(problem, dict) else None,
         )
-        return expect_refusal(
-            context, step, outcome, codes=frozenset({"index_not_available"}), status=404
-        )
+        return expect_refusal(context, step, outcome, codes=codes, status=404)
     if isinstance(context.surface, CLISurface):
         outcome = context.surface.run("index_search", ["index", "search", "syn5695"])
-        return expect_refusal(context, step, outcome, codes=frozenset({"index_not_available"}))
+        return expect_refusal(context, step, outcome, codes=codes)
     assert isinstance(context.surface, MCPSurface)
     listed = "index_search" in context.surface.available
-    outcome = context.surface.caller.call("index_search", {"query": "syn5695"})
-    ok = outcome.is_error and not listed
+    called = context.surface.caller.call("index_search", {"query": "syn5695"})
+    try:
+        document = json.loads(called.text) if called.text else None
+    except ValueError:
+        document = None
+    code = document.get("code") if isinstance(document, dict) else None
+    ok = listed and called.is_error and code in codes
     return receipt(
         context,
         step,
         Verdict.PASS if ok else Verdict.FAIL,
-        "" if ok else "index_tool_answered",
-        notes={"listed": listed, "is_error": outcome.is_error},
+        "" if ok else "index_tool_unexpected",
+        notes={"listed": listed, "is_error": called.is_error, "code": code},
     )
 
 

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from synth_ai.mcp.index_tools import INDEX_TOOLS
 from synth_ai.mcp.objectives import OBJECTIVE_TOOLS
 from synth_ai.mcp.tools import TOOLS
 
@@ -134,7 +135,7 @@ async def test_stdio_catalog_and_error_signal(tmp_path, grant):
             await session.initialize()
             catalog = await session.list_tools()
             expected: dict[str, Any] = {
-                t["name"]: t["inputSchema"] for t in (*TOOLS, *OBJECTIVE_TOOLS)
+                t["name"]: t["inputSchema"] for t in (*TOOLS, *OBJECTIVE_TOOLS, *INDEX_TOOLS)
             }
             if grant:
                 from synth_ai.mcp.directory import NAME, SCHEMA
