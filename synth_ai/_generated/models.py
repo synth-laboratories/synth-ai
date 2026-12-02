@@ -528,9 +528,21 @@ class PrivateServiceTeardownState(StrEnum):
     REFUSED = "refused"
 
 
+class ProblemOperationClass(StrEnum):
+    FAST = "fast"
+    DEEP = "deep"
+    SOURCE = "source"
+
+
 class ProblemOutcome(StrEnum):
     NOT_ACCEPTED = "not_accepted"
     UNKNOWN = "unknown"
+
+
+class ProblemRateWindow(StrEnum):
+    MINUTE = "minute"
+    HOUR = "hour"
+    DAY = "day"
 
 
 class ProblemUnit(StrEnum):
@@ -988,6 +1000,12 @@ class RunPreflightCheckStatus(StrEnum):
 class RunProblemSeverity(StrEnum):
     WARNING = "warning"
     ERROR = "error"
+
+
+class RunProblemState(StrEnum):
+    ACTIVE = "active"
+    RECOVERED = "recovered"
+    RESOLVED = "resolved"
 
 
 class RunProblemUpstreamStatusBasis(StrEnum):
@@ -3465,6 +3483,10 @@ class RunProblem(WireModel):
     task_id: str | None = None
     since: str | None = None
     last_seen: str | None = None
+    state: Annotated[RunProblemState, BeforeValidator(enum_value(RunProblemState))] | None = None
+    recovered: bool | None = None
+    resolved_at: str | None = None
+    recovered_by_operation_id: str | None = None
 
 
 class RunProfilePin(WireModel):
@@ -5100,6 +5122,14 @@ class Problem(WireModel):
     credential_name: str | None = None
     expired_at: str | None = None
     next_action: str | None = None
+    search_id: Annotated[str, Field(pattern="^isr_[A-Za-z0-9_-]{22}$")] | None = None
+    successor: str | None = None
+    operation_class: (
+        Annotated[ProblemOperationClass, BeforeValidator(enum_value(ProblemOperationClass))] | None
+    ) = None
+    rate_window: (
+        Annotated[ProblemRateWindow, BeforeValidator(enum_value(ProblemRateWindow))] | None
+    ) = None
 
 
 class ProfileOverrides(WireModel):

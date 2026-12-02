@@ -5756,6 +5756,508 @@ paths:
               example: *id003
         default:
           $ref: '#/components/responses/Problem'
+  /v1/index/capabilities:
+    get:
+      tags:
+      - index
+      operationId: getIndexCapabilities
+      x-synth-scope: index:search
+      x-synth-retry: safe_read
+      x-synth-idempotency: safe_read
+      x-synth-idempotency-key: false
+      summary: Read Index contract version, tariff, limits and policy.
+      x-synth-status: planned
+      x-synth-owner: dec2-index
+      x-synth-source: core/internal/public/indexsearch/http.go
+      x-synth-legacy-path: null
+      x-synth-exposure-gate: core/internal/indexsearch.Exposed
+      responses:
+        '200':
+          description: Read Index contract version, tariff, limits and policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexCapabilities'
+              example:
+                contract_version: synth-index-search-v1
+                tariff_id: index-tariff-2026-12-02
+                modes:
+                - fast
+                - deep
+                fast_profile: index:ranked
+                deep_profile: gateway:luna-medium
+                currency: USD
+                prices:
+                  fast_search:
+                    amount: '0.004'
+                    currency: USD
+                  source_read:
+                    amount: '0.001'
+                    currency: USD
+                  deep_minimum:
+                    amount: '0.05'
+                    currency: USD
+                  deep_supplier_multiplier: '1.5'
+                  deep_default_maximum_charge:
+                    amount: '0.50'
+                    currency: USD
+                  deep_maximum_charge:
+                    amount: '5.00'
+                    currency: USD
+                request_limits:
+                  max_body_bytes: 16384
+                  max_query_bytes: 2048
+                  max_result_count: 20
+                  max_collections: 8
+                  max_source_bytes: 16384
+                  max_idempotency_key_bytes: 255
+                  deep_deadline_seconds:
+                    min: 30
+                    max: 600
+                    default: 180
+                rate_limits:
+                  fast:
+                    minute: 60
+                    hour: 1000
+                    day: 5000
+                  deep:
+                    minute: 5
+                    hour: 50
+                    day: 200
+                  source:
+                    minute: 120
+                    hour: 2000
+                    day: 10000
+                rate_windows: fixed_utc
+                content_retention_seconds: 604800
+        '403':
+          $ref: '#/components/responses/IndexScopeMissing'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/index/search:
+    post:
+      tags:
+      - index
+      operationId: searchIndex
+      x-synth-scope: index:search
+      x-synth-retry: deduplicated
+      x-synth-idempotency: domain_key
+      x-synth-idempotency-key: true
+      summary: Run a keyed ranked-only Fast search.
+      x-synth-status: planned
+      x-synth-owner: dec2-index
+      x-synth-source: core/internal/public/indexsearch/http.go
+      x-synth-legacy-path: null
+      x-synth-exposure-gate: core/internal/indexsearch.Exposed
+      parameters:
+      - $ref: '#/components/parameters/IndexIdempotencyKey'
+      responses:
+        '200':
+          description: Run a keyed ranked-only Fast search.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexFastSearchResult'
+              example:
+                search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
+                mode: fast
+                status: completed
+                outcome: matched
+                failure_code: null
+                result_state: available
+                version: 2
+                admitted_at: '2026-12-02T05:00:00Z'
+                deadline_at: '2026-12-02T05:03:00Z'
+                terminal_at: '2026-12-02T05:00:01Z'
+                receipt:
+                  operation_id: iop_ERITFBUWFxgZGhscHR4fIA
+                  receipt_id: irc_ISIjJCUmJygpKissLS4vMA
+                  version: 2
+                  state: settled
+                  tariff_id: index-tariff-2026-12-02
+                  maximum_charge:
+                    amount: '0.00'
+                    currency: USD
+                  customer_charge:
+                    amount: '0.004'
+                    currency: USD
+                  charge_reason: fast_completed
+                  hold_state: none
+                  rate_counted: true
+                result:
+                  outcome: matched
+                  corpus:
+                    generation: cg1.example
+                    projection_version: p1
+                  hits:
+                  - rank: 1
+                    reference:
+                      contribution_id: ctr_11111111111111111111111111111111
+                      revision_id: rev_22222222222222222222222222222222
+                      revision_digest_sha256: '3333333333333333333333333333333333333333333333333333333333333333'
+                    highlights:
+                    - contribution_id: ctr_11111111111111111111111111111111
+                      revision_id: rev_22222222222222222222222222222222
+                      revision_digest_sha256: '3333333333333333333333333333333333333333333333333333333333333333'
+                      asset_id: paper.md
+                      chunk_id: null
+                      start_byte: 0
+                      end_byte: 11
+                      text: hello world
+        '400':
+          $ref: '#/components/responses/IndexIdempotencyKeyRequired'
+        '402':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/IndexScopeMissing'
+        '409':
+          $ref: '#/components/responses/IndexIdempotencyConflict'
+        '422':
+          $ref: '#/components/responses/IndexInvalidRequest'
+        '429':
+          $ref: '#/components/responses/IndexQuotaExceeded'
+        '503':
+          $ref: '#/components/responses/IndexUnavailable'
+        default:
+          $ref: '#/components/responses/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndexSearchRequest'
+  /v1/index/searches:
+    post:
+      tags:
+      - index
+      operationId: createIndexSearch
+      x-synth-scope: index:search
+      x-synth-retry: deduplicated
+      x-synth-idempotency: domain_key
+      x-synth-idempotency-key: true
+      summary: Admit an asynchronous Deep search.
+      x-synth-status: planned
+      x-synth-owner: dec2-index
+      x-synth-source: core/internal/public/indexsearch/http.go
+      x-synth-legacy-path: null
+      x-synth-exposure-gate: core/internal/indexsearch.Exposed
+      parameters:
+      - $ref: '#/components/parameters/IndexIdempotencyKey'
+      responses:
+        '202':
+          description: Admit an asynchronous Deep search.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexSearchStatus'
+              example:
+                search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
+                mode: deep
+                status: queued
+                outcome: null
+                failure_code: null
+                result_state: pending
+                version: 1
+                admitted_at: '2026-12-02T05:00:00Z'
+                deadline_at: '2026-12-02T05:03:00Z'
+                terminal_at: null
+                receipt:
+                  operation_id: iop_ERITFBUWFxgZGhscHR4fIA
+                  receipt_id: irc_ISIjJCUmJygpKissLS4vMA
+                  version: 1
+                  state: held
+                  tariff_id: index-tariff-2026-12-02
+                  maximum_charge:
+                    amount: '0.50'
+                    currency: USD
+                  customer_charge: null
+                  charge_reason: null
+                  hold_state: held
+                  rate_counted: true
+          headers:
+            Location:
+              description: The status resource of the admitted search.
+              schema:
+                type: string
+                format: uri-reference
+        '400':
+          $ref: '#/components/responses/IndexIdempotencyKeyRequired'
+        '402':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/IndexScopeMissing'
+        '409':
+          $ref: '#/components/responses/IndexIdempotencyConflict'
+        '422':
+          $ref: '#/components/responses/IndexInvalidRequest'
+        '429':
+          $ref: '#/components/responses/IndexQuotaExceeded'
+        default:
+          $ref: '#/components/responses/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndexDeepSearchRequest'
+  /v1/index/searches/{search_id}:
+    get:
+      tags:
+      - index
+      operationId: getIndexSearch
+      x-synth-scope: index:search
+      x-synth-retry: safe_read
+      x-synth-idempotency: safe_read
+      x-synth-idempotency-key: false
+      summary: Read a search observation (lifecycle, result availability, receipt).
+      x-synth-status: planned
+      x-synth-owner: dec2-index
+      x-synth-source: core/internal/public/indexsearch/http.go
+      x-synth-legacy-path: null
+      x-synth-exposure-gate: core/internal/indexsearch.Exposed
+      parameters:
+      - name: search_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^isr_[A-Za-z0-9_-]{22}$
+      responses:
+        '200':
+          description: Read a search observation (lifecycle, result availability, receipt).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexSearchStatus'
+              example:
+                search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
+                mode: deep
+                status: queued
+                outcome: null
+                failure_code: null
+                result_state: pending
+                version: 1
+                admitted_at: '2026-12-02T05:00:00Z'
+                deadline_at: '2026-12-02T05:03:00Z'
+                terminal_at: null
+                receipt:
+                  operation_id: iop_ERITFBUWFxgZGhscHR4fIA
+                  receipt_id: irc_ISIjJCUmJygpKissLS4vMA
+                  version: 1
+                  state: held
+                  tariff_id: index-tariff-2026-12-02
+                  maximum_charge:
+                    amount: '0.50'
+                    currency: USD
+                  customer_charge: null
+                  charge_reason: null
+                  hold_state: held
+                  rate_counted: true
+        '403':
+          $ref: '#/components/responses/IndexScopeMissing'
+        '404':
+          $ref: '#/components/responses/IndexSearchNotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/index/searches/{search_id}/result:
+    get:
+      tags:
+      - index
+      operationId: getIndexSearchResult
+      x-synth-scope: index:search
+      x-synth-retry: safe_read
+      x-synth-idempotency: safe_read
+      x-synth-idempotency-key: false
+      summary: Read the immutable terminal result of a completed search.
+      x-synth-status: planned
+      x-synth-owner: dec2-index
+      x-synth-source: core/internal/public/indexsearch/http.go
+      x-synth-legacy-path: null
+      x-synth-exposure-gate: core/internal/indexsearch.Exposed
+      parameters:
+      - name: search_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^isr_[A-Za-z0-9_-]{22}$
+      responses:
+        '200':
+          description: Read the immutable terminal result of a completed search.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexSearchResult'
+              example:
+                search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
+                mode: deep
+                status: completed
+                outcome: insufficient_evidence
+                failure_code: null
+                result_state: available
+                version: 2
+                admitted_at: '2026-12-02T05:00:00Z'
+                deadline_at: '2026-12-02T05:03:00Z'
+                terminal_at: '2026-12-02T05:00:01Z'
+                receipt:
+                  operation_id: iop_ERITFBUWFxgZGhscHR4fIA
+                  receipt_id: irc_ISIjJCUmJygpKissLS4vMA
+                  version: 2
+                  state: settled
+                  tariff_id: index-tariff-2026-12-02
+                  maximum_charge:
+                    amount: '0.50'
+                    currency: USD
+                  customer_charge:
+                    amount: '0.00'
+                    currency: USD
+                  charge_reason: insufficient_evidence
+                  hold_state: released
+                  rate_counted: true
+                result:
+                  outcome: insufficient_evidence
+                  answer: null
+                  citations: []
+                  corpus:
+                    generation: cg1.example
+                    projection_version: p1
+        '403':
+          $ref: '#/components/responses/IndexScopeMissing'
+        '404':
+          $ref: '#/components/responses/IndexSearchNotFound'
+        '409':
+          $ref: '#/components/responses/IndexResultNotReady'
+        '410':
+          $ref: '#/components/responses/IndexResultUnavailable'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/index/searches/{search_id}/cancel:
+    post:
+      tags:
+      - index
+      operationId: cancelIndexSearch
+      x-synth-scope: index:search
+      x-synth-retry: deduplicated
+      x-synth-idempotency: domain_key
+      x-synth-idempotency-key: true
+      summary: Request cancellation; returns the authoritative observation.
+      x-synth-status: planned
+      x-synth-owner: dec2-index
+      x-synth-source: core/internal/public/indexsearch/http.go
+      x-synth-legacy-path: null
+      x-synth-exposure-gate: core/internal/indexsearch.Exposed
+      parameters:
+      - $ref: '#/components/parameters/IndexIdempotencyKey'
+      - name: search_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^isr_[A-Za-z0-9_-]{22}$
+      responses:
+        '200':
+          description: Request cancellation; returns the authoritative observation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexSearchStatus'
+              example:
+                search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
+                mode: deep
+                status: cancelled
+                outcome: null
+                failure_code: null
+                result_state: none
+                version: 2
+                admitted_at: '2026-12-02T05:00:00Z'
+                deadline_at: '2026-12-02T05:03:00Z'
+                terminal_at: '2026-12-02T05:00:01Z'
+                receipt:
+                  operation_id: iop_ERITFBUWFxgZGhscHR4fIA
+                  receipt_id: irc_ISIjJCUmJygpKissLS4vMA
+                  version: 2
+                  state: settled
+                  tariff_id: index-tariff-2026-12-02
+                  maximum_charge:
+                    amount: '0.50'
+                    currency: USD
+                  customer_charge:
+                    amount: '0.00'
+                    currency: USD
+                  charge_reason: cancelled
+                  hold_state: released
+                  rate_counted: true
+        '400':
+          $ref: '#/components/responses/IndexIdempotencyKeyRequired'
+        '403':
+          $ref: '#/components/responses/IndexScopeMissing'
+        '404':
+          $ref: '#/components/responses/IndexSearchNotFound'
+        '409':
+          $ref: '#/components/responses/IndexIdempotencyConflict'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/index/contents:
+    post:
+      tags:
+      - index
+      operationId: readIndexContents
+      x-synth-scope: index:search
+      x-synth-retry: deduplicated
+      x-synth-idempotency: domain_key
+      x-synth-idempotency-key: true
+      summary: Read an exact-source byte window (metered).
+      x-synth-status: planned
+      x-synth-owner: dec2-index
+      x-synth-source: core/internal/public/indexsearch/http.go
+      x-synth-legacy-path: null
+      x-synth-exposure-gate: core/internal/indexsearch.Exposed
+      parameters:
+      - $ref: '#/components/parameters/IndexIdempotencyKey'
+      responses:
+        '200':
+          description: Read an exact-source byte window (metered).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexContents'
+              example:
+                contribution_id: ctr_11111111111111111111111111111111
+                revision_id: rev_22222222222222222222222222222222
+                revision_digest_sha256: '3333333333333333333333333333333333333333333333333333333333333333'
+                asset_id: paper.md
+                text: hello world
+                start_byte: 0
+                end_byte: 11
+                next_start_byte: null
+                generation: cg1.example
+                operation_id: iop_ERITFBUWFxgZGhscHR4fIA
+                receipt_id: irc_ISIjJCUmJygpKissLS4vMA
+                customer_charge:
+                  amount: '0.001'
+                  currency: USD
+        '400':
+          $ref: '#/components/responses/IndexIdempotencyKeyRequired'
+        '402':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/IndexScopeMissing'
+        '409':
+          $ref: '#/components/responses/IndexIdempotencyConflict'
+        '422':
+          $ref: '#/components/responses/IndexInvalidRequest'
+        '429':
+          $ref: '#/components/responses/IndexQuotaExceeded'
+        '503':
+          $ref: '#/components/responses/IndexUnavailable'
+        default:
+          $ref: '#/components/responses/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndexContentsRequest'
   /v1/usage/exports:
     post:
       tags:
@@ -9092,6 +9594,16 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/RunId'
+    IndexIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Required on every Index POST. Scoped to the organization and operation class. Same key and same normalized
+        intent replay the same operation (re-authorized, never sealed bytes); a changed intent returns 409 index_idempotency_conflict.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -9252,6 +9764,178 @@ components:
           $ref: '#/components/headers/RateLimit-Reset'
         Cache-Control:
           $ref: '#/components/headers/Cache-Control'
+    IndexIdempotencyKeyRequired:
+      description: Idempotency-Key is required (1-255 bytes)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/idempotency_key_required
+            title: Idempotency-Key is required (1-255 bytes)
+            status: 400
+            detail: Idempotency-Key is required (1-255 bytes)
+            instance: urn:request:example
+            code: idempotency_key_required
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+    IndexScopeMissing:
+      description: the credential lacks index:search
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_scope_missing
+            title: the credential lacks index:search
+            status: 403
+            detail: the credential lacks index:search
+            instance: urn:request:example
+            code: index_scope_missing
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+    IndexSearchNotFound:
+      description: no such search for this caller; foreign ids answer the same
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_search_not_found
+            title: no such search for this caller; foreign ids answer the same
+            status: 404
+            detail: no such search for this caller; foreign ids answer the same
+            instance: urn:request:example
+            code: index_search_not_found
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+    IndexIdempotencyConflict:
+      description: the key was used with a different intent
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_idempotency_conflict
+            title: the key was used with a different intent
+            status: 409
+            detail: the key was used with a different intent
+            instance: urn:request:example
+            code: index_idempotency_conflict
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+    IndexResultNotReady:
+      description: the search is not terminal; poll after Retry-After
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_result_not_ready
+            title: the search is not terminal; poll after Retry-After
+            status: 409
+            detail: the search is not terminal; poll after Retry-After
+            instance: urn:request:example
+            code: index_result_not_ready
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+    IndexResultUnavailable:
+      description: the search has no deliverable result (failed, cancelled, expired or unavailable)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_result_unavailable
+            title: the search has no deliverable result (failed, cancelled, expired or unavailable)
+            status: 410
+            detail: the search has no deliverable result (failed, cancelled, expired or unavailable)
+            instance: urn:request:example
+            code: index_result_unavailable
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+    IndexInvalidRequest:
+      description: the request does not match the closed request schema or bounds
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/invalid_request
+            title: the request does not match the closed request schema or bounds
+            status: 422
+            detail: the request does not match the closed request schema or bounds
+            instance: urn:request:example
+            code: invalid_request
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+    IndexQuotaExceeded:
+      description: an Index rate window is exhausted
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_quota_exceeded
+            title: an Index rate window is exhausted
+            status: 429
+            detail: an Index rate window is exhausted
+            instance: urn:request:example
+            code: index_quota_exceeded
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+            operation_class: fast
+            rate_window: minute
+            retryable: true
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+    IndexUnavailable:
+      description: Index retrieval is unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_unavailable
+            title: Index retrieval is unavailable
+            status: 503
+            detail: Index retrieval is unavailable
+            instance: urn:request:example
+            code: index_unavailable
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+            search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
+            retryable: false
+    IndexApiRetired:
+      description: this Index route is retired; use /v1/index
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_api_retired
+            title: this Index route is retired; use /v1/index
+            status: 410
+            detail: this Index route is retired; use /v1/index
+            instance: urn:request:example
+            code: index_api_retired
+            service: synth-backend
+            stage: public_index_search
+            outcome: not_accepted
+            successor: /v1/index
     RateLimitExceeded:
       description: rate limit exceeded
       content:
@@ -10335,6 +11019,716 @@ components:
           - string
           - 'null'
           format: uuid
+    IndexReference:
+      description: Exact immutable source reference. Index-native ctr_/rev_ ids, never Core codec ids.
+      type: object
+      additionalProperties: false
+      required:
+      - contribution_id
+      - revision_id
+      - revision_digest_sha256
+      properties:
+        contribution_id:
+          type: string
+          pattern: ^ctr_[0-9a-f]{32}$
+        revision_id:
+          type: string
+          pattern: ^rev_[0-9a-f]{32}$
+        revision_digest_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+    IndexExcerpt:
+      description: 'A supporting excerpt: byte offsets into the approved UTF-8 asset, start inclusive, end exclusive.'
+      type: object
+      additionalProperties: false
+      required:
+      - contribution_id
+      - revision_id
+      - revision_digest_sha256
+      - asset_id
+      - chunk_id
+      - start_byte
+      - end_byte
+      - text
+      properties:
+        contribution_id:
+          type: string
+          pattern: ^ctr_[0-9a-f]{32}$
+        revision_id:
+          type: string
+          pattern: ^rev_[0-9a-f]{32}$
+        revision_digest_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        asset_id:
+          type:
+          - string
+          - 'null'
+        chunk_id:
+          type:
+          - string
+          - 'null'
+        start_byte:
+          type: integer
+          minimum: 0
+        end_byte:
+          type: integer
+          minimum: 0
+        text:
+          type: string
+    IndexCorpus:
+      description: Non-sensitive identity of the corpus generation consulted.
+      type: object
+      additionalProperties: false
+      required:
+      - generation
+      - projection_version
+      properties:
+        generation:
+          type: string
+        projection_version:
+          type: string
+    IndexHit:
+      type: object
+      additionalProperties: false
+      required:
+      - rank
+      - reference
+      - highlights
+      properties:
+        rank:
+          type: integer
+          minimum: 1
+        reference:
+          $ref: '#/components/schemas/IndexReference'
+        highlights:
+          type: array
+          items:
+            $ref: '#/components/schemas/IndexExcerpt'
+    IndexFastMatched:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - hits
+      - corpus
+      properties:
+        outcome:
+          const: matched
+        hits:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/IndexHit'
+        corpus:
+          $ref: '#/components/schemas/IndexCorpus'
+    IndexFastNoMatch:
+      description: 'No eligible match: hits is an empty array, never null or absent.'
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - hits
+      - corpus
+      properties:
+        outcome:
+          const: no_match
+        hits:
+          type: array
+          maxItems: 0
+          items:
+            $ref: '#/components/schemas/IndexHit'
+        corpus:
+          $ref: '#/components/schemas/IndexCorpus'
+    IndexClaim:
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      - citations
+      properties:
+        text:
+          type: string
+          minLength: 1
+        citations:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/IndexExcerpt'
+    IndexAnswer:
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      - claims
+      - notes
+      properties:
+        text:
+          type: string
+          minLength: 1
+        claims:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/IndexClaim'
+        notes:
+          type: array
+          items:
+            type: string
+    IndexDeepAnswered:
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - answer
+      - citations
+      - corpus
+      properties:
+        outcome:
+          const: answered
+        answer:
+          $ref: '#/components/schemas/IndexAnswer'
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/IndexExcerpt'
+        corpus:
+          $ref: '#/components/schemas/IndexCorpus'
+    IndexDeepInsufficientEvidence:
+      description: 'A completed evidence review that found no support: answer is present and null, citations empty,
+        zero customer charge.'
+      type: object
+      additionalProperties: false
+      required:
+      - outcome
+      - answer
+      - citations
+      - corpus
+      properties:
+        outcome:
+          const: insufficient_evidence
+        answer:
+          type: 'null'
+        citations:
+          type: array
+          maxItems: 0
+          items:
+            $ref: '#/components/schemas/IndexExcerpt'
+        corpus:
+          $ref: '#/components/schemas/IndexCorpus'
+    IndexReceipt:
+      description: Per-search accounting observation. customer_charge is null until settled.
+      type: object
+      additionalProperties: false
+      required:
+      - operation_id
+      - receipt_id
+      - version
+      - state
+      - tariff_id
+      - maximum_charge
+      - customer_charge
+      - charge_reason
+      - hold_state
+      - rate_counted
+      properties:
+        operation_id:
+          type: string
+          pattern: ^iop_[A-Za-z0-9_-]{22}$
+        receipt_id:
+          type: string
+          pattern: ^irc_[A-Za-z0-9_-]{22}$
+        version:
+          type: integer
+          minimum: 1
+        state:
+          type: string
+          enum:
+          - pending
+          - held
+          - settled
+        tariff_id:
+          const: index-tariff-2026-12-02
+        maximum_charge:
+          $ref: '#/components/schemas/Money'
+        customer_charge:
+          oneOf:
+          - $ref: '#/components/schemas/Money'
+          - type: 'null'
+        charge_reason:
+          type:
+          - string
+          - 'null'
+        hold_state:
+          type: string
+          enum:
+          - none
+          - held
+          - released
+          - settled
+        rate_counted:
+          type: boolean
+    IndexSearchStatus:
+      description: 'Versioned observation: lifecycle (status), evidence outcome, result availability and receipt are
+        separate fields. No partial lifecycle in v1.'
+      type: object
+      additionalProperties: false
+      required:
+      - search_id
+      - mode
+      - status
+      - outcome
+      - failure_code
+      - result_state
+      - version
+      - admitted_at
+      - deadline_at
+      - terminal_at
+      - receipt
+      properties:
+        search_id:
+          type: string
+          pattern: ^isr_[A-Za-z0-9_-]{22}$
+        mode:
+          type: string
+          enum:
+          - fast
+          - deep
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - cancelling
+          - completed
+          - failed
+          - cancelled
+        outcome:
+          type:
+          - string
+          - 'null'
+          enum:
+          - matched
+          - no_match
+          - answered
+          - insufficient_evidence
+          - null
+        failure_code:
+          type:
+          - string
+          - 'null'
+        result_state:
+          type: string
+          enum:
+          - pending
+          - available
+          - unavailable
+          - expired
+          - none
+        version:
+          type: integer
+          minimum: 1
+        admitted_at:
+          type: string
+          format: date-time
+        deadline_at:
+          type: string
+          format: date-time
+        terminal_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        receipt:
+          $ref: '#/components/schemas/IndexReceipt'
+    IndexFastSearchResult:
+      description: Completed ranked-only Fast search. A failed Fast search is a 503 index_unavailable problem, never
+        a 200.
+      type: object
+      additionalProperties: false
+      required:
+      - search_id
+      - mode
+      - status
+      - outcome
+      - failure_code
+      - result_state
+      - version
+      - admitted_at
+      - deadline_at
+      - terminal_at
+      - receipt
+      - result
+      properties:
+        search_id:
+          type: string
+          pattern: ^isr_[A-Za-z0-9_-]{22}$
+        mode:
+          type: string
+          enum:
+          - fast
+        status:
+          const: completed
+        outcome:
+          type: string
+          enum:
+          - matched
+          - no_match
+        failure_code:
+          type:
+          - string
+          - 'null'
+        result_state:
+          const: available
+        version:
+          type: integer
+          minimum: 1
+        admitted_at:
+          type: string
+          format: date-time
+        deadline_at:
+          type: string
+          format: date-time
+        terminal_at:
+          type: string
+          format: date-time
+        receipt:
+          $ref: '#/components/schemas/IndexReceipt'
+        result:
+          oneOf:
+          - $ref: '#/components/schemas/IndexFastMatched'
+          - $ref: '#/components/schemas/IndexFastNoMatch'
+    IndexSearchResult:
+      description: Immutable terminal result of a completed search.
+      type: object
+      additionalProperties: false
+      required:
+      - search_id
+      - mode
+      - status
+      - outcome
+      - failure_code
+      - result_state
+      - version
+      - admitted_at
+      - deadline_at
+      - terminal_at
+      - receipt
+      - result
+      properties:
+        search_id:
+          type: string
+          pattern: ^isr_[A-Za-z0-9_-]{22}$
+        mode:
+          type: string
+          enum:
+          - fast
+          - deep
+        status:
+          const: completed
+        outcome:
+          type: string
+          enum:
+          - matched
+          - no_match
+          - answered
+          - insufficient_evidence
+        failure_code:
+          type:
+          - string
+          - 'null'
+        result_state:
+          const: available
+        version:
+          type: integer
+          minimum: 1
+        admitted_at:
+          type: string
+          format: date-time
+        deadline_at:
+          type: string
+          format: date-time
+        terminal_at:
+          type: string
+          format: date-time
+        receipt:
+          $ref: '#/components/schemas/IndexReceipt'
+        result:
+          oneOf:
+          - $ref: '#/components/schemas/IndexFastMatched'
+          - $ref: '#/components/schemas/IndexFastNoMatch'
+          - $ref: '#/components/schemas/IndexDeepAnswered'
+          - $ref: '#/components/schemas/IndexDeepInsufficientEvidence'
+    IndexSearchRequest:
+      description: Collections restrict inside the caller scope; never a grant.
+      type: object
+      additionalProperties: false
+      required:
+      - query
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        collections:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+        result_count:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 10
+    IndexDeepLimits:
+      type: object
+      additionalProperties: false
+      required: []
+      properties:
+        maximum_charge:
+          $ref: '#/components/schemas/Money'
+          description: Admitted maximum charge; default 0.50 USD, ceiling 5.00 USD.
+        deadline_seconds:
+          type: integer
+          minimum: 30
+          maximum: 600
+          default: 180
+    IndexDeepSearchRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - query
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        collections:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+        result_count:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 10
+        limits:
+          $ref: '#/components/schemas/IndexDeepLimits'
+    IndexContentsRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - contribution_id
+      - revision_id
+      properties:
+        contribution_id:
+          type: string
+          pattern: ^ctr_[0-9a-f]{32}$
+        revision_id:
+          type: string
+          pattern: ^rev_[0-9a-f]{32}$
+        asset_id:
+          type: string
+          minLength: 1
+        start_byte:
+          type: integer
+          minimum: 0
+          default: 0
+        max_bytes:
+          type: integer
+          minimum: 1
+          maximum: 16384
+          default: 4096
+    IndexContents:
+      description: Exact-source window; next_start_byte null at the end of the asset.
+      type: object
+      additionalProperties: false
+      required:
+      - contribution_id
+      - revision_id
+      - revision_digest_sha256
+      - asset_id
+      - text
+      - start_byte
+      - end_byte
+      - next_start_byte
+      - generation
+      - operation_id
+      - receipt_id
+      - customer_charge
+      properties:
+        contribution_id:
+          type: string
+          pattern: ^ctr_[0-9a-f]{32}$
+        revision_id:
+          type: string
+          pattern: ^rev_[0-9a-f]{32}$
+        revision_digest_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        asset_id:
+          type: string
+        text:
+          type: string
+        start_byte:
+          type: integer
+          minimum: 0
+        end_byte:
+          type: integer
+          minimum: 0
+        next_start_byte:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        generation:
+          type: string
+        operation_id:
+          type: string
+          pattern: ^iop_[A-Za-z0-9_-]{22}$
+        receipt_id:
+          type: string
+          pattern: ^irc_[A-Za-z0-9_-]{22}$
+        customer_charge:
+          $ref: '#/components/schemas/Money'
+    IndexWindowLimits:
+      type: object
+      additionalProperties: false
+      required:
+      - minute
+      - hour
+      - day
+      properties:
+        minute:
+          type: integer
+          minimum: 0
+        hour:
+          type: integer
+          minimum: 0
+        day:
+          type: integer
+          minimum: 0
+    IndexCapabilities:
+      type: object
+      additionalProperties: false
+      required:
+      - contract_version
+      - tariff_id
+      - modes
+      - fast_profile
+      - deep_profile
+      - currency
+      - prices
+      - request_limits
+      - rate_limits
+      - rate_windows
+      - content_retention_seconds
+      properties:
+        contract_version:
+          const: synth-index-search-v1
+        tariff_id:
+          const: index-tariff-2026-12-02
+        modes:
+          type: array
+          items:
+            type: string
+            enum:
+            - fast
+            - deep
+        fast_profile:
+          type: string
+        deep_profile:
+          type: string
+        currency:
+          const: USD
+        prices:
+          type: object
+          additionalProperties: false
+          required:
+          - fast_search
+          - source_read
+          - deep_minimum
+          - deep_supplier_multiplier
+          - deep_default_maximum_charge
+          - deep_maximum_charge
+          properties:
+            fast_search:
+              $ref: '#/components/schemas/Money'
+            source_read:
+              $ref: '#/components/schemas/Money'
+            deep_minimum:
+              $ref: '#/components/schemas/Money'
+            deep_supplier_multiplier:
+              type: string
+              pattern: ^[0-9]+(\.[0-9]+)?$
+            deep_default_maximum_charge:
+              $ref: '#/components/schemas/Money'
+            deep_maximum_charge:
+              $ref: '#/components/schemas/Money'
+        request_limits:
+          type: object
+          additionalProperties: false
+          required:
+          - max_body_bytes
+          - max_query_bytes
+          - max_result_count
+          - max_collections
+          - max_source_bytes
+          - max_idempotency_key_bytes
+          - deep_deadline_seconds
+          properties:
+            max_body_bytes:
+              type: integer
+            max_query_bytes:
+              type: integer
+            max_result_count:
+              type: integer
+            max_collections:
+              type: integer
+            max_source_bytes:
+              type: integer
+            max_idempotency_key_bytes:
+              type: integer
+            deep_deadline_seconds:
+              type: object
+              additionalProperties: false
+              required:
+              - min
+              - max
+              - default
+              properties:
+                min:
+                  type: integer
+                max:
+                  type: integer
+                default:
+                  type: integer
+        rate_limits:
+          type: object
+          additionalProperties: false
+          required:
+          - fast
+          - deep
+          - source
+          properties:
+            fast:
+              $ref: '#/components/schemas/IndexWindowLimits'
+            deep:
+              $ref: '#/components/schemas/IndexWindowLimits'
+            source:
+              $ref: '#/components/schemas/IndexWindowLimits'
+        rate_windows:
+          const: fixed_utc
+        content_retention_seconds:
+          type: integer
+          minimum: 1
     Money:
       type: object
       additionalProperties: false
@@ -11265,6 +12659,16 @@ components:
         last_seen:
           type: string
           format: date-time
+        state:
+          type: string
+          enum: [active, recovered, resolved]
+        recovered:
+          type: boolean
+        resolved_at:
+          type: string
+          format: date-time
+        recovered_by_operation_id:
+          type: string
     SwarmsVariantVersion:
       type: object
       description: Variant semantic version pinned when the run was admitted. Absent for older or unversioned runs.
@@ -16067,6 +17471,25 @@ components:
           type: string
           description: On 401 api_key_expired and api_key_revoked only, what to do next (mint a new
             key; for a local fixture key, the re-seed command).
+        search_id:
+          type: string
+          pattern: ^isr_[A-Za-z0-9_-]{22}$
+          description: On 503 index_unavailable from a Fast search only, the durable search id of the
+            failed search (its status stays readable; a retry needs a new Idempotency-Key).
+        successor:
+          type: string
+          format: uri-reference
+          description: On 410 index_api_retired only, the route family that replaces the retired
+            Index route (`/v1/index`). No alias or translation is served.
+        operation_class:
+          type: string
+          enum: [fast, deep, source]
+          description: On 429 index_quota_exceeded only, the Index operation bucket that is exhausted.
+        rate_window:
+          type: string
+          enum: [minute, hour, day]
+          description: On 429 index_quota_exceeded only, the fixed UTC window that binds. Retry-After
+            names when a new operation of this class can pass.
     BudgetFloor:
       type: object
       additionalProperties: false
