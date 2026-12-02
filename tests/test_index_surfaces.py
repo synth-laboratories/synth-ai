@@ -7,7 +7,7 @@ import json
 import httpx
 import pytest
 
-from synth_ai import AsyncSynthClient, cli
+from synth_ai import AsyncSynthClient, RetryPolicy, cli
 from tests.test_index import SEARCH_ID, golden
 
 
@@ -21,7 +21,8 @@ def env(monkeypatch, tmp_path):
 
 def run_cli(capsys, handler, *argv):
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    code = cli.main(list(argv), http_client=http)
+    # One attempt: a retryable 429 must surface, not sleep through Retry-After.
+    code = cli.main(list(argv), http_client=http, retry_policy=RetryPolicy(attempts=1))
     captured = capsys.readouterr()
     return code, captured.out, captured.err
 

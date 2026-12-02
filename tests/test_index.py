@@ -34,6 +34,7 @@ from synth_ai._generated.models import (
     IndexSearchResult,
     IndexSearchStatus,
 )
+from synth_ai._generated.operations import GATED_OPERATIONS, OPERATIONS
 from synth_ai._transport import RetryPolicy, Transport
 from synth_ai.errors import InvalidRequestError, SwarmsAPIError
 from synth_ai.index import AsyncIndex
@@ -108,6 +109,21 @@ def index(handler, *, sleeps: list[float] | None = None, clock: list[float] | No
         clock=lambda: now[0],
     )
     return AsyncIndex(transport)
+
+
+def test_only_the_seven_index_operations_are_gated():
+    assert set(GATED_OPERATIONS) == {
+        "getIndexCapabilities",
+        "searchIndex",
+        "createIndexSearch",
+        "getIndexSearch",
+        "getIndexSearchResult",
+        "cancelIndexSearch",
+        "readIndexContents",
+    }
+    assert not set(GATED_OPERATIONS) & set(OPERATIONS)
+    keyed = {name for name, op in GATED_OPERATIONS.items() if op["idempotency"] == "domain_key"}
+    assert keyed == {"searchIndex", "createIndexSearch", "cancelIndexSearch", "readIndexContents"}
 
 
 def test_every_golden_is_vendored_and_classified():
