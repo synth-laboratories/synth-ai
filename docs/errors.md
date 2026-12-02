@@ -349,7 +349,9 @@ deadline; a server delay outside the remaining budget surfaces the refusal.
 
 ### Index search
 
-Every Index `code` below is a member of `synth_ai.IndexErrorCode`; `upstream_service`,
+Every server Index `code` below (`index_*`) is a member of `synth_ai.IndexErrorCode`;
+the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is local.
+`upstream_service`,
 `operation_class` and `rate_window` on the typed errors are the generated StrEnums
 (`ProblemUpstreamService`, `ProblemOperationClass`, `ProblemRateWindow`).
 
