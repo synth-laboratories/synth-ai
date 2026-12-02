@@ -199,7 +199,7 @@ def test_public_mcp_access_needs_an_unauthenticated_operation():
 
 
 def gated_fixture(root: Path, *, tool_name: str, gated: bool = True) -> None:
-    """getRun is exposure-gated: absent from the catalog, registered in index_tools.py."""
+    """Make getRun exposure-gated: absent from the catalog, registered in index_tools.py."""
     fixture(root)
     gate = "      x-synth-status: planned\n      x-synth-exposure-gate: core/x.Exposed\n"
     contract = root / "contracts/synth-v1.openapi.yaml"

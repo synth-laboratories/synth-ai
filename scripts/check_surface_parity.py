@@ -218,7 +218,7 @@ def mcp_domain(operation: dict[str, object], scope_domains: frozenset[str]) -> s
 
 
 def gated_tool_names(root: Path) -> dict[str, str]:
-    """operationId -> tool name from literal `_tool(name, operationId, ...)` registrations."""
+    """Map operationId to tool name from literal `_tool(name, operationId, ...)` registrations."""
     names: dict[str, str] = {}
     for relative in GATED_TOOL_REGISTRIES:
         path = root / relative
