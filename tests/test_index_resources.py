@@ -28,3 +28,14 @@ def test_index_opt_out_is_expressible():
 def test_unknown_plugins_and_fields_are_refused(change):
     with pytest.raises(ValidationError):
         OwnerResourceRequest.model_validate({**REQUEST, **change})
+
+
+def test_index_deep_opt_in_keeps_its_wire_shape():
+    limits = {
+        "spend_micros": 1_000_000,
+        "index_searches": 4,
+        "calls": 20,
+        "deep_max_charge_micros": 500_000,
+    }
+    resource = OwnerResourceRequest.model_validate({**REQUEST, "limits": limits})
+    assert resource.model_dump(mode="json", exclude_unset=True)["limits"] == limits
