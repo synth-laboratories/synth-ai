@@ -12771,8 +12771,12 @@ components:
             const: index
           limits:
             required: [spend_micros, index_searches]
+            description: deep_max_charge_micros opts the grant's actors into Index Deep (index_deep_search); absent or 0 is off.
+              When named it is at least 50000 (else 422 index_deep_charge_below_floor) and at most min(5000000, spend_micros)
+              (else 422 index_deep_charge_exceeds_bound). Each Deep search's maximum charge is at least 250000 (0.25 USD;
+              index_deep_max_charge_below_minimum), so a cap below 250000 admits no Deep search.
             propertyNames:
-              enum: [spend_micros, index_searches, calls]
+              enum: [spend_micros, index_searches, calls, deep_max_charge_micros]
           selection:
             maxProperties: 0
         not:
@@ -12804,7 +12808,7 @@ components:
       minProperties: 1
       maxProperties: 4
       propertyNames:
-        enum: [spend_micros, rollouts, index_searches, boat_machine_seconds, modal_sandbox_seconds, sandboxes, calls]
+        enum: [spend_micros, rollouts, index_searches, boat_machine_seconds, modal_sandbox_seconds, sandboxes, calls, deep_max_charge_micros]
       additionalProperties:
         type: integer
         minimum: 0

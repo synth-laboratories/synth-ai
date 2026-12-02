@@ -676,11 +676,13 @@
                       },
                       "properties": {
                         "limits": {
+                          "description": "deep_max_charge_micros opts the grant's actors into Index Deep (index_deep_search); absent or 0 is off. When named it is at least 50000 (else 422 index_deep_charge_below_floor) and at most min(5000000, spend_micros) (else 422 index_deep_charge_exceeds_bound). Each Deep search's maximum charge is at least 250000 (0.25 USD; index_deep_max_charge_below_minimum), so a cap below 250000 admits no Deep search.",
                           "propertyNames": {
                             "enum": [
                               "spend_micros",
                               "index_searches",
-                              "calls"
+                              "calls",
+                              "deep_max_charge_micros"
                             ]
                           },
                           "required": [
@@ -782,7 +784,8 @@
                           "boat_machine_seconds",
                           "modal_sandbox_seconds",
                           "sandboxes",
-                          "calls"
+                          "calls",
+                          "deep_max_charge_micros"
                         ]
                       },
                       "type": "object"
@@ -813,7 +816,8 @@
                             "boat_machine_seconds",
                             "modal_sandbox_seconds",
                             "sandboxes",
-                            "calls"
+                            "calls",
+                            "deep_max_charge_micros"
                           ]
                         },
                         "type": "object"
@@ -1408,11 +1412,13 @@
                       },
                       "properties": {
                         "limits": {
+                          "description": "deep_max_charge_micros opts the grant's actors into Index Deep (index_deep_search); absent or 0 is off. When named it is at least 50000 (else 422 index_deep_charge_below_floor) and at most min(5000000, spend_micros) (else 422 index_deep_charge_exceeds_bound). Each Deep search's maximum charge is at least 250000 (0.25 USD; index_deep_max_charge_below_minimum), so a cap below 250000 admits no Deep search.",
                           "propertyNames": {
                             "enum": [
                               "spend_micros",
                               "index_searches",
-                              "calls"
+                              "calls",
+                              "deep_max_charge_micros"
                             ]
                           },
                           "required": [
@@ -1514,7 +1520,8 @@
                           "boat_machine_seconds",
                           "modal_sandbox_seconds",
                           "sandboxes",
-                          "calls"
+                          "calls",
+                          "deep_max_charge_micros"
                         ]
                       },
                       "type": "object"
@@ -1545,7 +1552,8 @@
                             "boat_machine_seconds",
                             "modal_sandbox_seconds",
                             "sandboxes",
-                            "calls"
+                            "calls",
+                            "deep_max_charge_micros"
                           ]
                         },
                         "type": "object"
