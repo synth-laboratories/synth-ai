@@ -143,7 +143,8 @@ class AsyncAccount:
         `GET /v1/usage/records` over the same window. `data_through` is the newest settled row in the window
         (null when there is none) and `observed_at` is when this answer was read. `pending` is the org's live
         unsettled holds at `observed_at`; it is not limited to the window. `by_source.sessions` is usage from
-        sessions outside a run, and `by_source.unattributed` means attribution is unknown, not "not a run".
+        sessions outside a run, `by_source.index` is direct Index API charges (searches and source reads; Index
+        calls made inside a run count under `runs`), and `by_source.unattributed` means attribution is unknown, not "not a run".
         Refusals: `invalid_filter` (422) on an unparsable time, `usage_window_invalid` (422) when `until` is not
         after `since` or the window exceeds 366 days.
         """

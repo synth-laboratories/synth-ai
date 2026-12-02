@@ -11,8 +11,12 @@ import pytest
 from pydantic import BaseModel, JsonValue
 
 from synth_ai import (
+    INDEX_SCOPES,
     IndexApiRetiredError,
     IndexBudgetError,
+    IndexDeepCapacityExhaustedError,
+    IndexDeepCapacityRefusedError,
+    IndexDeepPausedError,
     IndexIdempotencyConflictError,
     IndexNotAvailableError,
     IndexQuotaExceededError,
@@ -20,6 +24,8 @@ from synth_ai import (
     IndexResultUnavailableError,
     IndexScopeMissingError,
     IndexSearchNotFoundError,
+    IndexSourceNotFoundError,
+    IndexSourceSupersededError,
     IndexUnavailableError,
     IndexWaitTimeoutError,
 )
@@ -33,6 +39,10 @@ from synth_ai._generated.models import (
     IndexFastSearchResult,
     IndexSearchResult,
     IndexSearchStatus,
+    Scope,
+    UsageIndex,
+    UsageIndexClass,
+    UsageSummaryBySource,
 )
 from synth_ai._generated.operations import GATED_OPERATIONS, OPERATIONS
 from synth_ai._transport import RetryPolicy, Transport
@@ -137,7 +147,8 @@ def test_golden_round_trips_through_sdk_model(name):
     status, body = golden(name)
     assert status in {200, 202}
     parsed = SUCCESS_MODELS[name].model_validate(body)
-    assert parsed.model_dump(mode="json") == body
+    # Optional fields the server omits (`superseded`) stay omitted; explicit nulls round-trip.
+    assert parsed.model_dump(mode="json", exclude_unset=True) == body
 
 
 def test_insufficient_evidence_answer_is_null_not_coerced():
@@ -294,6 +305,20 @@ def _problem(status: int, code: str, **extra: JsonValue) -> dict[str, JsonValue]
         (410, "index_api_retired", {"successor": "/v1/index"}, IndexApiRetiredError),
         (402, "insufficient_credits", {}, IndexBudgetError),
         (404, "index_not_available", {}, IndexNotAvailableError),
+        (404, "index_source_not_found", {}, IndexSourceNotFoundError),
+        (410, "index_source_superseded", {}, IndexSourceSupersededError),
+        (
+            503,
+            "index_deep_paused",
+            {"operation_class": "deep", "retryable": True},
+            IndexDeepPausedError,
+        ),
+        (
+            503,
+            "index_deep_capacity_exhausted",
+            {"operation_class": "deep", "dimension": "in_flight", "retryable": True},
+            IndexDeepCapacityExhaustedError,
+        ),
     ],
 )
 async def test_contract_only_refusals_are_typed(status, code, extra, kind):
@@ -303,6 +328,45 @@ async def test_contract_only_refusals_are_typed(status, code, extra, kind):
         await client.contents("ctr_" + "c" * 32, "rev_" + "d" * 32)
     if kind is IndexApiRetiredError:
         assert raised.value.successor == "/v1/index"
+    if kind is IndexDeepCapacityExhaustedError:
+        assert isinstance(raised.value, IndexDeepCapacityRefusedError)
+        assert raised.value.operation_class == "deep"
+        assert raised.value.dimension == "in_flight"
+
+
+def test_index_scopes_split_read_from_search():
+    assert INDEX_SCOPES == (Scope.INDEX_READ, Scope.INDEX_SEARCH)
+    scopes = {op: GATED_OPERATIONS[op]["scope"] for op in GATED_OPERATIONS}
+    assert {op for op, scope in scopes.items() if scope == "index:read"} == {
+        "getIndexCapabilities",
+        "getIndexSearch",
+        "getIndexSearchResult",
+    }
+    assert set(scopes.values()) == {s.value for s in INDEX_SCOPES}
+
+
+def test_usage_carries_the_index_source_and_record_operation():
+    def totals(amount: str) -> dict[str, JsonValue]:
+        money = {"amount": amount, "currency": "USD"}
+        return {"charge": money, "input_tokens": 0, "output_tokens": 0, "records": 1}
+
+    by_source = UsageSummaryBySource.model_validate(
+        {k: totals("0.00") for k in ("runs", "sessions", "unattributed")}
+        | {"index": totals("0.004")}
+    )
+    assert by_source.index.charge.amount == "0.004"
+    with pytest.raises(ValueError, match="index"):
+        UsageSummaryBySource.model_validate(
+            {k: totals("0.00") for k in ("runs", "sessions", "unattributed")}
+        )
+    direct = UsageIndex.model_validate(
+        {"class": "fast", "search_id": SEARCH_ID, "operation_id": None, "hosted": False}
+    )
+    assert direct.class_ is UsageIndexClass.FAST
+    hosted = UsageIndex.model_validate(
+        {"class": "source_read", "search_id": None, "operation_id": None, "hosted": True}
+    )
+    assert hosted.hosted
 
 
 async def test_cancel_get_contents_and_capabilities_hit_the_contract_routes():

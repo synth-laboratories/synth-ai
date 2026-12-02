@@ -22,6 +22,9 @@ __all__ = [
     "IndexAPIError",
     "IndexApiRetiredError",
     "IndexBudgetError",
+    "IndexDeepCapacityExhaustedError",
+    "IndexDeepCapacityRefusedError",
+    "IndexDeepPausedError",
     "IndexIdempotencyConflictError",
     "IndexNotAvailableError",
     "IndexQuotaExceededError",
@@ -29,6 +32,8 @@ __all__ = [
     "IndexResultUnavailableError",
     "IndexScopeMissingError",
     "IndexSearchNotFoundError",
+    "IndexSourceNotFoundError",
+    "IndexSourceSupersededError",
     "IndexUnavailableError",
     "IndexWaitTimeoutError",
     "index_error",
@@ -75,8 +80,21 @@ class IndexNotAvailableError(IndexAPIError, NotFoundError):
     """404: Index is not exposed on this deployment yet."""
 
 
+class IndexSourceNotFoundError(IndexAPIError, NotFoundError):
+    """404: no readable revision in the caller's scope (absent, withdrawn and foreign look alike)."""
+
+
+class IndexSourceSupersededError(IndexAPIError):
+    """410: the revision was superseded; its exact contents are no longer readable (not charged)."""
+
+
 class IndexScopeMissingError(IndexAPIError, ForbiddenError):
-    """403: the credential lacks the `index:search` scope."""
+    """403: the credential lacks the route's Index scope.
+
+    `index:read` gates capabilities, status and result; `index:search` gates Fast,
+    Deep, cancel and contents. Neither implies the other: mint the key with both
+    (`synth_ai.index.INDEX_SCOPES`) or re-consent.
+    """
 
 
 class IndexUnavailableError(IndexAPIError, UpstreamUnavailableError):
@@ -85,6 +103,33 @@ class IndexUnavailableError(IndexAPIError, UpstreamUnavailableError):
     @property
     def search_id(self) -> str | None:
         return self.problem.search_id
+
+
+class IndexDeepCapacityRefusedError(IndexAPIError, UpstreamUnavailableError):
+    """503: no new Deep search was admitted; nothing was held or charged.
+
+    Retry after `retry_after_seconds`. Subclasses name the cause.
+    """
+
+    @property
+    def operation_class(self) -> str | None:
+        """The refused bucket (`deep`)."""
+        value = self.problem.operation_class
+        return None if value is None else str(value)
+
+    @property
+    def dimension(self) -> str | None:
+        """The exhausted platform dimension (for example `in_flight`)."""
+        value = (self.problem.model_extra or {}).get("dimension")
+        return None if value is None else str(value)
+
+
+class IndexDeepPausedError(IndexDeepCapacityRefusedError):
+    """503: new Deep searches are paused on this deployment."""
+
+
+class IndexDeepCapacityExhaustedError(IndexDeepCapacityRefusedError):
+    """503: platform Deep capacity is exhausted."""
 
 
 class IndexBudgetError(IndexAPIError, PaymentRequiredError):
@@ -116,6 +161,10 @@ _BY_CODE: dict[str, type[IndexAPIError]] = {
     "index_result_not_ready": IndexResultNotReadyError,
     "index_result_unavailable": IndexResultUnavailableError,
     "index_search_not_found": IndexSearchNotFoundError,
+    "index_source_not_found": IndexSourceNotFoundError,
+    "index_source_superseded": IndexSourceSupersededError,
+    "index_deep_paused": IndexDeepPausedError,
+    "index_deep_capacity_exhausted": IndexDeepCapacityExhaustedError,
     "index_not_available": IndexNotAvailableError,
     "index_scope_missing": IndexScopeMissingError,
     "index_unavailable": IndexUnavailableError,

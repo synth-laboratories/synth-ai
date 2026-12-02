@@ -42,6 +42,7 @@ from ._generated.models import (
     IndexSearchResult,
     IndexSearchStatus,
     Money,
+    Scope,
 )
 from ._validation import require_non_empty
 from .errors import SwarmsAPIError
@@ -55,6 +56,7 @@ if TYPE_CHECKING:
 __all__ = [
     "INDEX_POLL_SECONDS_DEFAULT",
     "INDEX_POLL_SECONDS_MAX",
+    "INDEX_SCOPES",
     "INDEX_WAIT_SECONDS_DEFAULT",
     "AsyncIndex",
     "IndexAnswer",
@@ -73,6 +75,12 @@ __all__ = [
     "IndexSearchResult",
     "IndexSearchStatus",
 ]
+
+INDEX_SCOPES: tuple[Scope, ...] = (Scope.INDEX_READ, Scope.INDEX_SEARCH)
+"""Scopes a key needs for every Index call. `index:read` gates capabilities, status
+and result; `index:search` gates Fast, Deep, cancel and contents. Neither implies
+the other, and default-minted keys carry neither: pass these to
+`account.api_keys.mint(scopes=[..., *INDEX_SCOPES])`."""
 
 INDEX_WAIT_SECONDS_DEFAULT = 600.0
 """Default `wait` bound: the contract's maximum Deep deadline (600 s)."""

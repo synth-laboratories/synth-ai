@@ -360,8 +360,19 @@ deadline; a server delay outside the remaining budget surfaces the refusal.
   was cancelled, or its result expired or is unavailable. Read `index.get` for why.
 - `index_search_not_found` (404, `IndexSearchNotFoundError`): no such search for this
   caller; foreign ids answer the same.
-- `index_scope_missing` (403, `IndexScopeMissingError`): the credential lacks
-  `index:search`.
+- `index_scope_missing` (403, `IndexScopeMissingError`): the credential lacks the
+  route's Index scope: `index:read` for capabilities, status and result;
+  `index:search` for Fast, Deep, cancel and contents. Neither implies the other and
+  default-minted keys carry neither; mint with `synth_ai.INDEX_SCOPES` or re-consent.
+- `index_deep_paused` / `index_deep_capacity_exhausted` (503,
+  `IndexDeepPausedError` / `IndexDeepCapacityExhaustedError`, both
+  `IndexDeepCapacityRefusedError`): no new Deep search was admitted, held or charged.
+  Retry after `retry_after_seconds`; `dimension` names the exhausted capacity.
+- `index_source_not_found` (404, `IndexSourceNotFoundError`): no readable revision in
+  the caller's scope (absent, withdrawn and foreign revisions answer the same).
+- `index_source_superseded` (410, `IndexSourceSupersededError`): the revision was
+  superseded; references to it carry `superseded: true` and its exact contents are no
+  longer readable. The read is not charged.
 - `index_unavailable` (503, `IndexUnavailableError`): retrieval failed. A failed Fast
   search keeps its `search_id` readable; a retry needs a new Idempotency-Key.
 - `idempotency_key_required` (400): an Index POST arrived without an Idempotency-Key

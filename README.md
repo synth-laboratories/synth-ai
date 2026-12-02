@@ -97,6 +97,10 @@ Deep `start`/`get`/`result`/`wait`/`cancel`, and exact-source `contents`. Every 
 sends an Idempotency-Key; when you omit one the SDK mints a UUID and returns it as
 `IndexKeyed.idempotency_key`, so resending with that key replays a lost reply. Money
 is a decimal string, and a Deep `insufficient_evidence` result has `answer` None.
+Keys need `index:read` (capabilities, status, result) and `index:search` (Fast, Deep,
+cancel, contents); default-minted keys carry neither, so mint with
+`scopes=[..., *synth_ai.INDEX_SCOPES]`. Direct Index charges appear in usage as
+`by_source.index` and on each record's `index` object.
 Refusals are typed (`IndexQuotaExceededError`, `IndexResultNotReadyError`,
 `IndexResultUnavailableError`, ...). Until Core opens the Index exposure gate the
 routes answer `index_not_available`. The legacy `/api/v1/index` API is retired

@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from synth_ai._generated.operations import GATED_OPERATIONS
+
 from ._arguments import optional, required
 
 if TYPE_CHECKING:
@@ -47,6 +49,10 @@ _QUERY: dict[str, JsonValue] = {
 }
 
 
+# The client-side composite takes the scope of the read it polls.
+_SCOPE_OPERATION: dict[str, str] = {"waitIndexSearch": "getIndexSearchResult"}
+
+
 def _tool(
     name: str,
     operation_id: str,
@@ -57,7 +63,7 @@ def _tool(
     return {
         "name": name,
         "description": description,
-        "scope": "index:search",
+        "scope": GATED_OPERATIONS[_SCOPE_OPERATION.get(operation_id, operation_id)]["scope"],
         "access": "scoped",
         "operationId": operation_id,
         "inputSchema": {

@@ -48,11 +48,14 @@ from .errors import (
     SynthError,
     UpgradeRequiredError,
 )
-from .index import AsyncIndex, IndexKeyed
+from .index import INDEX_SCOPES, AsyncIndex, IndexKeyed
 from .index_errors import (
     IndexAPIError,
     IndexApiRetiredError,
     IndexBudgetError,
+    IndexDeepCapacityExhaustedError,
+    IndexDeepCapacityRefusedError,
+    IndexDeepPausedError,
     IndexIdempotencyConflictError,
     IndexNotAvailableError,
     IndexQuotaExceededError,
@@ -60,6 +63,8 @@ from .index_errors import (
     IndexResultUnavailableError,
     IndexScopeMissingError,
     IndexSearchNotFoundError,
+    IndexSourceNotFoundError,
+    IndexSourceSupersededError,
     IndexUnavailableError,
     IndexWaitTimeoutError,
 )
@@ -167,6 +172,7 @@ from .swarms import role_assignments_from_choices
 from .topologies import TOPOLOGY_NAMES, topology_name
 
 __all__ = [
+    "INDEX_SCOPES",
     "TOPOLOGY_NAMES",
     "ApiVersionInfo",
     "ApiVersionUnsupportedError",
@@ -215,6 +221,9 @@ __all__ = [
     "IndexAPIError",
     "IndexApiRetiredError",
     "IndexBudgetError",
+    "IndexDeepCapacityExhaustedError",
+    "IndexDeepCapacityRefusedError",
+    "IndexDeepPausedError",
     "IndexIdempotencyConflictError",
     "IndexKeyed",
     "IndexNotAvailableError",
@@ -223,6 +232,8 @@ __all__ = [
     "IndexResultUnavailableError",
     "IndexScopeMissingError",
     "IndexSearchNotFoundError",
+    "IndexSourceNotFoundError",
+    "IndexSourceSupersededError",
     "IndexUnavailableError",
     "IndexWaitTimeoutError",
     "InsufficientCreditsError",
