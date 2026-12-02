@@ -368,6 +368,10 @@ deadline; a server delay outside the remaining budget surfaces the refusal.
   `IndexDeepPausedError` / `IndexDeepCapacityExhaustedError`, both
   `IndexDeepCapacityRefusedError`): no new Deep search was admitted, held or charged.
   Retry after `retry_after_seconds`; `dimension` names the exhausted capacity.
+- `index_deep_org_share_exhausted` (429, `IndexDeepOrgShareExhaustedError`, an
+  `IndexDeepCapacityRefusedError` and a `RateLimitedError`): this organization already
+  runs its share of Deep searches (`dimension` `org_in_flight`). Nothing was admitted,
+  held or charged; retry after one finishes.
 - `index_source_not_found` (404, `IndexSourceNotFoundError`): no readable revision in
   the caller's scope (absent, withdrawn and foreign revisions answer the same).
 - `index_source_superseded` (410, `IndexSourceSupersededError`): the revision was
@@ -375,6 +379,27 @@ deadline; a server delay outside the remaining budget surfaces the refusal.
   longer readable. The read is not charged.
 - `index_unavailable` (503, `IndexUnavailableError`): retrieval failed. A failed Fast
   search keeps its `search_id` readable; a retry needs a new Idempotency-Key.
+  Exact-source reads also answer `index_overloaded`, `index_unreachable` and
+  `index_transport_failed` with this class.
+- `index_retrieval_unavailable` (503, `IndexRetrievalUnavailableError`, an
+  `IndexUnavailableError`): synth-index could not serve retrieval (for example a
+  replica without its lexical snapshot). Retry after `retry_after_seconds`; not charged.
+- `index_capability_refused` / `index_request_refused` (502,
+  `IndexCapabilityRefusedError` / `IndexRequestRefusedError`, both
+  `IndexUpstreamRefusedError`): synth-index refused Core's own request (401/403 on its
+  capability, or another 4xx). This is a platform fault, not the caller's; nothing is
+  charged. `index_upstream_failed`, `index_response_invalid`, `index_corpus_unidentified`,
+  `index_source_window_invalid` and `index_retrieval_unclassified` also map to
+  `IndexUpstreamRefusedError`.
+- `index_deadline_exceeded` (504, `IndexDeadlineExceededError`): synth-index did not
+  answer within the deadline; the read may have run (outcome unknown). Not charged.
+- Every typed Index refusal exposes `upstream_service` (`synth_index` or `agents`) and
+  `upstream_code` (the upstream's own code, for example `index_lexical_unavailable`)
+  when an upstream caused it, beside `upstream_status`. Both are None when Core decided.
+- A failed search's status and Fast/Deep result carry `failure_upstream_service`,
+  `failure_upstream_status` (0 when the upstream reported the failure in its terminal
+  state) and `failure_upstream_code` beside `failure_code`; all are absent when Core
+  decided the failure itself.
 - `idempotency_key_required` (400): an Index POST arrived without an Idempotency-Key
   (1-255 bytes). The SDK always sends one; raw HTTP callers must add it.
 - 402 on an Index operation (`IndexBudgetError`): the organization cannot fund it.

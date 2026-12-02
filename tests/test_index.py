@@ -14,19 +14,25 @@ from synth_ai import (
     INDEX_SCOPES,
     IndexApiRetiredError,
     IndexBudgetError,
+    IndexCapabilityRefusedError,
+    IndexDeadlineExceededError,
     IndexDeepCapacityExhaustedError,
     IndexDeepCapacityRefusedError,
+    IndexDeepOrgShareExhaustedError,
     IndexDeepPausedError,
     IndexIdempotencyConflictError,
     IndexNotAvailableError,
     IndexQuotaExceededError,
+    IndexRequestRefusedError,
     IndexResultNotReadyError,
     IndexResultUnavailableError,
+    IndexRetrievalUnavailableError,
     IndexScopeMissingError,
     IndexSearchNotFoundError,
     IndexSourceNotFoundError,
     IndexSourceSupersededError,
     IndexUnavailableError,
+    IndexUpstreamRefusedError,
     IndexWaitTimeoutError,
 )
 from synth_ai._generated.models import (
@@ -46,7 +52,7 @@ from synth_ai._generated.models import (
 )
 from synth_ai._generated.operations import GATED_OPERATIONS, OPERATIONS
 from synth_ai._transport import RetryPolicy, Transport
-from synth_ai.errors import InvalidRequestError, SwarmsAPIError
+from synth_ai.errors import InvalidRequestError, RateLimitedError, SwarmsAPIError
 from synth_ai.index import AsyncIndex
 
 GOLDEN = Path(__file__).parent / "fixtures" / "index_golden"
@@ -64,6 +70,7 @@ SUCCESS_MODELS: dict[str, type[BaseModel]] = {
     "deep_admitted_held": IndexSearchStatus,
     "deep_cancelled_status": IndexSearchStatus,
     "deep_cancelling": IndexSearchStatus,
+    "deep_failed_upstream_status": IndexSearchStatus,
     "deep_status_queued": IndexSearchStatus,
     "deep_answered": IndexSearchResult,
     "deep_no_answer_null_settled": IndexSearchResult,
@@ -138,7 +145,7 @@ def test_only_the_seven_index_operations_are_gated():
 
 def test_every_golden_is_vendored_and_classified():
     names = {path.stem for path in GOLDEN.glob("*.json")}
-    assert len(names) == 20
+    assert len(names) == 21
     assert names == set(SUCCESS_MODELS) | set(REFUSALS)
 
 
@@ -319,6 +326,39 @@ def _problem(status: int, code: str, **extra: JsonValue) -> dict[str, JsonValue]
             {"operation_class": "deep", "dimension": "in_flight", "retryable": True},
             IndexDeepCapacityExhaustedError,
         ),
+        (
+            429,
+            "index_deep_org_share_exhausted",
+            {"operation_class": "deep", "dimension": "org_in_flight", "retryable": True},
+            IndexDeepOrgShareExhaustedError,
+        ),
+        (
+            503,
+            "index_retrieval_unavailable",
+            {
+                "upstream_status": 503,
+                "upstream_service": "synth_index",
+                "upstream_code": "index_lexical_unavailable",
+            },
+            IndexRetrievalUnavailableError,
+        ),
+        (
+            502,
+            "index_capability_refused",
+            {
+                "upstream_status": 401,
+                "upstream_service": "synth_index",
+                "upstream_code": "index_capability_expired",
+            },
+            IndexCapabilityRefusedError,
+        ),
+        (
+            502,
+            "index_request_refused",
+            {"upstream_status": 422, "upstream_service": "synth_index", "upstream_code": "x"},
+            IndexRequestRefusedError,
+        ),
+        (504, "index_deadline_exceeded", {"upstream_status": 504}, IndexDeadlineExceededError),
     ],
 )
 async def test_contract_only_refusals_are_typed(status, code, extra, kind):
@@ -332,6 +372,31 @@ async def test_contract_only_refusals_are_typed(status, code, extra, kind):
         assert isinstance(raised.value, IndexDeepCapacityRefusedError)
         assert raised.value.operation_class == "deep"
         assert raised.value.dimension == "in_flight"
+    if kind is IndexDeepOrgShareExhaustedError:
+        assert isinstance(raised.value, IndexDeepCapacityRefusedError)
+        assert isinstance(raised.value, RateLimitedError)
+        assert raised.value.dimension == "org_in_flight"
+    if kind is IndexRetrievalUnavailableError:
+        assert isinstance(raised.value, IndexUnavailableError)
+    if kind in {IndexCapabilityRefusedError, IndexRequestRefusedError}:
+        assert isinstance(raised.value, IndexUpstreamRefusedError)
+    if "upstream_service" in extra:
+        assert raised.value.upstream_service == extra["upstream_service"]
+        assert raised.value.upstream_code == extra["upstream_code"]
+    else:
+        assert raised.value.upstream_service is None
+        assert raised.value.upstream_code is None
+
+
+def test_failed_search_names_its_upstream():
+    _, body = golden("deep_failed_upstream_status")
+    status = IndexSearchStatus.model_validate(body)
+    assert status.failure_code == "agents_model_refused"
+    assert status.failure_upstream_service == "agents"
+    assert status.failure_upstream_status == 0
+    assert status.failure_upstream_code == "model_refused"
+    _, matched = golden("fast_matched")
+    assert IndexFastSearchResult.model_validate(matched).failure_upstream_service is None
 
 
 def test_index_scopes_split_read_from_search():

@@ -3,6 +3,8 @@
 Each Index problem code has one exception class. Every class keeps the server
 Problem, request id and idempotency key of the refused call; generic callers can
 still catch the shared status classes (`RateLimitedError`, `ConflictError`, ...).
+When an upstream (synth-index or the Agents Deep execution) caused the refusal,
+`upstream_service` and `upstream_code` name it.
 """
 
 from __future__ import annotations
@@ -22,19 +24,25 @@ __all__ = [
     "IndexAPIError",
     "IndexApiRetiredError",
     "IndexBudgetError",
+    "IndexCapabilityRefusedError",
+    "IndexDeadlineExceededError",
     "IndexDeepCapacityExhaustedError",
     "IndexDeepCapacityRefusedError",
+    "IndexDeepOrgShareExhaustedError",
     "IndexDeepPausedError",
     "IndexIdempotencyConflictError",
     "IndexNotAvailableError",
     "IndexQuotaExceededError",
+    "IndexRequestRefusedError",
     "IndexResultNotReadyError",
     "IndexResultUnavailableError",
+    "IndexRetrievalUnavailableError",
     "IndexScopeMissingError",
     "IndexSearchNotFoundError",
     "IndexSourceNotFoundError",
     "IndexSourceSupersededError",
     "IndexUnavailableError",
+    "IndexUpstreamRefusedError",
     "IndexWaitTimeoutError",
     "index_error",
 ]
@@ -42,6 +50,17 @@ __all__ = [
 
 class IndexAPIError(SwarmsAPIError):
     """Base class of every typed Index refusal."""
+
+    @property
+    def upstream_service(self) -> str | None:
+        """The upstream that refused (`synth_index` or `agents`); None when Core decided."""
+        value = self.problem.upstream_service
+        return None if value is None else str(value)
+
+    @property
+    def upstream_code(self) -> str | None:
+        """The upstream's own error code (for example `index_lexical_unavailable`)."""
+        return self.problem.upstream_code
 
 
 class IndexQuotaExceededError(IndexAPIError, RateLimitedError):
@@ -98,15 +117,47 @@ class IndexScopeMissingError(IndexAPIError, ForbiddenError):
 
 
 class IndexUnavailableError(IndexAPIError, UpstreamUnavailableError):
-    """503: Index retrieval failed; a failed Fast search keeps a readable `search_id`."""
+    """503: Index retrieval failed; a failed Fast search keeps a readable `search_id`.
+
+    Exact-source reads also answer `index_overloaded`, `index_unreachable` and
+    `index_transport_failed` with this class; `cause` carries the specific class.
+    """
 
     @property
     def search_id(self) -> str | None:
         return self.problem.search_id
 
 
+class IndexRetrievalUnavailableError(IndexUnavailableError):
+    """503: synth-index could not serve retrieval (for example a replica without its
+    lexical snapshot). `upstream_code` names synth-index's code; retry after
+    `retry_after_seconds`. Not charged.
+    """
+
+
+class IndexUpstreamRefusedError(IndexAPIError, UpstreamUnavailableError):
+    """502: synth-index refused or mis-answered Core's own request (Core's fault, not the
+    caller's). Nothing is charged; `upstream_status` and `upstream_code` say why.
+    """
+
+
+class IndexCapabilityRefusedError(IndexUpstreamRefusedError):
+    """502: synth-index refused Core's capability (401/403, for example expired)."""
+
+
+class IndexRequestRefusedError(IndexUpstreamRefusedError):
+    """502: synth-index refused Core's request with another 4xx."""
+
+
+class IndexDeadlineExceededError(IndexAPIError, UpstreamUnavailableError):
+    """504: synth-index did not answer within the deadline; the read may have run
+    (outcome unknown). Nothing is charged.
+    """
+
+
 class IndexDeepCapacityRefusedError(IndexAPIError, UpstreamUnavailableError):
-    """503: no new Deep search was admitted; nothing was held or charged.
+    """503 (or 429 per organization): no new Deep search was admitted; nothing was
+    held or charged.
 
     Retry after `retry_after_seconds`. Subclasses name the cause.
     """
@@ -130,6 +181,12 @@ class IndexDeepPausedError(IndexDeepCapacityRefusedError):
 
 class IndexDeepCapacityExhaustedError(IndexDeepCapacityRefusedError):
     """503: platform Deep capacity is exhausted."""
+
+
+class IndexDeepOrgShareExhaustedError(IndexDeepCapacityRefusedError, RateLimitedError):
+    """429: this organization already runs its share of Deep searches (`dimension`
+    `org_in_flight`); retry after one finishes.
+    """
 
 
 class IndexBudgetError(IndexAPIError, PaymentRequiredError):
@@ -165,9 +222,22 @@ _BY_CODE: dict[str, type[IndexAPIError]] = {
     "index_source_superseded": IndexSourceSupersededError,
     "index_deep_paused": IndexDeepPausedError,
     "index_deep_capacity_exhausted": IndexDeepCapacityExhaustedError,
+    "index_deep_org_share_exhausted": IndexDeepOrgShareExhaustedError,
     "index_not_available": IndexNotAvailableError,
     "index_scope_missing": IndexScopeMissingError,
     "index_unavailable": IndexUnavailableError,
+    "index_overloaded": IndexUnavailableError,
+    "index_unreachable": IndexUnavailableError,
+    "index_transport_failed": IndexUnavailableError,
+    "index_retrieval_unavailable": IndexRetrievalUnavailableError,
+    "index_capability_refused": IndexCapabilityRefusedError,
+    "index_request_refused": IndexRequestRefusedError,
+    "index_upstream_failed": IndexUpstreamRefusedError,
+    "index_response_invalid": IndexUpstreamRefusedError,
+    "index_corpus_unidentified": IndexUpstreamRefusedError,
+    "index_source_window_invalid": IndexUpstreamRefusedError,
+    "index_retrieval_unclassified": IndexUpstreamRefusedError,
+    "index_deadline_exceeded": IndexDeadlineExceededError,
     "index_api_retired": IndexApiRetiredError,
 }
 
