@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Final
 from .errors import (
     ConflictError,
     ForbiddenError,
+    InvalidRequestError,
     NotFoundError,
     PaymentRequiredError,
     RateLimitedError,
@@ -37,6 +38,7 @@ __all__ = [
     "IndexDeadlineExceededError",
     "IndexDeepCapacityExhaustedError",
     "IndexDeepCapacityRefusedError",
+    "IndexDeepMaxChargeBelowMinimumError",
     "IndexDeepOrgShareExhaustedError",
     "IndexDeepPausedError",
     "IndexErrorCode",
@@ -112,6 +114,12 @@ class IndexSourceNotFoundError(IndexAPIError, NotFoundError):
 
 class IndexSourceSupersededError(IndexAPIError):
     """410: the revision was superseded; its exact contents are no longer readable (not charged)."""
+
+
+class IndexDeepMaxChargeBelowMinimumError(IndexAPIError, InvalidRequestError):
+    """422: the Deep `maximum_charge` is below the minimum ($0.25, capabilities
+    `deep_minimum_maximum_charge`). Nothing was admitted, held or charged.
+    """
 
 
 class IndexScopeMissingError(IndexAPIError, ForbiddenError):
@@ -235,9 +243,11 @@ class IndexErrorCode(StrEnum):
     DEEP_PAUSED = "index_deep_paused"
     DEEP_CAPACITY_EXHAUSTED = "index_deep_capacity_exhausted"
     DEEP_ORG_SHARE_EXHAUSTED = "index_deep_org_share_exhausted"
+    DEEP_MAX_CHARGE_BELOW_MINIMUM = "index_deep_max_charge_below_minimum"
     NOT_AVAILABLE = "index_not_available"
     SCOPE_MISSING = "index_scope_missing"
     UNAVAILABLE = "index_unavailable"
+    SCOPE_UNAVAILABLE = "index_scope_unavailable"
     OVERLOADED = "index_overloaded"
     UNREACHABLE = "index_unreachable"
     TRANSPORT_FAILED = "index_transport_failed"
@@ -269,9 +279,11 @@ _BY_CODE: Final[Mapping[IndexErrorCode, type[IndexAPIError]]] = MappingProxyType
         IndexErrorCode.DEEP_PAUSED: IndexDeepPausedError,
         IndexErrorCode.DEEP_CAPACITY_EXHAUSTED: IndexDeepCapacityExhaustedError,
         IndexErrorCode.DEEP_ORG_SHARE_EXHAUSTED: IndexDeepOrgShareExhaustedError,
+        IndexErrorCode.DEEP_MAX_CHARGE_BELOW_MINIMUM: IndexDeepMaxChargeBelowMinimumError,
         IndexErrorCode.NOT_AVAILABLE: IndexNotAvailableError,
         IndexErrorCode.SCOPE_MISSING: IndexScopeMissingError,
         IndexErrorCode.UNAVAILABLE: IndexUnavailableError,
+        IndexErrorCode.SCOPE_UNAVAILABLE: IndexUnavailableError,
         IndexErrorCode.OVERLOADED: IndexUnavailableError,
         IndexErrorCode.UNREACHABLE: IndexUnavailableError,
         IndexErrorCode.TRANSPORT_FAILED: IndexUnavailableError,

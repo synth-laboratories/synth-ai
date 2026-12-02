@@ -18,6 +18,7 @@ from synth_ai import (
     IndexDeadlineExceededError,
     IndexDeepCapacityExhaustedError,
     IndexDeepCapacityRefusedError,
+    IndexDeepMaxChargeBelowMinimumError,
     IndexDeepOrgShareExhaustedError,
     IndexDeepPausedError,
     IndexErrorCode,
@@ -338,6 +339,8 @@ def _problem(status: int, code: str, **extra: JsonValue) -> dict[str, JsonValue]
             {"operation_class": "deep", "dimension": "org_in_flight", "retryable": True},
             IndexDeepOrgShareExhaustedError,
         ),
+        (422, "index_deep_max_charge_below_minimum", {}, IndexDeepMaxChargeBelowMinimumError),
+        (503, "index_scope_unavailable", {}, IndexUnavailableError),
         (
             503,
             "index_retrieval_unavailable",

@@ -5016,6 +5016,7 @@ class IndexCapabilitiesPrices(WireModel):
     deep_minimum: Money
     deep_supplier_multiplier: Annotated[str, Field(pattern="^[0-9]+(\\.[0-9]+)?$")]
     deep_default_maximum_charge: Money
+    deep_minimum_maximum_charge: Money
     deep_maximum_charge: Money
 
 

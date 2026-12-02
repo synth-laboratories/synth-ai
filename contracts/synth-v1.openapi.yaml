@@ -5807,6 +5807,9 @@ paths:
                   deep_default_maximum_charge:
                     amount: '0.50'
                     currency: USD
+                  deep_minimum_maximum_charge:
+                    amount: '0.25'
+                    currency: USD
                   deep_maximum_charge:
                     amount: '5.00'
                     currency: USD
@@ -11701,7 +11704,8 @@ components:
       properties:
         maximum_charge:
           $ref: '#/components/schemas/Money'
-          description: Admitted maximum charge; default 0.50 USD, ceiling 5.00 USD.
+          description: Admitted maximum charge; default 0.50 USD, minimum 0.25 USD (below it 422 index_deep_max_charge_below_minimum),
+            ceiling 5.00 USD.
         deadline_seconds:
           type: integer
           minimum: 30
@@ -11868,6 +11872,7 @@ components:
           - deep_minimum
           - deep_supplier_multiplier
           - deep_default_maximum_charge
+          - deep_minimum_maximum_charge
           - deep_maximum_charge
           properties:
             fast_search:
@@ -11880,6 +11885,8 @@ components:
               type: string
               pattern: ^[0-9]+(\.[0-9]+)?$
             deep_default_maximum_charge:
+              $ref: '#/components/schemas/Money'
+            deep_minimum_maximum_charge:
               $ref: '#/components/schemas/Money'
             deep_maximum_charge:
               $ref: '#/components/schemas/Money'

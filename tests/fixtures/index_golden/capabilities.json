@@ -22,6 +22,10 @@
         "amount": "0.05",
         "currency": "USD"
       },
+      "deep_minimum_maximum_charge": {
+        "amount": "0.25",
+        "currency": "USD"
+      },
       "deep_supplier_multiplier": "1.5",
       "fast_search": {
         "amount": "0.004",

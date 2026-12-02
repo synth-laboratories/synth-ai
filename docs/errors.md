@@ -378,6 +378,10 @@ the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is loc
   `IndexDeepCapacityRefusedError` and a `RateLimitedError`): this organization already
   runs its share of Deep searches (`dimension` `org_in_flight`). Nothing was admitted,
   held or charged; retry after one finishes.
+- `index_deep_max_charge_below_minimum` (422, `IndexDeepMaxChargeBelowMinimumError`, an
+  `InvalidRequestError`): the Deep `maximum_charge` is below $0.25 (capabilities
+  `deep_minimum_maximum_charge`; default $0.50, ceiling $5.00). Nothing was admitted,
+  held or charged.
 - `index_source_not_found` (404, `IndexSourceNotFoundError`): no readable revision in
   the caller's scope (absent, withdrawn and foreign revisions answer the same).
 - `index_source_superseded` (410, `IndexSourceSupersededError`): the revision was
@@ -386,7 +390,8 @@ the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is loc
 - `index_unavailable` (503, `IndexUnavailableError`): retrieval failed. A failed Fast
   search keeps its `search_id` readable; a retry needs a new Idempotency-Key.
   Exact-source reads also answer `index_overloaded`, `index_unreachable` and
-  `index_transport_failed` with this class.
+  `index_transport_failed` with this class; a result read whose organization scope
+  cannot be resolved answers `index_scope_unavailable` with it.
 - `index_retrieval_unavailable` (503, `IndexRetrievalUnavailableError`, an
   `IndexUnavailableError`): synth-index could not serve retrieval (for example a
   replica without its lexical snapshot). Retry after `retry_after_seconds`; not charged.
