@@ -192,9 +192,8 @@ class OperationExecutor:
         if set(params) - set(op["query_params"]):
             raise ValueError("query parameters do not match operation")
         # Index domain keys are 1..255 bytes (`IndexIdempotencyKey`); the others 1..128.
-        validated_key = validate_idempotency_key(
-            idempotency_key, max_bytes=255 if op["idempotency"] == "domain_key" else 128
-        )
+        byte_limit = 255 if op["idempotency"] == "domain_key" else 128
+        validated_key = validate_idempotency_key(idempotency_key, max_bytes=byte_limit)
         payload = (
             body.model_dump(mode="json", exclude_unset=True)
             if isinstance(body, BaseModel)
