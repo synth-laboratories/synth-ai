@@ -402,6 +402,11 @@ the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is loc
   Exact-source reads also answer `index_overloaded`, `index_unreachable` and
   `index_transport_failed` with this class; a result read whose organization scope
   cannot be resolved answers `index_scope_unavailable` with it.
+- `index_monitor_unavailable` (503, `IndexMonitorUnavailableError`, an
+  `IndexUnavailableError`): the OpenMonitor delivery review could not decide, so
+  nothing was delivered or charged. `upstream_service` is `openmonitor_broker` and
+  `upstream_code` the broker's own code (for example `monitor_not_ready`). Resend
+  with a new Idempotency-Key after `retry_after_seconds` when `retryable` is true.
 - `index_retrieval_unavailable` (503, `IndexRetrievalUnavailableError`, an
   `IndexUnavailableError`): synth-index could not serve retrieval (for example a
   replica without its lexical snapshot). Retry after `retry_after_seconds`; not charged.

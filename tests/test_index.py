@@ -23,6 +23,7 @@ from synth_ai import (
     IndexDeepPausedError,
     IndexErrorCode,
     IndexIdempotencyConflictError,
+    IndexMonitorUnavailableError,
     IndexNotAvailableError,
     IndexQuotaExceededError,
     IndexRequestRefusedError,
@@ -368,6 +369,18 @@ def _problem(status: int, code: str, **extra: JsonValue) -> dict[str, JsonValue]
             IndexRetrievalUnavailableError,
         ),
         (
+            503,
+            "index_monitor_unavailable",
+            {
+                "upstream_status": 503,
+                "upstream_service": "openmonitor_broker",
+                "upstream_code": "monitor_not_ready",
+                "cause": "broker status 503",
+                "retryable": True,
+            },
+            IndexMonitorUnavailableError,
+        ),
+        (
             502,
             "index_capability_refused",
             {
@@ -401,7 +414,7 @@ async def test_contract_only_refusals_are_typed(status, code, extra, kind):
         assert isinstance(raised.value, IndexDeepCapacityRefusedError)
         assert isinstance(raised.value, RateLimitedError)
         assert raised.value.dimension == "org_in_flight"
-    if kind is IndexRetrievalUnavailableError:
+    if kind in {IndexRetrievalUnavailableError, IndexMonitorUnavailableError}:
         assert isinstance(raised.value, IndexUnavailableError)
     if kind in {IndexCapabilityRefusedError, IndexRequestRefusedError}:
         assert isinstance(raised.value, IndexUpstreamRefusedError)

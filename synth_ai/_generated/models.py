@@ -647,6 +647,7 @@ class ProblemUnit(StrEnum):
 class ProblemUpstreamService(StrEnum):
     SYNTH_INDEX = "synth_index"
     AGENTS = "agents"
+    OPENMONITOR_BROKER = "openmonitor_broker"
 
 
 class ProblemWindow(StrEnum):

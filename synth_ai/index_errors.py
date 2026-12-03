@@ -43,6 +43,7 @@ __all__ = [
     "IndexDeepPausedError",
     "IndexErrorCode",
     "IndexIdempotencyConflictError",
+    "IndexMonitorUnavailableError",
     "IndexNotAvailableError",
     "IndexQuotaExceededError",
     "IndexRequestRefusedError",
@@ -177,6 +178,15 @@ class IndexUnavailableError(IndexAPIError, UpstreamUnavailableError):
         return self.problem.search_id
 
 
+class IndexMonitorUnavailableError(IndexUnavailableError):
+    """503 `index_monitor_unavailable`: the OpenMonitor delivery review could not
+    decide (for example the broker answered `monitor_not_ready`), so nothing was
+    delivered and nothing is charged. `upstream_service` is `openmonitor_broker`
+    and `upstream_code` the broker's own code; `problem.retryable` says whether a
+    resend under a new Idempotency-Key may succeed after `retry_after_seconds`.
+    """
+
+
 class IndexRetrievalUnavailableError(IndexUnavailableError):
     """503: synth-index could not serve retrieval (for example a replica without its
     lexical snapshot). `upstream_code` names synth-index's code; retry after
@@ -284,6 +294,7 @@ class IndexErrorCode(StrEnum):
     NOT_AVAILABLE = "index_not_available"
     SCOPE_MISSING = "index_scope_missing"
     UNAVAILABLE = "index_unavailable"
+    MONITOR_UNAVAILABLE = "index_monitor_unavailable"
     SCOPE_UNAVAILABLE = "index_scope_unavailable"
     OVERLOADED = "index_overloaded"
     UNREACHABLE = "index_unreachable"
@@ -323,6 +334,7 @@ _BY_CODE: Final[Mapping[IndexErrorCode, type[IndexAPIError]]] = MappingProxyType
         IndexErrorCode.NOT_AVAILABLE: IndexNotAvailableError,
         IndexErrorCode.SCOPE_MISSING: IndexScopeMissingError,
         IndexErrorCode.UNAVAILABLE: IndexUnavailableError,
+        IndexErrorCode.MONITOR_UNAVAILABLE: IndexMonitorUnavailableError,
         IndexErrorCode.SCOPE_UNAVAILABLE: IndexUnavailableError,
         IndexErrorCode.OVERLOADED: IndexUnavailableError,
         IndexErrorCode.UNREACHABLE: IndexUnavailableError,

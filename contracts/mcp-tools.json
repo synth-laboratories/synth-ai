@@ -676,7 +676,7 @@
                       },
                       "properties": {
                         "limits": {
-                          "description": "deep_max_charge_micros opts the grant's actors into Index Deep (index_deep_search); absent or 0 is off. When named it is at least 50000 (else 422 index_deep_charge_below_floor) and at most min(5000000, spend_micros) (else 422 index_deep_charge_exceeds_bound). Each Deep search's maximum charge is at least 250000 (0.25 USD; index_deep_max_charge_below_minimum), so a cap below 250000 admits no Deep search.",
+                          "description": "deep_max_charge_micros opts the grant's actors into Index Deep (index_deep_search); absent or 0 is off. When named it is at least the Deep minimum maximum charge, 250000 (0.25 USD, tariff index-tariff-2026-12-02), because a smaller cap admits no Deep search (else 422 index_deep_max_charge_below_minimum, detail dimension, requested_micros, minimum_micros, tariff_id; a role_limits entry below it is refused the same way with role), and at most min(5000000, spend_micros) (else 422 index_deep_charge_exceeds_bound).",
                           "propertyNames": {
                             "enum": [
                               "spend_micros",
@@ -1412,7 +1412,7 @@
                       },
                       "properties": {
                         "limits": {
-                          "description": "deep_max_charge_micros opts the grant's actors into Index Deep (index_deep_search); absent or 0 is off. When named it is at least 50000 (else 422 index_deep_charge_below_floor) and at most min(5000000, spend_micros) (else 422 index_deep_charge_exceeds_bound). Each Deep search's maximum charge is at least 250000 (0.25 USD; index_deep_max_charge_below_minimum), so a cap below 250000 admits no Deep search.",
+                          "description": "deep_max_charge_micros opts the grant's actors into Index Deep (index_deep_search); absent or 0 is off. When named it is at least the Deep minimum maximum charge, 250000 (0.25 USD, tariff index-tariff-2026-12-02), because a smaller cap admits no Deep search (else 422 index_deep_max_charge_below_minimum, detail dimension, requested_micros, minimum_micros, tariff_id; a role_limits entry below it is refused the same way with role), and at most min(5000000, spend_micros) (else 422 index_deep_charge_exceeds_bound).",
                           "propertyNames": {
                             "enum": [
                               "spend_micros",

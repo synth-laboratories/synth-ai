@@ -12772,9 +12772,10 @@ components:
           limits:
             required: [spend_micros, index_searches]
             description: deep_max_charge_micros opts the grant's actors into Index Deep (index_deep_search); absent or 0 is off.
-              When named it is at least 50000 (else 422 index_deep_charge_below_floor) and at most min(5000000, spend_micros)
-              (else 422 index_deep_charge_exceeds_bound). Each Deep search's maximum charge is at least 250000 (0.25 USD;
-              index_deep_max_charge_below_minimum), so a cap below 250000 admits no Deep search.
+              When named it is at least the Deep minimum maximum charge, 250000 (0.25 USD, tariff index-tariff-2026-12-02),
+              because a smaller cap admits no Deep search (else 422 index_deep_max_charge_below_minimum, detail dimension,
+              requested_micros, minimum_micros, tariff_id; a role_limits entry below it is refused the same way with role),
+              and at most min(5000000, spend_micros) (else 422 index_deep_charge_exceeds_bound).
             propertyNames:
               enum: [spend_micros, index_searches, calls, deep_max_charge_micros]
           selection:
@@ -17554,7 +17555,7 @@ components:
             sessions:
               $ref: '#/components/schemas/UsageTotals'
             index:
-              description: Direct Index API charges (searches and source reads). Index calls made inside a run count under runs.
+              description: Direct Index charges (searches and source reads called through /v1/index outside a run). Index calls made inside a run count under runs.
               $ref: '#/components/schemas/UsageTotals'
             unattributed:
               $ref: '#/components/schemas/UsageTotals'
@@ -17788,9 +17789,10 @@ components:
           type: integer
         upstream_service:
           type: string
-          enum: [synth_index, agents]
-          description: On index_* errors only, the upstream that refused (synth-index retrieval or the Agents
-            Deep execution). Absent when Core decided the failure itself.
+          enum: [synth_index, agents, openmonitor_broker]
+          description: On index_* errors only, the upstream that refused (synth-index retrieval, the Agents
+            Deep execution, or the OpenMonitor delivery-review broker behind index_monitor_unavailable).
+            Absent when Core decided the failure itself.
         upstream_code:
           type: string
           pattern: ^[a-z0-9_.]{1,64}$
