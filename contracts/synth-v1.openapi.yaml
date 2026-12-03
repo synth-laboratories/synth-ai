@@ -5978,7 +5978,7 @@ paths:
         '429':
           $ref: '#/components/responses/IndexQuotaExceeded'
         '503':
-          $ref: '#/components/responses/IndexUnavailable'
+          $ref: '#/components/responses/IndexSearchUnavailable'
         default:
           $ref: '#/components/responses/Problem'
       requestBody:
@@ -6354,6 +6354,8 @@ paths:
           $ref: '#/components/responses/IndexResultNotReady'
         '410':
           $ref: '#/components/responses/IndexResultUnavailable'
+        '503':
+          $ref: '#/components/responses/IndexResultDeliveryUnavailable'
         default:
           $ref: '#/components/responses/Problem'
   /v1/index/searches/{search_id}/cancel:
@@ -10242,6 +10244,58 @@ components:
             outcome: not_accepted
             search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
             retryable: false
+    IndexSearchUnavailable:
+      description: >-
+        A Fast search could not be served or delivered. index_unavailable (with search_id; cause is the stored
+        failure code) when retrieval failed, exactly as IndexUnavailable describes and exemplifies. index_monitor_unavailable when the
+        result exists but the OpenMonitor delivery review could not decide (broker unreachable, not ready, timed
+        out or refused): no result bytes are delivered, upstream_service is openmonitor_broker with the broker's
+        upstream_status and upstream_code when the broker answered, retryable is the broker's resend permission (false when
+        the broker never answered), and retry_after_seconds is set when the broker named a delay.
+        Replaying the same Idempotency-Key re-runs the delivery review.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_monitor_unavailable
+            title: Service Unavailable
+            status: 503
+            detail: Service Unavailable
+            instance: urn:request:example
+            code: index_monitor_unavailable
+            service: synth-backend
+            stage: index_search
+            upstream_status: 503
+            upstream_service: openmonitor_broker
+            upstream_code: monitor_not_ready
+            outcome: not_accepted
+            retryable: true
+    IndexResultDeliveryUnavailable:
+      description: >-
+        The stored result exists but cannot be delivered now; retry later. index_monitor_unavailable when the
+        per-read OpenMonitor delivery review of a Fast result could not decide (upstream_service
+        openmonitor_broker when the broker answered; retryable and retry_after_seconds as on searchIndex). index_result_review_unavailable
+        (review_state review_unavailable) when a completed Deep result's asynchronous review could not decide.
+        No result bytes are delivered and no charge changes.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_monitor_unavailable
+            title: Service Unavailable
+            status: 503
+            detail: Service Unavailable
+            instance: urn:request:example
+            code: index_monitor_unavailable
+            service: synth-backend
+            stage: index_search
+            upstream_status: 503
+            upstream_service: openmonitor_broker
+            upstream_code: monitor_not_ready
+            outcome: not_accepted
+            retryable: true
     IndexUpstreamRefused:
       description: >-
         synth-index refused or mis-answered Core's own request (Core's fault, not the caller's):
