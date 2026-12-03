@@ -5821,7 +5821,7 @@ paths:
                   max_source_bytes: 16384
                   max_idempotency_key_bytes: 255
                   deep_deadline_seconds:
-                    min: 30
+                    min: 150
                     max: 600
                     default: 180
                 rate_limits:
@@ -12062,9 +12062,12 @@ components:
             ceiling 5.00 USD.
         deadline_seconds:
           type: integer
-          minimum: 30
+          minimum: 150
           maximum: 600
           default: 180
+          description: Deep deadline; minimum 150 (Agents' 120 s turn runway plus one 30 s dispatch lease; below it 422
+            index_deep_deadline_below_minimum, outcome not_accepted, before any hold), maximum 600 (above it 422 index_deadline_invalid).
+            Capabilities request_limits.deep_deadline_seconds names the bounds.
     IndexDeepSearchRequest:
       type: object
       additionalProperties: false

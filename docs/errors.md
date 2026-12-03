@@ -397,6 +397,10 @@ the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is loc
   `InvalidRequestError`): the Deep `maximum_charge` is below $0.25 (capabilities
   `deep_minimum_maximum_charge`; default $0.50, ceiling $5.00). Nothing was admitted,
   held or charged.
+- `index_deep_deadline_below_minimum` (422, `IndexDeepDeadlineBelowMinimumError`, an
+  `InvalidRequestError`): the Deep `deadline_seconds` is below 150 s (capabilities
+  `request_limits.deep_deadline_seconds.min`; default 180, maximum 600). Nothing was
+  admitted, held or charged.
 - `index_source_not_found` (404, `IndexSourceNotFoundError`): no readable revision in
   the caller's scope (absent, withdrawn and foreign revisions answer the same).
 - `index_source_superseded` (410, `IndexSourceSupersededError`): the revision was

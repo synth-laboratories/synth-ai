@@ -38,6 +38,7 @@ __all__ = [
     "IndexDeadlineExceededError",
     "IndexDeepCapacityExhaustedError",
     "IndexDeepCapacityRefusedError",
+    "IndexDeepDeadlineBelowMinimumError",
     "IndexDeepMaxChargeBelowMinimumError",
     "IndexDeepOrgShareExhaustedError",
     "IndexDeepPausedError",
@@ -161,6 +162,12 @@ class IndexSourceSupersededError(IndexAPIError):
 class IndexDeepMaxChargeBelowMinimumError(IndexAPIError, InvalidRequestError):
     """422: the Deep `maximum_charge` is below the minimum ($0.25, capabilities
     `deep_minimum_maximum_charge`). Nothing was admitted, held or charged.
+    """
+
+
+class IndexDeepDeadlineBelowMinimumError(IndexAPIError, InvalidRequestError):
+    """422: the Deep `deadline_seconds` is below the minimum (150 s, capabilities
+    `request_limits.deep_deadline_seconds.min`). Nothing was admitted, held or charged.
     """
 
 
@@ -299,6 +306,7 @@ class IndexErrorCode(StrEnum):
     DEEP_CAPACITY_EXHAUSTED = "index_deep_capacity_exhausted"
     DEEP_ORG_SHARE_EXHAUSTED = "index_deep_org_share_exhausted"
     DEEP_MAX_CHARGE_BELOW_MINIMUM = "index_deep_max_charge_below_minimum"
+    DEEP_DEADLINE_BELOW_MINIMUM = "index_deep_deadline_below_minimum"
     NOT_AVAILABLE = "index_not_available"
     SCOPE_MISSING = "index_scope_missing"
     UNAVAILABLE = "index_unavailable"
@@ -340,6 +348,7 @@ _BY_CODE: Final[Mapping[IndexErrorCode, type[IndexAPIError]]] = MappingProxyType
         IndexErrorCode.DEEP_CAPACITY_EXHAUSTED: IndexDeepCapacityExhaustedError,
         IndexErrorCode.DEEP_ORG_SHARE_EXHAUSTED: IndexDeepOrgShareExhaustedError,
         IndexErrorCode.DEEP_MAX_CHARGE_BELOW_MINIMUM: IndexDeepMaxChargeBelowMinimumError,
+        IndexErrorCode.DEEP_DEADLINE_BELOW_MINIMUM: IndexDeepDeadlineBelowMinimumError,
         IndexErrorCode.NOT_AVAILABLE: IndexNotAvailableError,
         IndexErrorCode.SCOPE_MISSING: IndexScopeMissingError,
         IndexErrorCode.UNAVAILABLE: IndexUnavailableError,

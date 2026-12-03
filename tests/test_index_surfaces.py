@@ -166,6 +166,21 @@ def test_mcp_index_tool_names_are_the_contract_names():
     assert served == contract
 
 
+def test_mcp_deep_deadline_bounds_are_the_vendored_contract_bounds():
+    """Fail-before: the tool hard-coded minimum 30 after Core raised it to 150 (SYN-6214)."""
+    from synth_ai.mcp.index_tools import find_index_tool
+
+    tool = find_index_tool("index_search_start")
+    assert tool is not None
+    schema = tool["inputSchema"]["properties"]["deadline_seconds"]
+    _, capabilities = golden("capabilities")
+    limits = capabilities["request_limits"]
+    assert isinstance(limits, dict)
+    bounds = limits["deep_deadline_seconds"]
+    assert isinstance(bounds, dict)
+    assert schema == {"type": "integer", "minimum": bounds["min"], "maximum": bounds["max"]}
+
+
 async def test_mcp_index_dispatch_refuses_an_unknown_operation():
     """Fail-before: an operation outside the Index set answered `null` silently."""
     from synth_ai.mcp.index_tools import dispatch_index_tool

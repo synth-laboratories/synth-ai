@@ -18,6 +18,7 @@ from synth_ai import (
     IndexDeadlineExceededError,
     IndexDeepCapacityExhaustedError,
     IndexDeepCapacityRefusedError,
+    IndexDeepDeadlineBelowMinimumError,
     IndexDeepMaxChargeBelowMinimumError,
     IndexDeepOrgShareExhaustedError,
     IndexDeepPausedError,
@@ -271,12 +272,15 @@ async def test_start_sends_decimal_money_and_returns_the_key():
         seen.append(request)
         return httpx.Response(202, json=body, headers={"Location": "/v1/index/searches/x"})
 
-    admitted = await index(handle).start("q", maximum_charge=Decimal("1.25"), deadline_seconds=60)
+    admitted = await index(handle).start("q", maximum_charge=Decimal("1.25"), deadline_seconds=150)
     assert admitted.value.receipt.hold_state == "held"
     assert seen[0].headers["Idempotency-Key"] == admitted.idempotency_key
     assert json.loads(seen[0].content) == {
         "query": "q",
-        "limits": {"maximum_charge": {"amount": "1.25", "currency": "USD"}, "deadline_seconds": 60},
+        "limits": {
+            "maximum_charge": {"amount": "1.25", "currency": "USD"},
+            "deadline_seconds": 150,
+        },
     }
     with pytest.raises(TypeError):
         await index(handle).start("q", maximum_charge=0.5)  # type: ignore[arg-type]
@@ -381,6 +385,7 @@ def _problem(status: int, code: str, **extra: JsonValue) -> dict[str, JsonValue]
             IndexDeepOrgShareExhaustedError,
         ),
         (422, "index_deep_max_charge_below_minimum", {}, IndexDeepMaxChargeBelowMinimumError),
+        (422, "index_deep_deadline_below_minimum", {}, IndexDeepDeadlineBelowMinimumError),
         (503, "index_scope_unavailable", {}, IndexUnavailableError),
         (
             503,

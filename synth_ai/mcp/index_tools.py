@@ -14,6 +14,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
+from synth_ai._generated.models import IndexDeepLimits
 from synth_ai._generated.operations import OPERATIONS
 
 from ._arguments import optional, required
@@ -50,6 +51,19 @@ _QUERY: dict[str, JsonValue] = {
     "result_count": {"type": "integer", "minimum": 1, "maximum": 20},
     "idempotency_key": _KEY,
 }
+
+
+def _deep_deadline_schema() -> dict[str, JsonValue]:
+    """The integer branch of the vendored contract's Deep `limits.deadline_seconds`.
+
+    Bounds come from the generated model, so a Core change to the minimum or
+    maximum (SYN-6214: minimum 150 s) reaches the tool schema on re-vendor.
+    """
+    field = IndexDeepLimits.model_json_schema()["properties"]["deadline_seconds"]
+    for branch in field["anyOf"]:
+        if branch.get("type") == "integer":
+            return {"type": "integer", "minimum": branch["minimum"], "maximum": branch["maximum"]}
+    raise AssertionError("contract IndexDeepLimits.deadline_seconds has no integer branch")
 
 
 class IndexOperation(StrEnum):
@@ -121,7 +135,7 @@ INDEX_TOOLS: tuple[ToolDefinition, ...] = (
         {
             **_QUERY,
             "maximum_charge": {"type": "string", "pattern": r"^(0|[1-9][0-9]*)(\.[0-9]{1,12})?$"},
-            "deadline_seconds": {"type": "integer", "minimum": 30, "maximum": 600},
+            "deadline_seconds": _deep_deadline_schema(),
         },
         ["query"],
     ),

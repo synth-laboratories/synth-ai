@@ -5201,7 +5201,7 @@ class IndexDeepLimits(WireModel):
         allow_inf_nan=False,
     )
     maximum_charge: Money | None = None
-    deadline_seconds: Annotated[int, Field(ge=30, le=600)] | None = None
+    deadline_seconds: Annotated[int, Field(ge=150, le=600)] | None = None
 
 
 class IndexHit(WireModel):

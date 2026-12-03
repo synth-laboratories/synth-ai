@@ -121,7 +121,7 @@
       "deep_deadline_seconds": {
         "default": 180,
         "max": 600,
-        "min": 30
+        "min": 150
       },
       "max_body_bytes": 16384,
       "max_collections": 8,
