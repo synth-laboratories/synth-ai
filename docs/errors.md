@@ -375,7 +375,12 @@ the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is loc
 - `index_result_unavailable` (410, `IndexResultUnavailableError`): the search failed,
   was cancelled, or its result expired or is unavailable. Read `index.get` for why.
 - `index_search_not_found` (404, `IndexSearchNotFoundError`): no such search for this
-  caller; foreign ids answer the same.
+  caller; foreign ids answer the same. `index.get_by_receipt` /
+  `index.get_by_request` also answer it for an unknown, foreign, malformed or
+  source-read receipt or request id.
+- `index_request_id_ambiguous` (409, `IndexRequestIdAmbiguousError`): the
+  X-Request-ID passed to `index.get_by_request` admitted more than one search (the
+  client reused it). Open the search by search id or receipt id instead.
 - `index_scope_missing` (403, `IndexScopeMissingError`): the credential lacks the
   route's Index scope: `index:read` for capabilities, status and result;
   `index:search` for Fast, Deep, cancel and contents. Neither implies the other and

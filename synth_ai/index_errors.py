@@ -46,6 +46,7 @@ __all__ = [
     "IndexMonitorUnavailableError",
     "IndexNotAvailableError",
     "IndexQuotaExceededError",
+    "IndexRequestIdAmbiguousError",
     "IndexRequestRefusedError",
     "IndexResultNotReadyError",
     "IndexResultReviewPendingError",
@@ -137,6 +138,12 @@ class IndexResultUnavailableError(IndexAPIError):
 
 class IndexSearchNotFoundError(IndexAPIError, NotFoundError):
     """404: no such search for this caller (foreign ids answer the same)."""
+
+
+class IndexRequestIdAmbiguousError(IndexAPIError, ConflictError):
+    """409: the X-Request-ID admitted more than one of the caller's searches (the
+    client reused it); open the search by search id or receipt id instead.
+    """
 
 
 class IndexNotAvailableError(IndexAPIError, NotFoundError):
@@ -285,6 +292,7 @@ class IndexErrorCode(StrEnum):
     RESULT_WITHHELD = "index_result_withheld"
     RESULT_REVIEW_UNAVAILABLE = "index_result_review_unavailable"
     SEARCH_NOT_FOUND = "index_search_not_found"
+    REQUEST_ID_AMBIGUOUS = "index_request_id_ambiguous"
     SOURCE_NOT_FOUND = "index_source_not_found"
     SOURCE_SUPERSEDED = "index_source_superseded"
     DEEP_PAUSED = "index_deep_paused"
@@ -325,6 +333,7 @@ _BY_CODE: Final[Mapping[IndexErrorCode, type[IndexAPIError]]] = MappingProxyType
         IndexErrorCode.RESULT_WITHHELD: IndexResultWithheldError,
         IndexErrorCode.RESULT_REVIEW_UNAVAILABLE: IndexResultReviewUnavailableError,
         IndexErrorCode.SEARCH_NOT_FOUND: IndexSearchNotFoundError,
+        IndexErrorCode.REQUEST_ID_AMBIGUOUS: IndexRequestIdAmbiguousError,
         IndexErrorCode.SOURCE_NOT_FOUND: IndexSourceNotFoundError,
         IndexErrorCode.SOURCE_SUPERSEDED: IndexSourceSupersededError,
         IndexErrorCode.DEEP_PAUSED: IndexDeepPausedError,

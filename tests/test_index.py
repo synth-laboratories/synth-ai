@@ -153,12 +153,14 @@ def index(
     return AsyncIndex(transport)
 
 
-def test_only_the_seven_index_operations_are_gated():
+def test_only_the_nine_index_operations_are_gated():
     assert set(GATED_OPERATIONS) == {
         "getIndexCapabilities",
         "searchIndex",
         "createIndexSearch",
         "getIndexSearch",
+        "getIndexSearchByReceipt",
+        "getIndexSearchByRequest",
         "getIndexSearchResult",
         "cancelIndexSearch",
         "readIndexContents",
@@ -494,6 +496,8 @@ def test_index_scopes_split_read_from_search():
     assert {op for op, scope in scopes.items() if scope == "index:read"} == {
         "getIndexCapabilities",
         "getIndexSearch",
+        "getIndexSearchByReceipt",
+        "getIndexSearchByRequest",
         "getIndexSearchResult",
     }
     assert set(scopes.values()) == {s.value for s in INDEX_SCOPES}

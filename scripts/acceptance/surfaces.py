@@ -584,6 +584,8 @@ SDK_CALLS: Mapping[str, SdkCall] = {
     "deleteSandboxVolume": lambda c, a: c.volumes.delete(a.path["volume_id"]),
     "createSandboxVolumeSnapshot": lambda c, a: _create_sandbox_volume_snapshot(c, a),
     "getIndexSearch": lambda c, a: c.index.get(a.path["search_id"]),
+    "getIndexSearchByReceipt": lambda c, a: c.index.get_by_receipt(a.path["receipt_id"]),
+    "getIndexSearchByRequest": lambda c, a: c.index.get_by_request(a.path["request_id"]),
     "getIndexSearchResult": lambda c, a: c.index.result(a.path["search_id"]),
     "cancelIndexSearch": lambda c, a: c.index.cancel(
         a.path["search_id"], idempotency_key=a.idempotency_key
@@ -702,8 +704,16 @@ class CLISurface:
 
 
 # Exposure-gated Index tools the stdio server lists beside the generated catalog. Only
-# the search_id-addressed ones: their flat schemas take the matrix call's path IDs.
-INDEX_MATRIX_OPERATIONS = frozenset({"getIndexSearch", "getIndexSearchResult", "cancelIndexSearch"})
+# the ID-addressed ones: their flat schemas take the matrix call's path IDs.
+INDEX_MATRIX_OPERATIONS = frozenset(
+    {
+        "getIndexSearch",
+        "getIndexSearchByReceipt",
+        "getIndexSearchByRequest",
+        "getIndexSearchResult",
+        "cancelIndexSearch",
+    }
+)
 
 
 def catalog() -> dict[str, dict[str, JsonValue]]:

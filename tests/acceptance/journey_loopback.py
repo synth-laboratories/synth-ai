@@ -174,6 +174,7 @@ def matrix_ids():
         "image_id": "img_" + "f" * 24,
         "volume_id": "vol_" + "f" * 24,
         "search_id": "isr_" + "F" * 22,
+        "receipt_id": "irc_" + "F" * 22,
     }
 
 

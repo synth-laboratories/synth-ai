@@ -6124,6 +6124,128 @@ paths:
           $ref: '#/components/responses/IndexSearchNotFound'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/index/receipts/{receipt_id}:
+    get:
+      tags:
+      - index
+      operationId: getIndexSearchByReceipt
+      x-synth-mcp-name: index_search_get_by_receipt
+      x-synth-scope: index:read
+      x-synth-retry: safe_read
+      x-synth-idempotency: safe_read
+      x-synth-idempotency-key: false
+      summary: Open the caller org's search by a receipt id on any of its operations (same view as getIndexSearch; another org's or a source-read receipt is index_search_not_found).
+      x-synth-status: planned
+      x-synth-owner: dec2-index
+      x-synth-source: core/internal/public/indexsearch/http.go
+      x-synth-legacy-path: null
+      x-synth-exposure-gate: core/internal/indexsearch.Exposed
+      parameters:
+      - name: receipt_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^irc_[A-Za-z0-9_-]{22}$
+      responses:
+        '200':
+          description: Open the caller org's search by a receipt id on any of its operations (same view as getIndexSearch; another org's or a source-read receipt is index_search_not_found).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexSearchStatus'
+              example:
+                search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
+                mode: deep
+                status: queued
+                outcome: null
+                failure_code: null
+                result_state: pending
+                version: 1
+                admitted_at: '2026-12-02T05:00:00Z'
+                deadline_at: '2026-12-02T05:03:00Z'
+                terminal_at: null
+                receipt:
+                  operation_id: iop_ERITFBUWFxgZGhscHR4fIA
+                  receipt_id: irc_ISIjJCUmJygpKissLS4vMA
+                  version: 1
+                  state: held
+                  tariff_id: index-tariff-2026-12-02
+                  maximum_charge:
+                    amount: '0.50'
+                    currency: USD
+                  customer_charge: null
+                  charge_reason: null
+                  hold_state: held
+                  rate_counted: true
+        '403':
+          $ref: '#/components/responses/IndexScopeMissing'
+        '404':
+          $ref: '#/components/responses/IndexSearchNotFound'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/index/requests/{request_id}:
+    get:
+      tags:
+      - index
+      operationId: getIndexSearchByRequest
+      x-synth-mcp-name: index_search_get_by_request
+      x-synth-scope: index:read
+      x-synth-retry: safe_read
+      x-synth-idempotency: safe_read
+      x-synth-idempotency-key: false
+      summary: Open the caller org's search by the X-Request-ID of the request that admitted it (same view as getIndexSearch; 409 index_request_id_ambiguous when that id admitted more than one search).
+      x-synth-status: planned
+      x-synth-owner: dec2-index
+      x-synth-source: core/internal/public/indexsearch/http.go
+      x-synth-legacy-path: null
+      x-synth-exposure-gate: core/internal/indexsearch.Exposed
+      parameters:
+      - name: request_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,128}$
+      responses:
+        '200':
+          description: Open the caller org's search by the X-Request-ID of the request that admitted it (same view as getIndexSearch; 409 index_request_id_ambiguous when that id admitted more than one search).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexSearchStatus'
+              example:
+                search_id: isr_AQIDBAUGBwgJCgsMDQ4PEA
+                mode: deep
+                status: queued
+                outcome: null
+                failure_code: null
+                result_state: pending
+                version: 1
+                admitted_at: '2026-12-02T05:00:00Z'
+                deadline_at: '2026-12-02T05:03:00Z'
+                terminal_at: null
+                receipt:
+                  operation_id: iop_ERITFBUWFxgZGhscHR4fIA
+                  receipt_id: irc_ISIjJCUmJygpKissLS4vMA
+                  version: 1
+                  state: held
+                  tariff_id: index-tariff-2026-12-02
+                  maximum_charge:
+                    amount: '0.50'
+                    currency: USD
+                  customer_charge: null
+                  charge_reason: null
+                  hold_state: held
+                  rate_counted: true
+        '403':
+          $ref: '#/components/responses/IndexScopeMissing'
+        '404':
+          $ref: '#/components/responses/IndexSearchNotFound'
+        '409':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/index/searches/{search_id}/result:
     get:
       tags:
@@ -17897,7 +18019,7 @@ components:
           type: string
           enum: [synth_index, agents, openmonitor_broker]
           description: On index_* errors only, the upstream that refused (synth-index retrieval, the Agents
-            Deep execution, or the OpenMonitor delivery-review broker behind index_monitor_unavailable).
+            Deep execution, or the hosted Monitor delivery-review broker behind index_monitor_unavailable).
             Absent when Core decided the failure itself.
         upstream_code:
           type: string

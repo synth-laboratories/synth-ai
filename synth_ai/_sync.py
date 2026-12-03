@@ -1250,6 +1250,12 @@ class IndexClient:
     def get(self, search_id: str) -> IndexSearchStatus:
         return self._runner.call(self._async.get(search_id))
 
+    def get_by_receipt(self, receipt_id: str) -> IndexSearchStatus:
+        return self._runner.call(self._async.get_by_receipt(receipt_id))
+
+    def get_by_request(self, request_id: str) -> IndexSearchStatus:
+        return self._runner.call(self._async.get_by_request(request_id))
+
     def result(self, search_id: str) -> IndexSearchResult:
         return self._runner.call(self._async.result(search_id))
 

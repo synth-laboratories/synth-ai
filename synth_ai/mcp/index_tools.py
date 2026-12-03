@@ -59,6 +59,8 @@ class IndexOperation(StrEnum):
     SEARCH = "searchIndex"
     START = "createIndexSearch"
     GET = "getIndexSearch"
+    GET_BY_RECEIPT = "getIndexSearchByReceipt"
+    GET_BY_REQUEST = "getIndexSearchByRequest"
     RESULT = "getIndexSearchResult"
     WAIT = "waitIndexSearch"
     CANCEL = "cancelIndexSearch"
@@ -129,6 +131,22 @@ INDEX_TOOLS: tuple[ToolDefinition, ...] = (
         "Read a search observation (lifecycle, result availability, receipt).",
         {"search_id": _SEARCH_ID},
         ["search_id"],
+    ),
+    _tool(
+        "index_search_get_by_receipt",
+        "getIndexSearchByReceipt",
+        "Open one of your searches by a receipt id on any of its operations (same view as "
+        "index_search_get); a foreign or source-read receipt is index_search_not_found.",
+        {"receipt_id": {"type": "string", "pattern": r"^irc_[A-Za-z0-9_-]{22}$"}},
+        ["receipt_id"],
+    ),
+    _tool(
+        "index_search_get_by_request",
+        "getIndexSearchByRequest",
+        "Open one of your searches by the X-Request-ID that admitted it (same view as "
+        "index_search_get); a reused id refuses index_request_id_ambiguous.",
+        {"request_id": {"type": "string", "pattern": r"^[A-Za-z0-9_-]{8,128}$"}},
+        ["request_id"],
     ),
     _tool(
         "index_search_result",
@@ -210,6 +228,10 @@ async def dispatch_index_tool(
             )
         case "getIndexSearch":
             return await client.index.get(required(arguments, "search_id", str))
+        case "getIndexSearchByReceipt":
+            return await client.index.get_by_receipt(required(arguments, "receipt_id", str))
+        case "getIndexSearchByRequest":
+            return await client.index.get_by_request(required(arguments, "request_id", str))
         case "getIndexSearchResult":
             return await client.index.result(required(arguments, "search_id", str))
         case "waitIndexSearch":

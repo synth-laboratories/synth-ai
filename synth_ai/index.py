@@ -10,7 +10,8 @@ extents were reported). A completed Deep result carries `review_state`
 `IndexResultReviewPendingError` while the Monitor delivery review runs, then
 answers, or raises `IndexResultWithheldError` / `IndexResultReviewUnavailableError`.
 An unknown `extent` or `review_state` is a `ResponseContractError`, never dropped.
-Deep search is asynchronous: `start` admits it, `get` observes it, `result`
+Deep search is asynchronous: `start` admits it, `get` observes it (or
+`get_by_receipt` / `get_by_request` by a receipt id or admitting X-Request-ID), `result`
 reads the immutable terminal result, `wait` polls the result honoring the
 server's Retry-After, and `cancel` requests cancellation. `contents` reads an
 exact window of a cited source.
@@ -212,6 +213,35 @@ class AsyncIndex:
                 "getIndexSearch",
                 IndexSearchStatus,
                 path={"search_id": require_non_empty("search_id", search_id)},
+            )
+
+    async def get_by_receipt(self, receipt_id: str) -> IndexSearchStatus:
+        """Open one of the caller org's searches by a receipt id (`irc_...`) on any of
+        its operations; the same observation as `get`.
+
+        Another org's receipt, a source-read receipt and an unknown or malformed id all
+        raise `IndexSearchNotFoundError`.
+        """
+        with _typed_refusals():
+            return await self._transport.request(
+                "getIndexSearchByReceipt",
+                IndexSearchStatus,
+                path={"receipt_id": require_non_empty("receipt_id", receipt_id)},
+            )
+
+    async def get_by_request(self, request_id: str) -> IndexSearchStatus:
+        """Open one of the caller org's searches by the X-Request-ID of the request that
+        admitted it; the same observation as `get`.
+
+        An unknown, foreign or malformed id raises `IndexSearchNotFoundError`; an id that
+        admitted more than one search raises `IndexRequestIdAmbiguousError` (open it by
+        search or receipt id instead).
+        """
+        with _typed_refusals():
+            return await self._transport.request(
+                "getIndexSearchByRequest",
+                IndexSearchStatus,
+                path={"request_id": require_non_empty("request_id", request_id)},
             )
 
     async def result(self, search_id: str) -> IndexSearchResult:

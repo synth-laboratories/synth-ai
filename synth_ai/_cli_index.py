@@ -31,6 +31,8 @@ class IndexAction(StrEnum):
     SEARCH = "search"
     START = "start"
     GET = "get"
+    GET_BY_RECEIPT = "get-by-receipt"
+    GET_BY_REQUEST = "get-by-request"
     RESULT = "result"
     WAIT = "wait"
     CANCEL = "cancel"
@@ -57,6 +59,14 @@ def configure_index(
             child.add_argument("--deadline-seconds", type=int)
     for name in (IndexAction.GET, IndexAction.RESULT):
         actions.add_parser(name, parents=[common]).add_argument("search_id")
+    actions.add_parser(
+        IndexAction.GET_BY_RECEIPT, parents=[common], help="open a search by a receipt id"
+    ).add_argument("receipt_id")
+    actions.add_parser(
+        IndexAction.GET_BY_REQUEST,
+        parents=[common],
+        help="open a search by the X-Request-ID that admitted it",
+    ).add_argument("request_id")
     wait = actions.add_parser(
         IndexAction.WAIT, parents=[common], help="poll until the result is ready"
     )
@@ -101,6 +111,10 @@ async def execute_index(client: AsyncSynthClient, args: argparse.Namespace) -> B
             )
         case IndexAction.GET:
             return await index.get(args.search_id)
+        case IndexAction.GET_BY_RECEIPT:
+            return await index.get_by_receipt(args.receipt_id)
+        case IndexAction.GET_BY_REQUEST:
+            return await index.get_by_request(args.request_id)
         case IndexAction.RESULT:
             return await index.result(args.search_id)
         case IndexAction.WAIT:

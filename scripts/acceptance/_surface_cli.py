@@ -501,6 +501,8 @@ CLI_ARGV: Mapping[str, ArgvBuilder] = {
         ("volumes", "snapshot", a.path["volume_id"]), a, d
     ),
     "getIndexSearch": lambda a, d: ["index", "get", a.path["search_id"]],
+    "getIndexSearchByReceipt": lambda a, d: ["index", "get-by-receipt", a.path["receipt_id"]],
+    "getIndexSearchByRequest": lambda a, d: ["index", "get-by-request", a.path["request_id"]],
     "getIndexSearchResult": lambda a, d: ["index", "result", a.path["search_id"]],
     "cancelIndexSearch": lambda a, d: [
         "index",

@@ -159,7 +159,7 @@ def test_mcp_index_tool_names_are_the_contract_names():
         for operation in item.values()
         if isinstance(operation, dict) and "index" in operation.get("tags", [])
     }
-    assert len(contract) == 7
+    assert len(contract) == 9
     served = {tool["operationId"]: tool["name"] for tool in INDEX_TOOLS}
     # waitIndexSearch is the one client-side composite (polls getIndexSearchResult).
     assert served.pop("waitIndexSearch") == "index_search_wait"
