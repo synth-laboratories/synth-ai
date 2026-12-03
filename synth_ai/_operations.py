@@ -21,6 +21,7 @@ from ._retry import (
     ADMISSION_RETRY_BUDGET_SECONDS,
     admission_pending,
     admission_wait,
+    server_retry_after,
 )
 from ._validation import require_non_empty, validate_idempotency_key
 from ._warnings import observe_version_warnings
@@ -272,7 +273,9 @@ class OperationExecutor:
                 or (op["method"] not in {"GET", "HEAD"} and ambiguous_response(response))
             ):
                 break
-            retry_after = response.headers.get("Retry-After")
+            retry_after = server_retry_after(
+                response.headers.get("Retry-After"), response_problem(response)
+            )
             delay = self.retry_policy.delay(retry_after, attempt)
             remaining = deadline - self.clock()
             if delay is None or delay >= remaining:

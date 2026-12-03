@@ -66,6 +66,25 @@ def retry_delay(value: str | None, attempt: int) -> float | None:
     return max(0, seconds) if math.isfinite(seconds) else None
 
 
+def retry_after_seconds(value: str | None) -> int | None:
+    """Preserve delta-seconds or an HTTP date without rounding the server delay down."""
+    if value is None:
+        return None
+    delay = retry_delay(value, 0)
+    return math.ceil(delay) if delay is not None else None
+
+
+def server_retry_after(header: str | None, problem: Problem | None) -> str | None:
+    """The server's retry advice as a Retry-After value.
+
+    A Problem's `retry_after_ms` (contract-bounded 1 ms..1 h) is the precise advice and
+    wins; otherwise the `Retry-After` header, which Core rounds up to whole seconds.
+    """
+    if problem is not None and problem.retry_after_ms is not None:
+        return str(problem.retry_after_ms / 1000)
+    return header
+
+
 def stream_refusal_retryable(problem: Problem) -> bool:
     """Whether an event-feed refusal permits a checkpointed reconnect.
 

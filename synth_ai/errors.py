@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import math
 from enum import StrEnum
 from typing import TYPE_CHECKING, ClassVar
 
@@ -11,7 +10,7 @@ from pydantic import ValidationError
 
 from ._generated.models import File, Problem, ProblemOutcome, RunSnapshot
 from ._limits import UPLOAD_MEDIA_TYPE_MAX_BYTES
-from ._retry import retry_delay
+from ._retry import retry_after_seconds, server_retry_after
 
 if TYPE_CHECKING:
     import httpx
@@ -70,6 +69,7 @@ __all__ = [
     "RunNotAcceptingMessagesError",
     "RunObservationError",
     "RunPausedError",
+    "RunReplaySettlementPendingError",
     "ServerError",
     "SpendEntitlementExceededError",
     "SubscriptionChangePaymentFailedError",
@@ -299,6 +299,16 @@ class RunMessageQueueFullError(ConflictError):
 
 class MessagingUnavailableError(UpstreamUnavailableError):
     """The run has no admitted customer messaging interface."""
+
+
+class RunReplaySettlementPendingError(UpstreamUnavailableError):
+    """503: Orchestra is settling the run's replay epoch; nothing was read (retryable)."""
+
+    @property
+    def retry_after_ms(self) -> int | None:
+        """Core's delay: body `retry_after_ms`, else the `Retry-After` header."""
+        seconds = self.retry_after_seconds
+        return self.problem.retry_after_ms or (None if seconds is None else seconds * 1000)
 
 
 class ServerError(SwarmsAPIError):
@@ -606,6 +616,7 @@ _BY_CODE: dict[str, type[SwarmsAPIError]] = {
     "run_not_accepting_messages": RunNotAcceptingMessagesError,
     "run_message_queue_full": RunMessageQueueFullError,
     "messaging_unavailable": MessagingUnavailableError,
+    "run_replay_settlement_pending": RunReplaySettlementPendingError,
     "limits_revision_conflict": LimitsRevisionConflictError,
     "limit_above_ceiling": LimitAboveCeilingError,
     "limit_still_reached": LimitStillReachedError,
@@ -717,21 +728,14 @@ def raise_for_response(response: httpx.Response) -> None:
             or response.request.headers.get("x-request-id"),
             idempotency_key=response.request.headers.get("idempotency-key"),
         ) from None
+    retry_after = response.headers.get("retry-after")
     raise_problem(
         problem,
         request_id=response.headers.get("x-request-id")
         or response.request.headers.get("x-request-id"),
         idempotency_key=response.request.headers.get("idempotency-key"),
-        retry_after_seconds=retry_after_seconds(response.headers.get("retry-after")),
+        retry_after_seconds=retry_after_seconds(server_retry_after(retry_after, problem)),
     )
-
-
-def retry_after_seconds(value: str | None) -> int | None:
-    """Preserve delta-seconds or an HTTP date without rounding the server delay down."""
-    if value is None:
-        return None
-    delay = retry_delay(value, 0)
-    return math.ceil(delay) if delay is not None else None
 
 
 def raise_problem(

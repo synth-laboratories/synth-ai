@@ -648,6 +648,7 @@ class ProblemUpstreamService(StrEnum):
     SYNTH_INDEX = "synth_index"
     AGENTS = "agents"
     OPENMONITOR_BROKER = "openmonitor_broker"
+    ORCHESTRA = "orchestra"
 
 
 class ProblemWindow(StrEnum):
@@ -5615,6 +5616,7 @@ class Problem(WireModel):
     cause: str | None = None
     outcome: Annotated[ProblemOutcome, BeforeValidator(enum_value(ProblemOutcome))]
     retryable: bool | None = None
+    retry_after_ms: Annotated[int, Field(ge=1, le=3600000)] | None = None
     last_event_id: Annotated[str, Field(pattern="^[0-9]+(\\.[1-3])?$")] | None = None
     current_revision: Annotated[int, Field(ge=0)] | None = None
     window: Annotated[ProblemWindow, BeforeValidator(enum_value(ProblemWindow))] | None = None
@@ -7897,6 +7899,8 @@ class RunObjective(WireModel):
     metric_state: ObjectiveMetricState | None
     claims: list[ObjectiveClaim]
     verdict: ObjectiveVerdict | None
+    compacted: bool | None = None
+    record: str | None = None
 
 
 class RunObjectiveRecord(WireModel):

@@ -10,8 +10,8 @@ import httpx
 from pydantic import JsonValue, ValidationError
 
 from ._generated.models import ObjectiveAnswer
-from ._operations import retryable_response
-from ._retry import retry_delay
+from ._operations import response_problem, retryable_response
+from ._retry import retry_delay, server_retry_after
 from ._validation import require_non_empty
 from ._wire import JSON_VALUE
 from .errors import (
@@ -96,7 +96,12 @@ async def _get_json(
         if response.status_code in {429, 503} and retryable_response(response):
             attempt += 1
             if attempt < transport.retry_policy.attempts:
-                delay = retry_delay(response.headers.get("Retry-After"), attempt)
+                delay = retry_delay(
+                    server_retry_after(
+                        response.headers.get("Retry-After"), response_problem(response)
+                    ),
+                    attempt,
+                )
                 if delay is not None and transport.clock() + delay < deadline:
                     await transport.sleep(delay)
                     continue

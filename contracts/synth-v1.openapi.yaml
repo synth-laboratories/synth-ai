@@ -6922,6 +6922,8 @@ paths:
                 review: null
                 guidance_coverage: []
                 objectives: []
+        '503':
+          $ref: '#/components/responses/RunReplaySettlementPending'
         default:
           $ref: '#/components/responses/Problem'
   /v1/runs/{run_id}/objectives/{objective_id}:
@@ -7005,6 +7007,8 @@ paths:
                 history: []
                 history_availability: empty
                 history_truncated: false
+        '503':
+          $ref: '#/components/responses/RunReplaySettlementPending'
         default:
           $ref: '#/components/responses/Problem'
   /v1/runs/{run_id}/approvals:
@@ -10387,9 +10391,43 @@ components:
           $ref: '#/components/headers/Cache-Control'
         Retry-After:
           $ref: '#/components/headers/Retry-After'
+    RunReplaySettlementPending:
+      description: The objective ledger cannot be read yet. run_replay_settlement_pending when Orchestra
+        is still settling the run's replay history in the background (upstream_service orchestra,
+        upstream_code replay_epoch_settlement_pending); nothing was read, outcome is not_accepted, retryable
+        is true, and retry_after_ms with the Retry-After header name when to read again.
+        objectives_unavailable when Orchestra could not serve the ledger for any other reason.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/run_replay_settlement_pending
+            title: Service Unavailable
+            status: 503
+            detail: The run's history is being settled; read again after Retry-After.
+            instance: urn:request:example
+            code: run_replay_settlement_pending
+            service: synth-backend
+            stage: orchestra_objectives
+            upstream_status: 503
+            upstream_service: orchestra
+            upstream_code: replay_epoch_settlement_pending
+            cause: replay_epoch_settlement_pending
+            outcome: not_accepted
+            retryable: true
+            retry_after_ms: 5000
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+        Cache-Control:
+          $ref: '#/components/headers/Cache-Control'
     ServiceUnavailable:
       description: 'service unavailable. Specific codes: streaming_unavailable (listRunEvents SSE),
-        launch_refund_unavailable and launch_release_unavailable (createRun).'
+        launch_refund_unavailable and launch_release_unavailable (createRun),
+        run_replay_settlement_pending (listRunObjectives, getRunObjective; retryable, Retry-After).'
       content:
         application/problem+json:
           schema:
@@ -13379,8 +13417,10 @@ components:
           type:
           - array
           - 'null'
-          description: The run's objectives on launch and single-run reads. Read objectives_read before treating
-            an empty list as no objectives. List pages do not read them and return an empty list.
+          description: The run's objectives on launch and single-run reads, as the run's context-compacted
+            summary (see RunObjective.compacted; GET /v1/runs/{run_id}/objectives is the full ledger). Read
+            objectives_read before treating an empty list as no objectives. List pages do not read them and
+            return an empty list.
           items:
             $ref: '#/components/schemas/RunObjective'
         objectives_read:
@@ -14367,6 +14407,19 @@ components:
           oneOf:
           - $ref: '#/components/schemas/ObjectiveVerdict'
           - type: 'null'
+        compacted:
+          type: boolean
+          description: True when this entry is the run's context-compacted summary, not the full ledger
+            record. Compaction of a settled (verified or not_applicable) objective drops its claims, statement,
+            criteria and verdict reason, claim_ids and evidence, so claims is empty and statement is empty here
+            even though the objective was verified on claimed evidence. Read record for the full objective.
+            Absent when the entry was not compacted. Open objectives in the run read are also bounded summaries
+            (statement capped, at most the latest progress claims plus achievement claims); GET
+            /v1/runs/{run_id}/objectives is the complete ledger.
+        record:
+          type: string
+          description: Path of the objective's full ledger record (GET /v1/runs/{run_id}/objectives/{objective_id}),
+            set with compacted on the run read.
     ObjectiveMetric:
       type: object
       required:
@@ -18074,16 +18127,18 @@ components:
           type: integer
         upstream_service:
           type: string
-          enum: [synth_index, agents, openmonitor_broker]
-          description: On index_* errors only, the upstream that refused (synth-index retrieval, the Agents
-            Deep execution, or the hosted Monitor delivery-review broker behind index_monitor_unavailable).
-            Absent when Core decided the failure itself.
+          enum: [synth_index, agents, openmonitor_broker, orchestra]
+          description: On index_* errors and run_replay_settlement_pending only, the upstream that refused
+            (synth-index retrieval, the Agents Deep execution, the hosted Monitor delivery-review broker behind
+            index_monitor_unavailable, or Orchestra settling a run's replay history). Absent when Core decided
+            the failure itself.
         upstream_code:
           type: string
           pattern: ^[a-z0-9_.]{1,64}$
-          description: On index_* errors only, the upstream's own error code (for example
-            index_lexical_unavailable beside index_retrieval_unavailable; `unclassified` when the upstream
-            named none). A failed Fast search's replay carries the code stored with the failure.
+          description: On index_* errors and run_replay_settlement_pending only, the upstream's own error
+            code (for example index_lexical_unavailable beside index_retrieval_unavailable, or
+            replay_epoch_settlement_pending; `unclassified` when the upstream named none). A failed Fast
+            search's replay carries the code stored with the failure.
         cause:
           type: string
         outcome:
@@ -18097,6 +18152,12 @@ components:
             When overload is present, this equals overload.retryable; a mutation requires explicit
             request-intake nonacceptance evidence. Missing or unknown evidence grants no retry.
             Stream retries retain Last-Event-ID checkpoint semantics.
+        retry_after_ms:
+          type: integer
+          minimum: 1
+          maximum: 3600000
+          description: On run_replay_settlement_pending only, the upstream's retry delay in milliseconds.
+            The Retry-After header carries the same delay rounded up to whole seconds.
         last_event_id:
           type: string
           pattern: ^[0-9]+(\.[1-3])?$

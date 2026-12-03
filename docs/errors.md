@@ -136,6 +136,19 @@ The specialized admission classes also inherit their HTTP-status class.
 | `browser_session_required` | `BrowserSessionRequiredError` | Complete this billing action from a signed-in browser session in the Console. |
 | `plan_request_cooldown` | `PlanRequestCooldownError` | Wait until the denial cooldown expires before submitting a new plan request. |
 | `api_version_unsupported` | `ApiVersionUnsupportedError` | Check `GET /.well-known/synth-api` and align `synth-ai` with a supported API version. |
+| `run_replay_settlement_pending` | `RunReplaySettlementPendingError` | None at first: objective reads retry it automatically. If raised, read the objectives again after `retry_after_ms`. |
+
+`run_replay_settlement_pending` (503, `outcome: not_accepted`, `retryable: true`)
+answers `GET /v1/runs/{run_id}/objectives[/{objective_id}]` while Orchestra settles
+the run's replay history (`upstream_service` `orchestra`, `upstream_code`
+`replay_epoch_settlement_pending`). Nothing was read. Core advises the delay twice:
+`retry_after_ms` in the body and `Retry-After` (whole seconds, rounded up) in the
+header. The SDK uses the body value first, then the header. `swarms.list_objectives`,
+`get_objective` and `get_objective_answer` (async and sync), `synth objectives` and
+the MCP objective tools retry it within the `RetryPolicy` attempts and deadline. A
+delay that would cross the deadline is not slept; the SDK then raises
+`RunReplaySettlementPendingError` (an `UpstreamUnavailableError`) with `code`,
+`retry_after_ms` and `retry_after_seconds`.
 
 ## Human Artifactory codes
 
