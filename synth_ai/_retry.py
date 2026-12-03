@@ -81,8 +81,24 @@ def server_retry_after(header: str | None, problem: Problem | None) -> str | Non
     wins; otherwise the `Retry-After` header, which Core rounds up to whole seconds.
     """
     if problem is not None and problem.retry_after_ms is not None:
-        return str(problem.retry_after_ms / 1000)
+        return retry_after_ms_value(problem.retry_after_ms)
     return header
+
+
+# Orchestra is still settling the run's replay history; Core refused the read before reading.
+SETTLEMENT_PENDING_CODE = "run_replay_settlement_pending"
+
+
+def retry_after_ms_value(milliseconds: int | None) -> str | None:
+    """Core's millisecond retry advice as a Retry-After value (None keeps local backoff)."""
+    return None if milliseconds is None else str(milliseconds / 1000)
+
+
+def refusal_advice(retry_after_seconds: int | None, problem: Problem) -> str | None:
+    """A raised refusal's retry advice: body `retry_after_ms`, else its Retry-After seconds."""
+    return server_retry_after(
+        None if retry_after_seconds is None else str(retry_after_seconds), problem
+    )
 
 
 def stream_refusal_retryable(problem: Problem) -> bool:

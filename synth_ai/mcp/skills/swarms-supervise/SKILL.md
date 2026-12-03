@@ -21,7 +21,7 @@ Use these workflows to inspect, steer, and control runs while they execute or to
 
 ### Interpreting Coverage, Measurements, and Claim vs Independent Verdict
 
-- **Availability vs Empty:** `availability: "empty"` means no objectives have been written yet; a `503 objectives_unavailable` failure (or `objectives_read: "unavailable"` on `swarms_run_get`) means the read failed and must never be interpreted as zero objectives.
+- **Availability vs Empty:** `availability: "empty"` means no objectives have been written yet; a `503 objectives_unavailable` failure (or `objectives_read: "unavailable"` on `swarms_run_get`) means the read failed and must never be interpreted as zero objectives. `objectives_read: "pending"` (or a `503 run_replay_settlement_pending`, also on event reads) means Orchestra is still settling the run's replay history: nothing was read, so read again after `objectives_retry_after_ms` (or `retry_after_ms`).
 - **Guidance Coverage:** inspect `guidance_coverage[]` for every configured `must` / `should` / `nice` guidance item (`kind: "question"` or `kind: "outcome"`):
   - `state: "covered"` maps `guidance_id` to concrete `objective_ids`.
   - `state: "declined"` carries `reason` and, for `priority: "must"`, `waiver_status` (`"pending"` until independently approved by the reviewer as `"approved"`).

@@ -87,6 +87,8 @@ def objectives_list(value: RunObjectivesRead) -> str:
         header_rows.append(("revision", value.revision))
     if value.unavailable_reason is not None:
         header_rows.append(("reason", value.unavailable_reason))
+    if value.retry_after_ms is not None:
+        header_rows.append(("retry after", f"{value.retry_after_ms} ms"))
     sections: list[str] = [facts(header_rows)]
     if value.read_status is ObjectivesReadStatus.OK:
         if value.objectives:
@@ -218,6 +220,10 @@ def objective_answer(value: ObjectiveAnswerExport) -> str:
 def status_objectives_block(snapshot: RunSnapshot) -> str | None:
     """Render a concise objectives table appended to human `synth status` output when relevant."""
     read = objectives_read_from_snapshot(snapshot)
+    if read.read_status is ObjectivesReadStatus.PENDING:
+        # Orchestra is still settling the run's replay history; empty is not the answer.
+        delay = "" if read.retry_after_ms is None else f" (retry after {read.retry_after_ms} ms)"
+        return f"objectives: pending{delay}"
     if read.read_status is ObjectivesReadStatus.UNAVAILABLE:
         return "objectives: unavailable"
     if read.read_status is ObjectivesReadStatus.MISSING:

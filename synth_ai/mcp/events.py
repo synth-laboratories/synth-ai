@@ -99,10 +99,19 @@ def _translate_api_error(error: SwarmsAPIError, run_id: str) -> EventError:
             "Invalid params: cursor rejected by run event store.",
             data={"code": error.problem.code},
         )
+    data: dict[str, JsonValue] = {"code": error.problem.code}
+    if error.problem.retryable is not None:
+        data["retryable"] = error.problem.retryable
+    # run_replay_settlement_pending: read again after Core's delay (body, else Retry-After).
+    retry_ms = error.problem.retry_after_ms
+    if retry_ms is None and error.retry_after_seconds is not None:
+        retry_ms = error.retry_after_seconds * 1000
+    if retry_ms is not None:
+        data["retry_after_ms"] = retry_ms
     return EventError(
         INTERNAL_ERROR,
         error.problem.detail or "Run events unavailable.",
-        data={"code": error.problem.code},
+        data=data,
     )
 
 

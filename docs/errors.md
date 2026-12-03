@@ -136,7 +136,7 @@ The specialized admission classes also inherit their HTTP-status class.
 | `browser_session_required` | `BrowserSessionRequiredError` | Complete this billing action from a signed-in browser session in the Console. |
 | `plan_request_cooldown` | `PlanRequestCooldownError` | Wait until the denial cooldown expires before submitting a new plan request. |
 | `api_version_unsupported` | `ApiVersionUnsupportedError` | Check `GET /.well-known/synth-api` and align `synth-ai` with a supported API version. |
-| `run_replay_settlement_pending` | `RunReplaySettlementPendingError` | None at first: objective reads retry it automatically. If raised, read the objectives again after `retry_after_ms`. |
+| `run_replay_settlement_pending` | `RunReplaySettlementPendingError` | None at first: objective reads and the event stream retry it automatically. If raised, read again after `retry_after_ms`. |
 
 `run_replay_settlement_pending` (503, `outcome: not_accepted`, `retryable: true`)
 answers `GET /v1/runs/{run_id}/objectives[/{objective_id}]` while Orchestra settles
@@ -149,6 +149,22 @@ the MCP objective tools retry it within the `RetryPolicy` attempts and deadline.
 delay that would cross the deadline is not slept; the SDK then raises
 `RunReplaySettlementPendingError` (an `UpstreamUnavailableError`) with `code`,
 `retry_after_ms` and `retry_after_seconds`.
+
+The same 503 answers `GET /v1/runs/{run_id}/events` (JSON page and SSE). `events()` and
+`iter_events()` retry it like any retryable safe read. `follow()` and `watch()` reconnect
+with the checkpoint after at least the advised delay, within the `RetryPolicy` attempts;
+when the attempts are spent, or the delay exceeds the deadline, they raise
+`RunReplaySettlementPendingError` rather than a generic stream interruption. The MCP
+event poll and stream errors carry `code`, `retryable` and `retry_after_ms`.
+
+`GET /v1/runs/{run_id}` keeps succeeding while Orchestra settles and says
+`objectives_read: "pending"` with `objectives_retry_after_ms`; `objectives` is then
+empty and is not the run's answer. The SDK projects this as
+`ObjectivesReadStatus.PENDING` with `RunObjectivesRead.retry_after_ms`. The snapshot
+objective reads (servers without the objectives route) re-read the run after that delay
+within the `RetryPolicy` attempts and deadline, then return the PENDING read; a
+one-objective read raises `RunReplaySettlementPendingError`. `synth status` prints
+`objectives: pending (retry after N ms)`; `--json` carries both fields.
 
 ## Human Artifactory codes
 

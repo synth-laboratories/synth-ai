@@ -64,6 +64,9 @@ class ObjectivesReadStatus(StrEnum):
     OK = "ok"
     UNAVAILABLE = "unavailable"
     MISSING = "missing"
+    # Orchestra is still settling the run's replay history (run_replay_settlement_pending):
+    # nothing was read yet; read again after `RunObjectivesRead.retry_after_ms`.
+    PENDING = "pending"
 
 
 class GuidanceCoverageState(StrEnum):
@@ -207,6 +210,8 @@ class RunObjectivesRead(WireModel):
     run_id: str
     read_status: ObjectivesReadStatus
     unavailable_reason: str | None = None
+    retry_after_ms: int | None = None
+    """Core's retry advice; set only when `read_status` is PENDING."""
     revision: int | None = None
     review: ObjectiveSetReview | None = None
     objectives: list[ObjectiveDetail] = Field(default_factory=list)

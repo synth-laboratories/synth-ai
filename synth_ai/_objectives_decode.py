@@ -23,6 +23,7 @@ from ._generated.models import (
     RunSnapshot,
     RunSnapshotObjectivesRead,
 )
+from ._retry import SETTLEMENT_PENDING_CODE
 from .objectives import (
     OBJECTIVE_EVENT_KINDS,
     GuidanceCoverageRecord,
@@ -508,6 +509,18 @@ def objectives_read_from_snapshot(
 ) -> RunObjectivesRead:
     """Project a typed RunObjectivesRead from a RunSnapshot (and optional outputs/result)."""
     coverage = parse_guidance_coverage(snapshot.guidance_coverage)
+    if snapshot.objectives_read is RunSnapshotObjectivesRead.PENDING:
+        # The run read succeeded but Orchestra refused the ledger read before reading:
+        # `objectives` is empty and is not the run's answer.
+        return RunObjectivesRead(
+            run_id=snapshot.run_id,
+            read_status=ObjectivesReadStatus.PENDING,
+            unavailable_reason=SETTLEMENT_PENDING_CODE,
+            retry_after_ms=snapshot.objectives_retry_after_ms,
+            objectives=[],
+            guidance_coverage=coverage,
+            read_source="run_snapshot",
+        )
     if snapshot.objectives_read is RunSnapshotObjectivesRead.UNAVAILABLE:
         return RunObjectivesRead(
             run_id=snapshot.run_id,
@@ -588,6 +601,16 @@ def objectives_read_from_payload(
         or _opt_str(payload.get("read_status"))
         or _opt_str(payload.get("availability"))
     )
+    if raw_status == "pending":
+        return RunObjectivesRead(
+            run_id=_opt_str(payload.get("run_id")) or run_id,
+            read_status=ObjectivesReadStatus.PENDING,
+            unavailable_reason=SETTLEMENT_PENDING_CODE,
+            retry_after_ms=_opt_int(payload.get("objectives_retry_after_ms")),
+            objectives=[],
+            guidance_coverage=coverage,
+            read_source="objectives_endpoint",
+        )
     if raw_status == "unavailable":
         return RunObjectivesRead(
             run_id=_opt_str(payload.get("run_id")) or run_id,

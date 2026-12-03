@@ -19,9 +19,9 @@ from ._generated.models import RunEvent, RunMilestone, RunSnapshot, UploadGrant
 from ._generated.operations import CONTRACT_MAJOR, CONTRACT_VERSION, OPERATIONS
 from ._http_errors import raise_stream_error
 from ._operations import OperationExecutor, OperationResult
+from ._retry import SETTLEMENT_PENDING_CODE, refusal_advice, stream_refusal_retryable
 from ._retry import RetryPolicy as RetryPolicy
 from ._retry import retry_delay as retry_delay
-from ._retry import stream_refusal_retryable
 from ._stream import StreamCheckpoint
 from ._transfers import ArtifactTransfer
 from ._validation import require_non_empty, validate_http_origin
@@ -296,9 +296,12 @@ class Transport:
                 attempts = self.retry_policy.attempts
                 snapshot: RunSnapshot | None = None
                 cause: Exception | None = None
+                settling: SwarmsAPIError | None = None
                 for attempt in range(attempts):
                     disconnected = False
                     saw_final_milestone = False
+                    advice: str | None = None
+                    settling = None
                     try:
                         async with self.subscribe_events(run_id, state) as events:
                             async for item in events:
@@ -319,6 +322,11 @@ class Transport:
                         if not stream_refusal_retryable(refusal.problem):
                             raise
                         disconnected, cause = True, refusal
+                        # The server's delay (body retry_after_ms, else Retry-After) bounds
+                        # the reconnect from below; an in-stream error frame has no header.
+                        advice = refusal_advice(refusal.retry_after_seconds, refusal.problem)
+                        if refusal.problem.code == SETTLEMENT_PENDING_CODE:
+                            settling = refusal
                     if not disconnected:
                         if saw_final_milestone:
                             return
@@ -328,11 +336,21 @@ class Transport:
                         if snapshot.execution_closed:
                             return
                     if attempt + 1 < attempts:
-                        delay = self.retry_policy.delay(None, attempt)
+                        delay = self.retry_policy.delay(advice, attempt)
+                        if settling is not None and (
+                            delay is None or delay > self.retry_policy.deadline_seconds
+                        ):
+                            # Past the RetryPolicy deadline: surface the typed refusal
+                            # with its delay instead of sleeping.
+                            raise settling
                         if self.sleep is asyncio.sleep:
                             await asyncio.sleep(delay or 0)
                         else:
                             await self.sleep(delay or 0)
+                if settling is not None:
+                    # The last attempt was refused while Orchestra settles: keep the code
+                    # and delay instead of a generic interruption.
+                    raise settling
                 raise stream_interrupted(attempts, state, snapshot) from cause
         except SwarmsAPIError as api_error:
             api_error.checkpoint = state

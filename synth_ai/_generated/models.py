@@ -1327,6 +1327,7 @@ class RunSettlementSummaryStatus(StrEnum):
 class RunSnapshotObjectivesRead(StrEnum):
     OK = "ok"
     UNAVAILABLE = "unavailable"
+    PENDING = "pending"
 
 
 class RunState(StrEnum):
@@ -8813,6 +8814,7 @@ class RunSnapshot(WireModel):
         Annotated[RunSnapshotObjectivesRead, BeforeValidator(enum_value(RunSnapshotObjectivesRead))]
         | None
     ) = None
+    objectives_retry_after_ms: Annotated[int, Field(ge=1)] | None = None
     guidance_coverage: list[JsonValue] | None
     state: str
     model: str

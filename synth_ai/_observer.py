@@ -16,7 +16,7 @@ import httpx
 
 from ._generated.models import RunEvent, RunMilestone, RunSnapshot
 from ._protocol import CompletionMilestone
-from ._retry import RetryPolicy, stream_refusal_retryable
+from ._retry import RetryPolicy, refusal_advice, retry_delay, stream_refusal_retryable
 from ._stream import StreamCheckpoint
 from .errors import (
     ResponseContractError,
@@ -92,7 +92,12 @@ class RunObserver:
             outages[channel] = error
             delay = self._source.retry_policy.delay(None, min(outage_counts[channel], 6))
             outage_counts[channel] += 1
-            await asyncio.sleep(max(poll_interval, min(delay or 0, _TRANSIENT_BACKOFF_MAX_SECONDS)))
+            # Server advice (run_replay_settlement_pending's retry_after_ms) is a floor;
+            # the caller's timeout bounds it and then raises this refusal.
+            advice = refusal_advice(error.retry_after_seconds, error.problem)
+            advised = retry_delay(advice, 0) if advice is not None else None
+            backoff = min(delay or 0, _TRANSIENT_BACKOFF_MAX_SECONDS)
+            await asyncio.sleep(max(poll_interval, backoff, advised or 0))
 
         def recovered(channel: str) -> None:
             outages.pop(channel, None)
@@ -200,7 +205,12 @@ class RunObserver:
                     except httpx.TransportError as error:
                         cause = error
                     if attempt + 1 < attempts:
-                        delay = self._source.retry_policy.delay(None, attempt)
+                        advice = (
+                            refusal_advice(cause.retry_after_seconds, cause.problem)
+                            if isinstance(cause, SwarmsAPIError)
+                            else None
+                        )
+                        delay = self._source.retry_policy.delay(advice, attempt)
                         await asyncio.sleep(max(poll_interval, delay or 0))
                     attempt += 1
                 raise stream_interrupted(attempts, checkpoint, snapshot) from cause

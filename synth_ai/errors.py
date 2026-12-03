@@ -302,7 +302,7 @@ class MessagingUnavailableError(UpstreamUnavailableError):
 
 
 class RunReplaySettlementPendingError(UpstreamUnavailableError):
-    """503: Orchestra is settling the run's replay epoch; nothing was read (retryable)."""
+    """503 on objective and event reads: Orchestra is settling the run's replay epoch (retryable)."""
 
     @property
     def retry_after_ms(self) -> int | None:

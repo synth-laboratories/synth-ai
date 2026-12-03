@@ -9,15 +9,22 @@ from urllib.parse import quote
 import httpx
 from pydantic import JsonValue, ValidationError
 
-from ._generated.models import ObjectiveAnswer
+from ._generated.models import ObjectiveAnswer, Problem
 from ._operations import response_problem, retryable_response
-from ._retry import retry_delay, server_retry_after
+from ._retry import (
+    SETTLEMENT_PENDING_CODE,
+    retry_after_ms_value,
+    retry_after_seconds,
+    retry_delay,
+    server_retry_after,
+)
 from ._validation import require_non_empty
 from ._wire import JSON_VALUE
 from .errors import (
     ConflictError,
     NotFoundError,
     ResponseContractError,
+    RunReplaySettlementPendingError,
     SwarmsAPIError,
     TransportFailureError,
     local_problem,
@@ -64,6 +71,60 @@ def _is_route_absent(error: SwarmsAPIError) -> bool:
     if error.problem.status in {405, 501}:
         return True
     return error.problem.status == 404 and error.problem.code in _ROUTE_ABSENT_CODES
+
+
+async def _snapshot_objectives(
+    swarms: AsyncSwarms, transport: Transport, run_id: str
+) -> RunObjectivesRead:
+    """Project objectives from the run read; re-read a pending read after Core's delay.
+
+    `objectives_read: pending` means Orchestra is still settling the run's replay history,
+    not that the ledger is unavailable. The re-read stays inside the RetryPolicy attempts
+    and deadline; a delay past the deadline is not slept and the PENDING read is returned.
+    """
+    policy = transport.retry_policy
+    deadline = transport.clock() + policy.deadline_seconds
+    attempt = 0
+    while True:
+        read = objectives_read_from_snapshot(await swarms.get(run_id))
+        attempt += 1
+        if read.read_status is not ObjectivesReadStatus.PENDING or attempt >= policy.attempts:
+            return read
+        delay = retry_delay(retry_after_ms_value(read.retry_after_ms), attempt)
+        if delay is None or transport.clock() + delay >= deadline:
+            return read
+        await transport.sleep(delay)
+
+
+def _settlement_pending(listed: RunObjectivesRead, operation_id: str) -> SwarmsAPIError:
+    """The typed retryable refusal for a one-objective read whose run read stayed pending."""
+    base = local_problem(
+        SETTLEMENT_PENDING_CODE,
+        operation_id,
+        status=503,
+        detail="Orchestra is still settling the run's replay history; read again later",
+    )
+    problem = Problem.model_validate(
+        {**base.model_dump(), "retryable": True, "retry_after_ms": listed.retry_after_ms}
+    )
+    error = RunReplaySettlementPendingError(problem)
+    error.retry_after_seconds = retry_after_seconds(retry_after_ms_value(listed.retry_after_ms))
+    return error
+
+
+def _require_read(listed: RunObjectivesRead, operation_id: str) -> None:
+    """Refuse a one-objective lookup over a pending or unavailable objective list."""
+    if listed.read_status is ObjectivesReadStatus.PENDING:
+        raise _settlement_pending(listed, operation_id)
+    if listed.read_status is ObjectivesReadStatus.UNAVAILABLE:
+        raise SwarmsAPIError(
+            local_problem(
+                "objectives_unavailable",
+                operation_id,
+                status=503,
+                detail=listed.unavailable_reason or "run objectives unavailable",
+            )
+        )
 
 
 async def _get_json(
@@ -145,8 +206,7 @@ async def list_objectives(
     except SwarmsAPIError as error:
         if not _is_route_absent(error):
             raise
-        snapshot = await swarms.get(validated)
-        return objectives_read_from_snapshot(snapshot)
+        return await _snapshot_objectives(swarms, transport, validated)
     try:
         return objectives_read_from_payload(validated, payload)
     except ValidationError as error:
@@ -176,15 +236,10 @@ async def get_objective(
         if not _is_route_absent(error):
             raise
         listed = await list_objectives(swarms, transport, validated_run)
-        if listed.read_status is ObjectivesReadStatus.UNAVAILABLE:
-            raise SwarmsAPIError(
-                local_problem(
-                    "objectives_unavailable",
-                    "getRunObjective",
-                    status=503,
-                    detail=listed.unavailable_reason or "run objectives unavailable",
-                )
-            ) from error
+        try:
+            _require_read(listed, "getRunObjective")
+        except SwarmsAPIError as refusal:
+            raise refusal from error
         for item in listed.objectives:
             if item.id == validated_objective:
                 return item
@@ -233,8 +288,7 @@ async def list_objectives_fallback(
         return await list_objectives(swarms, transport, run_id)
     if not _is_route_absent(error):
         raise error
-    snapshot = await swarms.get(require_non_empty("run_id", run_id))
-    return objectives_read_from_snapshot(snapshot)
+    return await _snapshot_objectives(swarms, transport, require_non_empty("run_id", run_id))
 
 
 async def get_objective_fallback(
@@ -252,15 +306,10 @@ async def get_objective_fallback(
     validated_run = require_non_empty("run_id", run_id)
     validated_objective = require_non_empty("objective_id", objective_id)
     listed = await list_objectives(swarms, transport, validated_run)
-    if listed.read_status is ObjectivesReadStatus.UNAVAILABLE:
-        raise SwarmsAPIError(
-            local_problem(
-                "objectives_unavailable",
-                "getRunObjective",
-                status=503,
-                detail=listed.unavailable_reason or "run objectives unavailable",
-            )
-        ) from error
+    try:
+        _require_read(listed, "getRunObjective")
+    except SwarmsAPIError as refusal:
+        raise refusal from error
     for item in listed.objectives:
         if item.id == validated_objective:
             return item
