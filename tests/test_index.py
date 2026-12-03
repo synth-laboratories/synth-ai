@@ -83,6 +83,7 @@ PLACEHOLDERS = {
 }
 SUCCESS_MODELS: dict[str, type[BaseModel]] = {
     "capabilities": IndexCapabilities,
+    "capabilities_after_fast": IndexCapabilities,
     "contents": IndexContents,
     "deep_admitted_default_cap": IndexSearchStatus,
     "deep_admitted_held": IndexSearchStatus,
@@ -169,7 +170,7 @@ def test_only_the_seven_index_operations_are_gated():
 
 def test_every_golden_is_vendored_and_classified():
     names = {path.stem for path in GOLDEN.glob("*.json")}
-    assert len(names) == 21
+    assert len(names) == 22
     assert names == set(SUCCESS_MODELS) | set(REFUSALS)
 
 
@@ -214,6 +215,18 @@ def test_money_stays_a_decimal_string():
     prices = IndexCapabilities.model_validate(caps).prices
     assert prices.fast_search.amount == "0.004"
     assert prices.deep_supplier_multiplier == "1.5"
+
+
+def test_capabilities_report_live_windows_per_class():
+    _, before = golden("capabilities")
+    _, after = golden("capabilities_after_fast")
+    b = IndexCapabilities.model_validate(before)
+    a = IndexCapabilities.model_validate(after)
+    assert b.rate_usage.fast.minute.used == 0
+    assert a.rate_usage.fast.minute.used == 1
+    assert a.rate_usage.fast.minute.remaining == a.rate_limits.fast.minute - 1
+    assert a.rate_usage.deep.day.used == 0
+    assert a.rate_usage.fast.hour.reset_at == "2026-12-02T05:00:00Z"
 
 
 async def test_search_mints_a_key_and_replays_it_after_a_lost_reply():

@@ -2222,6 +2222,21 @@ class IndexWindowLimits(WireModel):
     day: Annotated[int, Field(ge=0)]
 
 
+class IndexWindowState(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    limit: Annotated[int, Field(ge=0)]
+    used: Annotated[int, Field(ge=0)]
+    remaining: Annotated[int, Field(ge=0)]
+    reset_at: str
+
+
 class InitResearchLogRequest(WireModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -5124,6 +5139,20 @@ class IndexClaim(WireModel):
     citations: Annotated[list[IndexExcerpt], Field(min_length=1)]
 
 
+class IndexClassWindowStates(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    minute: IndexWindowState
+    hour: IndexWindowState
+    day: IndexWindowState
+
+
 class IndexContents(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -7197,7 +7226,7 @@ class IndexAnswer(WireModel):
     notes: list[str]
 
 
-class IndexCapabilities(WireModel):
+class IndexCapabilitiesRateUsage(WireModel):
     model_config = ConfigDict(
         extra="ignore",
         populate_by_name=True,
@@ -7206,17 +7235,9 @@ class IndexCapabilities(WireModel):
         frozen=True,
         allow_inf_nan=False,
     )
-    contract_version: Literal["synth-index-search-v1"]
-    tariff_id: Literal["index-tariff-2026-12-02"]
-    modes: list[Literal["fast", "deep"]]
-    fast_profile: str
-    deep_profile: str
-    currency: Literal["USD"]
-    prices: IndexCapabilitiesPrices
-    request_limits: IndexCapabilitiesRequestLimits
-    rate_limits: IndexCapabilitiesRateLimits
-    rate_windows: Literal["fixed_utc"]
-    content_retention_seconds: Annotated[int, Field(ge=1)]
+    fast: IndexClassWindowStates
+    deep: IndexClassWindowStates
+    source: IndexClassWindowStates
 
 
 class IndexDeepSearchRequest(WireModel):
@@ -8232,6 +8253,30 @@ class HostedArtifactList(WireModel):
     items: list[HostedArtifact]
     next_cursor: str | None = None
     has_more: bool
+
+
+class IndexCapabilities(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contract_version: Literal["synth-index-search-v1"]
+    tariff_id: Literal["index-tariff-2026-12-02"]
+    modes: list[Literal["fast", "deep"]]
+    fast_profile: str
+    deep_profile: str
+    currency: Literal["USD"]
+    prices: IndexCapabilitiesPrices
+    request_limits: IndexCapabilitiesRequestLimits
+    rate_limits: IndexCapabilitiesRateLimits
+    rate_windows: Literal["fixed_utc"]
+    rate_usage: IndexCapabilitiesRateUsage
+    observed_at: str
+    content_retention_seconds: Annotated[int, Field(ge=1)]
 
 
 class IndexDeepAnswered(WireModel):
@@ -9276,6 +9321,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "IndexSearchRequest": IndexSearchRequest,
     "IndexSearchReviewPending": IndexSearchReviewPending,
     "IndexWindowLimits": IndexWindowLimits,
+    "IndexWindowState": IndexWindowState,
     "InitResearchLogRequest": InitResearchLogRequest,
     "InputEventSummaryPayload": InputEventSummaryPayload,
     "InputFile": InputFile,
@@ -9437,6 +9483,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "IndexCapabilitiesRateLimits": IndexCapabilitiesRateLimits,
     "IndexCapabilitiesRequestLimits": IndexCapabilitiesRequestLimits,
     "IndexClaim": IndexClaim,
+    "IndexClassWindowStates": IndexClassWindowStates,
     "IndexContents": IndexContents,
     "IndexDeepInsufficientEvidence": IndexDeepInsufficientEvidence,
     "IndexDeepLimits": IndexDeepLimits,
@@ -9537,7 +9584,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "FundingSummary": FundingSummary,
     "HostedArtifact": HostedArtifact,
     "IndexAnswer": IndexAnswer,
-    "IndexCapabilities": IndexCapabilities,
+    "IndexCapabilitiesRateUsage": IndexCapabilitiesRateUsage,
     "IndexDeepSearchRequest": IndexDeepSearchRequest,
     "IndexFastMatched": IndexFastMatched,
     "IndexFastNoMatch": IndexFastNoMatch,
@@ -9580,6 +9627,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "AutoReload": AutoReload,
     "BillingHistoryPage": BillingHistoryPage,
     "HostedArtifactList": HostedArtifactList,
+    "IndexCapabilities": IndexCapabilities,
     "IndexDeepAnswered": IndexDeepAnswered,
     "IndexFastSearchResult": IndexFastSearchResult,
     "LaunchChoices": LaunchChoices,

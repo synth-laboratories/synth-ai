@@ -5838,6 +5838,56 @@ paths:
                     hour: 2000
                     day: 10000
                 rate_windows: fixed_utc
+                rate_usage:
+                  fast:
+                    minute:
+                      limit: 60
+                      used: 1
+                      remaining: 59
+                      reset_at: '2026-12-02T05:01:00Z'
+                    hour:
+                      limit: 1000
+                      used: 1
+                      remaining: 999
+                      reset_at: '2026-12-02T06:00:00Z'
+                    day:
+                      limit: 5000
+                      used: 1
+                      remaining: 4999
+                      reset_at: '2026-12-03T00:00:00Z'
+                  deep:
+                    minute:
+                      limit: 5
+                      used: 0
+                      remaining: 5
+                      reset_at: '2026-12-02T05:01:00Z'
+                    hour:
+                      limit: 50
+                      used: 0
+                      remaining: 50
+                      reset_at: '2026-12-02T06:00:00Z'
+                    day:
+                      limit: 200
+                      used: 0
+                      remaining: 200
+                      reset_at: '2026-12-03T00:00:00Z'
+                  source:
+                    minute:
+                      limit: 120
+                      used: 0
+                      remaining: 120
+                      reset_at: '2026-12-02T05:01:00Z'
+                    hour:
+                      limit: 2000
+                      used: 0
+                      remaining: 2000
+                      reset_at: '2026-12-02T06:00:00Z'
+                    day:
+                      limit: 10000
+                      used: 0
+                      remaining: 10000
+                      reset_at: '2026-12-03T00:00:00Z'
+                observed_at: '2026-12-02T05:00:12Z'
                 content_retention_seconds: 604800
         '403':
           $ref: '#/components/responses/IndexScopeMissing'
@@ -11958,6 +12008,42 @@ components:
         day:
           type: integer
           minimum: 0
+    IndexWindowState:
+      type: object
+      additionalProperties: false
+      description: One fixed UTC window's live state for the caller's organization, read from the same windows admission counts. remaining is limit minus used, never below 0; reset_at is the window's UTC end, when the next window starts empty.
+      required:
+      - limit
+      - used
+      - remaining
+      - reset_at
+      properties:
+        limit:
+          type: integer
+          minimum: 0
+        used:
+          type: integer
+          minimum: 0
+        remaining:
+          type: integer
+          minimum: 0
+        reset_at:
+          type: string
+          format: date-time
+    IndexClassWindowStates:
+      type: object
+      additionalProperties: false
+      required:
+      - minute
+      - hour
+      - day
+      properties:
+        minute:
+          $ref: '#/components/schemas/IndexWindowState'
+        hour:
+          $ref: '#/components/schemas/IndexWindowState'
+        day:
+          $ref: '#/components/schemas/IndexWindowState'
     IndexCapabilities:
       type: object
       additionalProperties: false
@@ -11972,6 +12058,8 @@ components:
       - request_limits
       - rate_limits
       - rate_windows
+      - rate_usage
+      - observed_at
       - content_retention_seconds
       properties:
         contract_version:
@@ -12072,6 +12160,24 @@ components:
               $ref: '#/components/schemas/IndexWindowLimits'
         rate_windows:
           const: fixed_utc
+        rate_usage:
+          type: object
+          additionalProperties: false
+          description: The caller organization's live count per operation class and window at observed_at. Shared by every key, OAuth, browser, Hillclimb and hosted Swarms caller of the organization.
+          required:
+          - fast
+          - deep
+          - source
+          properties:
+            fast:
+              $ref: '#/components/schemas/IndexClassWindowStates'
+            deep:
+              $ref: '#/components/schemas/IndexClassWindowStates'
+            source:
+              $ref: '#/components/schemas/IndexClassWindowStates'
+        observed_at:
+          type: string
+          format: date-time
         content_retention_seconds:
           type: integer
           minimum: 1

@@ -9,6 +9,7 @@
       "fast",
       "deep"
     ],
+    "observed_at": "TIME",
     "prices": {
       "deep_default_maximum_charge": {
         "amount": "0.50",
@@ -38,19 +39,81 @@
     },
     "rate_limits": {
       "deep": {
-        "day": 200,
-        "hour": 50,
-        "minute": 5
+        "day": 1000,
+        "hour": 100,
+        "minute": 2
       },
       "fast": {
-        "day": 5000,
-        "hour": 1000,
-        "minute": 60
+        "day": 1000,
+        "hour": 100,
+        "minute": 2
       },
       "source": {
-        "day": 10000,
-        "hour": 2000,
-        "minute": 120
+        "day": 1000,
+        "hour": 100,
+        "minute": 2
+      }
+    },
+    "rate_usage": {
+      "deep": {
+        "day": {
+          "limit": 1000,
+          "remaining": 1000,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "hour": {
+          "limit": 100,
+          "remaining": 100,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "minute": {
+          "limit": 2,
+          "remaining": 2,
+          "reset_at": "TIME",
+          "used": 0
+        }
+      },
+      "fast": {
+        "day": {
+          "limit": 1000,
+          "remaining": 1000,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "hour": {
+          "limit": 100,
+          "remaining": 100,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "minute": {
+          "limit": 2,
+          "remaining": 2,
+          "reset_at": "TIME",
+          "used": 0
+        }
+      },
+      "source": {
+        "day": {
+          "limit": 1000,
+          "remaining": 1000,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "hour": {
+          "limit": 100,
+          "remaining": 100,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "minute": {
+          "limit": 2,
+          "remaining": 2,
+          "reset_at": "TIME",
+          "used": 0
+        }
       }
     },
     "rate_windows": "fixed_utc",
