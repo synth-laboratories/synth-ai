@@ -35,6 +35,7 @@ from synth_ai._generated.models import (
     SandboxVolumeKind,
 )
 from synth_ai.errors import SwarmsAPIError, SynthError
+from synth_ai.mcp.index_tools import INDEX_TOOLS
 from synth_ai.models import MessageKind, Money, OptimizerRequest, RunLimitUpdate
 
 from ._surface_cli import (
@@ -582,6 +583,11 @@ SDK_CALLS: Mapping[str, SdkCall] = {
     "getSandboxVolume": lambda c, a: c.volumes.get(a.path["volume_id"]),
     "deleteSandboxVolume": lambda c, a: c.volumes.delete(a.path["volume_id"]),
     "createSandboxVolumeSnapshot": lambda c, a: _create_sandbox_volume_snapshot(c, a),
+    "getIndexSearch": lambda c, a: c.index.get(a.path["search_id"]),
+    "getIndexSearchResult": lambda c, a: c.index.result(a.path["search_id"]),
+    "cancelIndexSearch": lambda c, a: c.index.cancel(
+        a.path["search_id"], idempotency_key=a.idempotency_key
+    ),
 }
 
 
@@ -695,8 +701,17 @@ class CLISurface:
         return self.run(call.operation, builder(call, self.work_directory))
 
 
+# Exposure-gated Index tools the stdio server lists beside the generated catalog. Only
+# the search_id-addressed ones: their flat schemas take the matrix call's path IDs.
+INDEX_MATRIX_OPERATIONS = frozenset({"getIndexSearch", "getIndexSearchResult", "cancelIndexSearch"})
+
+
 def catalog() -> dict[str, dict[str, JsonValue]]:
     tools = json.loads((ROOT / "contracts/mcp-tools.json").read_text())["tools"]
+    # The Index definitions take the catalog's JSON shape, like the vendored tools.
+    tools += json.loads(
+        json.dumps([tool for tool in INDEX_TOOLS if tool["operationId"] in INDEX_MATRIX_OPERATIONS])
+    )
     return {tool["operationId"]: tool for tool in tools if tool.get("operationId")}
 
 

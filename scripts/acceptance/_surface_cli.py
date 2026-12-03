@@ -500,4 +500,13 @@ CLI_ARGV: Mapping[str, ArgvBuilder] = {
     "createSandboxVolumeSnapshot": lambda a, d: _sandbox_body_argv(
         ("volumes", "snapshot", a.path["volume_id"]), a, d
     ),
+    "getIndexSearch": lambda a, d: ["index", "get", a.path["search_id"]],
+    "getIndexSearchResult": lambda a, d: ["index", "result", a.path["search_id"]],
+    "cancelIndexSearch": lambda a, d: [
+        "index",
+        "cancel",
+        a.path["search_id"],
+        "--idempotency-key",
+        str(a.idempotency_key),
+    ],
 }
