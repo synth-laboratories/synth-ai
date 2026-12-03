@@ -1787,7 +1787,7 @@ paths:
         `<sequence>.<level>` (level 1-3 in the order above); resuming with such an id replays events after
         the sequence and only the milestones above the level. Usage closure is not a separate milestone:
         accounting_final is written only after usage receipts are closed.
-        Every in-stream `event: error` Problem carries an explicit boolean retryable and, once an id was delivered, last_event_id. event_owner_unavailable (the change subscription closed, for example during a deploy), run_replay_settlement_pending (Orchestra is still settling the run''s replay history; the JSON read answers it as a 503 with Retry-After and retry_after_ms) and owner reads that are unavailable or time out are retryable: the run is unaffected and reopening with Last-Event-ID resumes without loss or duplication. credential_revoked, run_not_found, event_too_large and encoding failures are final.'
+        Every in-stream `event: error` Problem carries an explicit boolean retryable and, once an id was delivered, last_event_id. event_owner_unavailable (the change subscription closed, for example during a deploy), run_replay_settlement_pending (Orchestra is still settling the run''s replay history; the JSON read answers it as a 503 with Retry-After and retry_after_ms) and owner reads that are unavailable or time out are retryable: the run is unaffected and reopening with Last-Event-ID resumes without loss or duplication. credential_revoked, run_not_found, event_too_large, run_replay_epoch_unsettled (no replay epoch the current code knows reproduces the run''s stored history; the JSON read answers it as a 422) and encoding failures are final.'
       x-synth-status: implemented
       x-synth-source: core/internal/public/runs/http.go
       parameters:
@@ -1847,7 +1847,7 @@ paths:
         '403':
           $ref: '#/components/responses/InsufficientScope'
         '422':
-          $ref: '#/components/responses/InvalidRequest'
+          $ref: '#/components/responses/RunReplayEpochUnsettled'
         '429':
           $ref: '#/components/responses/RateLimitExceeded'
         '503':
@@ -6922,6 +6922,8 @@ paths:
                 review: null
                 guidance_coverage: []
                 objectives: []
+        '422':
+          $ref: '#/components/responses/RunReplayEpochUnsettled'
         '503':
           $ref: '#/components/responses/RunReplaySettlementPending'
         default:
@@ -7007,6 +7009,8 @@ paths:
                 history: []
                 history_availability: empty
                 history_truncated: false
+        '422':
+          $ref: '#/components/responses/RunReplayEpochUnsettled'
         '503':
           $ref: '#/components/responses/RunReplaySettlementPending'
         default:
@@ -10391,6 +10395,41 @@ components:
           $ref: '#/components/headers/Cache-Control'
         Retry-After:
           $ref: '#/components/headers/Retry-After'
+    RunReplayEpochUnsettled:
+      description: The run's program history cannot be replayed under the current code.
+        run_replay_epoch_unsettled when Orchestra's stored replay-epoch settlement for the run matched none
+        of the candidate deploy epochs (upstream_service orchestra, upstream_code replay_epoch_unsettled;
+        replay_epoch_candidates names the epochs tried when Orchestra sends them). The state is final for
+        the run; nothing was read, outcome is not_accepted, retryable is false, and rereading answers the
+        same. Other 422 codes on listRunEvents are invalid_request and invalid_cursor.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/run_replay_epoch_unsettled
+            title: Unprocessable Entity
+            status: 422
+            detail: No replay epoch the current code knows reproduces this run's stored history, so it
+              cannot be replayed; rereading does not change this.
+            instance: urn:request:example
+            code: run_replay_epoch_unsettled
+            service: synth-backend
+            stage: orchestra_objectives
+            upstream_status: 422
+            upstream_service: orchestra
+            upstream_code: replay_epoch_unsettled
+            cause: replay_epoch_unsettled
+            outcome: not_accepted
+            retryable: false
+            replay_epoch_candidates:
+            - pre_syn6124
+            - syn6124_row1
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/X-Request-Id'
+        Cache-Control:
+          $ref: '#/components/headers/Cache-Control'
     RunReplaySettlementPending:
       description: The run's program history cannot be read yet. run_replay_settlement_pending when
         Orchestra is still settling the run's replay history in the background (upstream_service orchestra,
@@ -13432,10 +13471,13 @@ components:
           - ok
           - unavailable
           - pending
+          - unsettled
           description: Whether objectives is the run's own answer. unavailable means it could not be read;
             pending means Orchestra is still settling the run's replay history (run_replay_settlement_pending)
-            and refused the read before reading, so read the run again after objectives_retry_after_ms. In
-            both cases objectives is empty and the run read still succeeds. Absent on list pages.
+            and refused the read before reading, so read the run again after objectives_retry_after_ms;
+            unsettled means no replay epoch the current code knows reproduces the run's stored history
+            (run_replay_epoch_unsettled), which is final, so rereading does not change it. In every case but
+            ok objectives is empty and the run read still succeeds. Absent on list pages.
         objectives_retry_after_ms:
           type: integer
           minimum: 1
@@ -18139,16 +18181,16 @@ components:
         upstream_service:
           type: string
           enum: [synth_index, agents, openmonitor_broker, orchestra]
-          description: On index_* errors and run_replay_settlement_pending only, the upstream that refused
+          description: On index_* errors, run_replay_settlement_pending and run_replay_epoch_unsettled only, the upstream that refused
             (synth-index retrieval, the Agents Deep execution, the hosted Monitor delivery-review broker behind
             index_monitor_unavailable, or Orchestra settling a run's replay history). Absent when Core decided
             the failure itself.
         upstream_code:
           type: string
           pattern: ^[a-z0-9_.]{1,64}$
-          description: On index_* errors and run_replay_settlement_pending only, the upstream's own error
-            code (for example index_lexical_unavailable beside index_retrieval_unavailable, or
-            replay_epoch_settlement_pending; `unclassified` when the upstream named none). A failed Fast
+          description: On index_* errors, run_replay_settlement_pending and run_replay_epoch_unsettled only,
+            the upstream's own error code (for example index_lexical_unavailable beside
+            index_retrieval_unavailable, replay_epoch_settlement_pending or replay_epoch_unsettled; `unclassified` when the upstream named none). A failed Fast
             search's replay carries the code stored with the failure.
         cause:
           type: string
@@ -18159,7 +18201,8 @@ components:
           - unknown
         retryable:
           type: boolean
-          description: Explicit retry permission for HTTP overload refusals and in-stream errors.
+          description: Explicit retry permission for HTTP overload refusals and in-stream errors, and
+            false on the final run_replay_epoch_unsettled.
             When overload is present, this equals overload.retryable; a mutation requires explicit
             request-intake nonacceptance evidence. Missing or unknown evidence grants no retry.
             Stream retries retain Last-Event-ID checkpoint semantics.
@@ -18169,6 +18212,14 @@ components:
           maximum: 3600000
           description: On run_replay_settlement_pending only, the upstream's retry delay in milliseconds.
             The Retry-After header carries the same delay rounded up to whole seconds.
+        replay_epoch_candidates:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            pattern: ^[a-z0-9_]{1,64}$
+          description: On run_replay_epoch_unsettled only, when Orchestra names them, the replay epochs it
+            tried, none of which reproduces the run's stored history.
         last_event_id:
           type: string
           pattern: ^[0-9]+(\.[1-3])?$

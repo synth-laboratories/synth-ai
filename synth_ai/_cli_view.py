@@ -75,7 +75,7 @@ class SavedOutput(BaseModel):
     path: str
 
 
-def snapshot(value: RunSnapshot) -> str:
+def snapshot(value: RunSnapshot, candidates: Sequence[str] = ()) -> str:
     rows: list[tuple[str, object]] = [
         ("run", value.run_id),
         ("state", value.state),
@@ -93,7 +93,7 @@ def snapshot(value: RunSnapshot) -> str:
             ("expires", value.queue.expires_at),
         ]
     base = facts(rows)
-    obj_block = _status_objectives_block(value)
+    obj_block = _status_objectives_block(value, candidates)
     return f"{base}\n\n{obj_block}" if obj_block is not None else base
 
 

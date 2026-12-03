@@ -1328,6 +1328,7 @@ class RunSnapshotObjectivesRead(StrEnum):
     OK = "ok"
     UNAVAILABLE = "unavailable"
     PENDING = "pending"
+    UNSETTLED = "unsettled"
 
 
 class RunState(StrEnum):
@@ -5618,6 +5619,10 @@ class Problem(WireModel):
     outcome: Annotated[ProblemOutcome, BeforeValidator(enum_value(ProblemOutcome))]
     retryable: bool | None = None
     retry_after_ms: Annotated[int, Field(ge=1, le=3600000)] | None = None
+    replay_epoch_candidates: (
+        Annotated[list[Annotated[str, Field(pattern="^[a-z0-9_]{1,64}$")]], Field(max_length=16)]
+        | None
+    ) = None
     last_event_id: Annotated[str, Field(pattern="^[0-9]+(\\.[1-3])?$")] | None = None
     current_revision: Annotated[int, Field(ge=0)] | None = None
     window: Annotated[ProblemWindow, BeforeValidator(enum_value(ProblemWindow))] | None = None

@@ -23,6 +23,7 @@ from ._generated.models import (
     RunSnapshot,
     RunSnapshotObjectivesRead,
 )
+from ._replay_errors import EPOCH_UNSETTLED_CODE
 from ._retry import SETTLEMENT_PENDING_CODE
 from .objectives import (
     OBJECTIVE_EVENT_KINDS,
@@ -521,6 +522,16 @@ def objectives_read_from_snapshot(
             guidance_coverage=coverage,
             read_source="run_snapshot",
         )
+    if snapshot.objectives_read is RunSnapshotObjectivesRead.UNSETTLED:
+        # Final: no known replay epoch reproduces the run; `objectives` is not its answer.
+        return RunObjectivesRead(
+            run_id=snapshot.run_id,
+            read_status=ObjectivesReadStatus.UNSETTLED,
+            unavailable_reason=EPOCH_UNSETTLED_CODE,
+            objectives=[],
+            guidance_coverage=coverage,
+            read_source="run_snapshot",
+        )
     if snapshot.objectives_read is RunSnapshotObjectivesRead.UNAVAILABLE:
         return RunObjectivesRead(
             run_id=snapshot.run_id,
@@ -607,6 +618,15 @@ def objectives_read_from_payload(
             read_status=ObjectivesReadStatus.PENDING,
             unavailable_reason=SETTLEMENT_PENDING_CODE,
             retry_after_ms=_opt_int(payload.get("objectives_retry_after_ms")),
+            objectives=[],
+            guidance_coverage=coverage,
+            read_source="objectives_endpoint",
+        )
+    if raw_status == "unsettled":
+        return RunObjectivesRead(
+            run_id=_opt_str(payload.get("run_id")) or run_id,
+            read_status=ObjectivesReadStatus.UNSETTLED,
+            unavailable_reason=EPOCH_UNSETTLED_CODE,
             objectives=[],
             guidance_coverage=coverage,
             read_source="objectives_endpoint",

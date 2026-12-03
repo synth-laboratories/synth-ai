@@ -69,6 +69,7 @@ __all__ = [
     "RunNotAcceptingMessagesError",
     "RunObservationError",
     "RunPausedError",
+    "RunReplayEpochUnsettledError",
     "RunReplaySettlementPendingError",
     "ServerError",
     "SpendEntitlementExceededError",
@@ -299,16 +300,6 @@ class RunMessageQueueFullError(ConflictError):
 
 class MessagingUnavailableError(UpstreamUnavailableError):
     """The run has no admitted customer messaging interface."""
-
-
-class RunReplaySettlementPendingError(UpstreamUnavailableError):
-    """503 on objective and event reads: Orchestra is settling the run's replay epoch (retryable)."""
-
-    @property
-    def retry_after_ms(self) -> int | None:
-        """Core's delay: body `retry_after_ms`, else the `Retry-After` header."""
-        seconds = self.retry_after_seconds
-        return self.problem.retry_after_ms or (None if seconds is None else seconds * 1000)
 
 
 class ServerError(SwarmsAPIError):
@@ -586,6 +577,12 @@ class ArtifactoryRevisionConflictError(ConflictError):
     code = "artifactory_revision_conflict"
 
 
+# The replay-epoch refusals live in their own module; it imports the base classes above.
+from ._replay_errors import (  # noqa: E402
+    RunReplayEpochUnsettledError,
+    RunReplaySettlementPendingError,
+)
+
 _BY_STATUS: dict[int, type[SwarmsAPIError]] = {
     400: InvalidRequestError,
     401: UnauthenticatedError,
@@ -617,6 +614,7 @@ _BY_CODE: dict[str, type[SwarmsAPIError]] = {
     "run_message_queue_full": RunMessageQueueFullError,
     "messaging_unavailable": MessagingUnavailableError,
     "run_replay_settlement_pending": RunReplaySettlementPendingError,
+    "run_replay_epoch_unsettled": RunReplayEpochUnsettledError,
     "limits_revision_conflict": LimitsRevisionConflictError,
     "limit_above_ceiling": LimitAboveCeilingError,
     "limit_still_reached": LimitStillReachedError,

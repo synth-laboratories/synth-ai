@@ -108,6 +108,9 @@ def _translate_api_error(error: SwarmsAPIError, run_id: str) -> EventError:
         retry_ms = error.retry_after_seconds * 1000
     if retry_ms is not None:
         data["retry_after_ms"] = retry_ms
+    # run_replay_epoch_unsettled (final): the replay epochs Orchestra tried, when named.
+    if error.problem.replay_epoch_candidates is not None:
+        data["replay_epoch_candidates"] = list(error.problem.replay_epoch_candidates)
     return EventError(
         INTERNAL_ERROR,
         error.problem.detail or "Run events unavailable.",

@@ -137,6 +137,7 @@ The specialized admission classes also inherit their HTTP-status class.
 | `plan_request_cooldown` | `PlanRequestCooldownError` | Wait until the denial cooldown expires before submitting a new plan request. |
 | `api_version_unsupported` | `ApiVersionUnsupportedError` | Check `GET /.well-known/synth-api` and align `synth-ai` with a supported API version. |
 | `run_replay_settlement_pending` | `RunReplaySettlementPendingError` | None at first: objective reads and the event stream retry it automatically. If raised, read again after `retry_after_ms`. |
+| `run_replay_epoch_unsettled` | `RunReplayEpochUnsettledError` | None: final for the run. Rereading answers the same; `replay_epoch_candidates` names the epochs Orchestra tried. |
 
 `run_replay_settlement_pending` (503, `outcome: not_accepted`, `retryable: true`)
 answers `GET /v1/runs/{run_id}/objectives[/{objective_id}]` while Orchestra settles
@@ -165,6 +166,20 @@ objective reads (servers without the objectives route) re-read the run after tha
 within the `RetryPolicy` attempts and deadline, then return the PENDING read; a
 one-objective read raises `RunReplaySettlementPendingError`. `synth status` prints
 `objectives: pending (retry after N ms)`; `--json` carries both fields.
+
+`run_replay_epoch_unsettled` (422, `outcome: not_accepted`, `retryable: false`) answers
+`GET /v1/runs/{run_id}/objectives[/{objective_id}]` and `GET /v1/runs/{run_id}/events`
+(JSON page and in-stream `event: error`) when no replay epoch the current code knows
+reproduces the run's stored history (`upstream_service: orchestra`, `upstream_code:
+replay_epoch_unsettled`). It is final. The SDK raises `RunReplayEpochUnsettledError` (an
+`InvalidRequestError`) at once: the operation retry loop, the objective reads,
+`follow()`, `watch()` and `wait()` never retry it. `replay_epoch_candidates` is a tuple
+of the epochs Orchestra tried, empty when it named none. The run read keeps succeeding
+and says `objectives_read: "unsettled"` (`ObjectivesReadStatus.UNSETTLED`, with empty
+`objectives`); a one-objective read over that snapshot raises the same error without
+candidates. `synth status` prints `objectives: unsettled (replay epoch candidates: …)`,
+reading the candidates from one objectives read, and the CLI prints the same line under
+the refusal. MCP event errors carry `replay_epoch_candidates`.
 
 ## Human Artifactory codes
 

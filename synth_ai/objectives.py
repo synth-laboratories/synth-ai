@@ -67,6 +67,9 @@ class ObjectivesReadStatus(StrEnum):
     # Orchestra is still settling the run's replay history (run_replay_settlement_pending):
     # nothing was read yet; read again after `RunObjectivesRead.retry_after_ms`.
     PENDING = "pending"
+    # No replay epoch the current code knows reproduces the run's stored history
+    # (run_replay_epoch_unsettled). Final: rereading answers the same.
+    UNSETTLED = "unsettled"
 
 
 class GuidanceCoverageState(StrEnum):

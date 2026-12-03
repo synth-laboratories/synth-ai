@@ -101,6 +101,7 @@ from .errors import (
     LaunchValidationError,
     ResponseContractError,
     RunPausedError,
+    RunReplayEpochUnsettledError,
     SwarmsAPIError,
     SynthError,
     TransportFailureError,
@@ -282,7 +283,11 @@ async def execute(
         elif command == "run":
             return await execute_run(swarms, args, out, stdin_piped=_stdin_has_pipe())
         elif command == "status":
-            out.record(await swarms.get(args.run_id), view.snapshot)
+            run = await swarms.get(args.run_id)
+            candidates = (
+                () if args.json else await objectives_view.unsettled_candidates(swarms, run)
+            )
+            out.record(run, lambda value: view.snapshot(value, candidates))
         elif command == "wait":
             final = await swarms.wait(args.run_id, timeout=args.timeout)
             out.record(final, view.snapshot)
@@ -545,6 +550,11 @@ def main(
         fail(error.problem.code, error.problem.detail, as_json, error.problem)
         if not as_json:
             print(upgrade_hint(error), file=sys.stderr, flush=True)
+        return EXIT_SERVER_REFUSAL
+    except RunReplayEpochUnsettledError as error:
+        fail(error.problem.code, error.problem.detail, as_json, error.problem)
+        if not as_json:
+            print(objectives_view.unsettled_line(error.replay_epoch_candidates), file=sys.stderr)
         return EXIT_SERVER_REFUSAL
     except SwarmsAPIError as error:
         if error.retry_after_seconds is None:

@@ -11,6 +11,7 @@ from pydantic import JsonValue, ValidationError
 
 from ._generated.models import ObjectiveAnswer, Problem
 from ._operations import response_problem, retryable_response
+from ._replay_errors import EPOCH_UNSETTLED_CODE
 from ._retry import (
     SETTLEMENT_PENDING_CODE,
     retry_after_ms_value,
@@ -24,6 +25,7 @@ from .errors import (
     ConflictError,
     NotFoundError,
     ResponseContractError,
+    RunReplayEpochUnsettledError,
     RunReplaySettlementPendingError,
     SwarmsAPIError,
     TransportFailureError,
@@ -112,10 +114,28 @@ def _settlement_pending(listed: RunObjectivesRead, operation_id: str) -> SwarmsA
     return error
 
 
+def _epoch_unsettled(operation_id: str) -> RunReplayEpochUnsettledError:
+    """The typed final refusal for a one-objective read whose run read says unsettled.
+
+    The run read names no candidates; only Core's 422 on the objectives routes does.
+    """
+    base = local_problem(
+        EPOCH_UNSETTLED_CODE,
+        operation_id,
+        status=422,
+        detail="No replay epoch the current code knows reproduces this run's stored history",
+    )
+    return RunReplayEpochUnsettledError(
+        Problem.model_validate({**base.model_dump(), "retryable": False})
+    )
+
+
 def _require_read(listed: RunObjectivesRead, operation_id: str) -> None:
-    """Refuse a one-objective lookup over a pending or unavailable objective list."""
+    """Refuse a one-objective lookup over a pending, unsettled or unavailable objective list."""
     if listed.read_status is ObjectivesReadStatus.PENDING:
         raise _settlement_pending(listed, operation_id)
+    if listed.read_status is ObjectivesReadStatus.UNSETTLED:
+        raise _epoch_unsettled(operation_id)
     if listed.read_status is ObjectivesReadStatus.UNAVAILABLE:
         raise SwarmsAPIError(
             local_problem(

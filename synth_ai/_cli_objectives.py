@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ._cli_table import facts, table
+from ._generated.models import RunSnapshotObjectivesRead
+from .errors import RunReplayEpochUnsettledError, SwarmsAPIError
 from .objectives import (
     MetricMeasurementState,
     ObjectiveAnswerExport,
@@ -16,7 +18,10 @@ from .objectives import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from ._generated.models import ObjectiveProgressPayload, RunSnapshot
+    from .swarms import AsyncSwarms
 
 __all__ = [
     "format_metric_cell",
@@ -25,6 +30,8 @@ __all__ = [
     "objective_detail",
     "objectives_list",
     "status_objectives_block",
+    "unsettled_candidates",
+    "unsettled_line",
 ]
 
 
@@ -217,9 +224,38 @@ def objective_answer(value: ObjectiveAnswerExport) -> str:
     return header
 
 
-def status_objectives_block(snapshot: RunSnapshot) -> str | None:
-    """Render a concise objectives table appended to human `synth status` output when relevant."""
+def unsettled_line(candidates: Sequence[str]) -> str:
+    """The final run_replay_epoch_unsettled state, naming the epochs tried when known."""
+    named = f" (replay epoch candidates: {', '.join(candidates)})" if candidates else ""
+    return f"objectives: unsettled{named}"
+
+
+async def unsettled_candidates(swarms: AsyncSwarms, snapshot: RunSnapshot) -> tuple[str, ...]:
+    """Best effort: the replay epochs Core's 422 names for a run read that says unsettled.
+
+    One objectives read, made only when the run read says unsettled. Any other outcome
+    leaves the plain `objectives: unsettled` line; the run read already succeeded.
+    """
+    if snapshot.objectives_read is not RunSnapshotObjectivesRead.UNSETTLED:
+        return ()
+    try:
+        await swarms.list_objectives(snapshot.run_id)
+    except RunReplayEpochUnsettledError as refusal:
+        return refusal.replay_epoch_candidates
+    except SwarmsAPIError:
+        return ()
+    return ()
+
+
+def status_objectives_block(snapshot: RunSnapshot, candidates: Sequence[str] = ()) -> str | None:
+    """Render a concise objectives table appended to human `synth status` output when relevant.
+
+    `candidates` are the replay epochs from Core's 422 run_replay_epoch_unsettled; the run
+    read itself names none.
+    """
     read = objectives_read_from_snapshot(snapshot)
+    if read.read_status is ObjectivesReadStatus.UNSETTLED:
+        return unsettled_line(candidates)
     if read.read_status is ObjectivesReadStatus.PENDING:
         # Orchestra is still settling the run's replay history; empty is not the answer.
         delay = "" if read.retry_after_ms is None else f" (retry after {read.retry_after_ms} ms)"
