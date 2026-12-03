@@ -14,7 +14,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
-from synth_ai._generated.operations import GATED_OPERATIONS
+from synth_ai._generated.operations import OPERATIONS
 
 from ._arguments import optional, required
 
@@ -86,7 +86,7 @@ def _tool(
     return {
         "name": name,
         "description": description,
-        "scope": GATED_OPERATIONS[_SCOPE_OPERATION.get(operation, operation).value]["scope"],
+        "scope": OPERATIONS[_SCOPE_OPERATION.get(operation, operation).value]["scope"],
         "access": "scoped",
         "operationId": operation.value,
         "inputSchema": {

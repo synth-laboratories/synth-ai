@@ -11,6 +11,7 @@ from synth_ai._generated.models import MODELS, UsageKeyBucket
 from synth_ai._generated.operations import OPERATIONS
 from synth_ai._transport import Transport
 from synth_ai.mcp.index_tools import INDEX_TOOLS
+from synth_ai.mcp.server import CONTRACT_TOOLS
 from synth_ai.mcp.tools import TOOLS
 
 ROOT = Path(__file__).parents[1]
@@ -57,15 +58,17 @@ def test_mcp_inventory(contract):
         for op in item.values()
         if isinstance(op, dict) and "x-synth-mcp-name" in op
     }
-    # Exposure-gated Index ops are hand-registered (not in the generated catalog) under the
-    # same contract names; waitIndexSearch is a client-side composite with no contract op.
-    gated = {
+    # The Index ops are implemented, so the generated (hosted) catalog lists them; the
+    # stdio server serves its SDK-backed Index tools under the same contract names instead
+    # of the generated entries. waitIndexSearch is a client-side composite with no contract op.
+    index = {
         tool["operationId"]: tool["name"]
         for tool in INDEX_TOOLS
         if tool["operationId"] != "waitIndexSearch"
     }
-    assert {tool["operationId"]: tool["name"] for tool in TOOLS} | gated == declared
-    assert not gated.keys() & {tool["operationId"] for tool in TOOLS}
+    assert {tool["operationId"]: tool["name"] for tool in TOOLS} == declared
+    assert index.items() <= declared.items()
+    assert not {tool["name"] for tool in INDEX_TOOLS} & {tool["name"] for tool in CONTRACT_TOOLS}
     assert json.loads((ROOT / "contracts/mcp-tools.json").read_text())["tools"] == TOOLS
 
 
@@ -73,7 +76,9 @@ def test_mcp_inventory(contract):
 async def test_every_operation_on_wire(contract, oid):
     op = OPERATIONS[oid]
     source = contract["paths"][op["path"]][op["method"].lower()]
-    code, response = next(
+    # The lowest 2xx is the delivered success: getIndexSearchResult also declares
+    # 202 (review pending), which the SDK surfaces as a retryable refusal.
+    code, response = min(
         (int(code), resolve(contract, response))
         for code, response in source["responses"].items()
         if code.startswith("2")
@@ -109,8 +114,8 @@ def test_generated_mcp_name_scope_and_argument_parity():
     hosted = json.loads((ROOT / "contracts/mcp-tools.json").read_text())
     by_name = {tool["name"]: tool for tool in TOOLS}
     assert (
-        len(by_name) == len(hosted["tools"]) == 115
-    )  # 1.47.0 + sandbox primitives (113) + run services & trial comparisons (2)
+        len(by_name) == len(hosted["tools"]) == 124
+    )  # 1.47.0 + sandbox primitives (113) + run services & trial comparisons (2) + Index (9)
     assert {
         "swarms_run_pause",
         "swarms_run_resume",

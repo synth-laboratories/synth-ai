@@ -3149,6 +3149,320 @@
     },
     {
       "access": "scoped",
+      "description": "Read Index contract version, tariff, limits and policy.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "index_capabilities",
+      "operationId": "getIndexCapabilities",
+      "scope": "index:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Run a keyed ranked-only Fast search.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "description": "Collections restrict inside the caller scope; never a grant.",
+            "properties": {
+              "collections": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "query": {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              "result_count": {
+                "default": 10,
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "index_search",
+      "operationId": "searchIndex",
+      "scope": "index:search"
+    },
+    {
+      "access": "scoped",
+      "description": "Admit an asynchronous Deep search.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "collections": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "limits": {
+                "additionalProperties": false,
+                "properties": {
+                  "deadline_seconds": {
+                    "default": 180,
+                    "maximum": 600,
+                    "minimum": 30,
+                    "type": "integer"
+                  },
+                  "maximum_charge": {
+                    "additionalProperties": false,
+                    "description": "Admitted maximum charge; default 0.50 USD, minimum 0.25 USD (below it 422 index_deep_max_charge_below_minimum), ceiling 5.00 USD.",
+                    "properties": {
+                      "amount": {
+                        "examples": [
+                          "5.00"
+                        ],
+                        "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$",
+                        "type": "string"
+                      },
+                      "currency": {
+                        "const": "USD",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "currency"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              },
+              "query": {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              "result_count": {
+                "default": 10,
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_start",
+      "operationId": "createIndexSearch",
+      "scope": "index:search"
+    },
+    {
+      "access": "scoped",
+      "description": "Read a search observation (lifecycle, result availability, receipt).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "search_id": {
+            "pattern": "^isr_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "search_id"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_get",
+      "operationId": "getIndexSearch",
+      "scope": "index:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Open the caller org's search by a receipt id on any of its operations (same view as getIndexSearch; another org's or a source-read receipt is index_search_not_found).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "receipt_id": {
+            "pattern": "^irc_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt_id"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_get_by_receipt",
+      "operationId": "getIndexSearchByReceipt",
+      "scope": "index:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Open the caller org's search by the X-Request-ID of the request that admitted it (same view as getIndexSearch; 409 index_request_id_ambiguous when that id admitted more than one search).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "pattern": "^[A-Za-z0-9_-]{8,128}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_get_by_request",
+      "operationId": "getIndexSearchByRequest",
+      "scope": "index:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Read the immutable terminal result of a completed search.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "search_id": {
+            "pattern": "^isr_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "search_id"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_result",
+      "operationId": "getIndexSearchResult",
+      "scope": "index:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Request cancellation; returns the authoritative observation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "search_id": {
+            "pattern": "^isr_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "search_id",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_cancel",
+      "operationId": "cancelIndexSearch",
+      "scope": "index:search"
+    },
+    {
+      "access": "scoped",
+      "description": "Read an exact-source byte window (metered).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "contribution_id": {
+                "pattern": "^ctr_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "max_bytes": {
+                "default": 4096,
+                "maximum": 16384,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "revision_id": {
+                "pattern": "^rev_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "start_byte": {
+                "default": 0,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "contribution_id",
+              "revision_id"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "index_contents",
+      "operationId": "readIndexContents",
+      "scope": "index:search"
+    },
+    {
+      "access": "scoped",
       "description": "Export settled usage records.",
       "inputSchema": {
         "additionalProperties": false,

@@ -62,6 +62,15 @@ Generated from the pinned public OpenAPI and hosted catalog.
 | swarms_upload_file | uploadFile | swarms:write |
 | swarms_files_list | listFiles | swarms:read |
 | swarms_file_get | getFile | swarms:read |
+| index_capabilities | getIndexCapabilities | index:read |
+| index_search | searchIndex | index:search |
+| index_search_start | createIndexSearch | index:search |
+| index_search_get | getIndexSearch | index:read |
+| index_search_get_by_receipt | getIndexSearchByReceipt | index:read |
+| index_search_get_by_request | getIndexSearchByRequest | index:read |
+| index_search_result | getIndexSearchResult | index:read |
+| index_search_cancel | cancelIndexSearch | index:search |
+| index_contents | readIndexContents | index:search |
 | account_usage_export_create | createUsageExport | account:read |
 | account_usage_export_get | getUsageExport | account:read |
 | swarms_run_labels_update | updateRunLabels | swarms:write |

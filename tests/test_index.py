@@ -153,8 +153,8 @@ def index(
     return AsyncIndex(transport)
 
 
-def test_only_the_nine_index_operations_are_gated():
-    assert set(GATED_OPERATIONS) == {
+INDEX_OPERATION_IDS = frozenset(
+    {
         "getIndexCapabilities",
         "searchIndex",
         "createIndexSearch",
@@ -165,8 +165,17 @@ def test_only_the_nine_index_operations_are_gated():
         "cancelIndexSearch",
         "readIndexContents",
     }
-    assert not set(GATED_OPERATIONS) & set(OPERATIONS)
-    keyed = {name for name, op in GATED_OPERATIONS.items() if op["idempotency"] == "domain_key"}
+)
+
+
+def test_the_nine_index_operations_are_implemented_not_gated():
+    # Core contract 1.47.0 at the mcp-hosted head: the Index operations are
+    # implemented (hosted /mcp lists them); exposure stays a server-side gate.
+    assert not GATED_OPERATIONS
+    assert set(OPERATIONS) >= INDEX_OPERATION_IDS
+    keyed = {
+        name for name in INDEX_OPERATION_IDS if OPERATIONS[name]["idempotency"] == "domain_key"
+    }
     assert keyed == {"searchIndex", "createIndexSearch", "cancelIndexSearch", "readIndexContents"}
 
 
@@ -492,7 +501,7 @@ def test_failed_search_names_its_upstream():
 
 def test_index_scopes_split_read_from_search():
     assert INDEX_SCOPES == (Scope.INDEX_READ, Scope.INDEX_SEARCH)
-    scopes = {op: GATED_OPERATIONS[op]["scope"] for op in GATED_OPERATIONS}
+    scopes = {op: OPERATIONS[op]["scope"] for op in INDEX_OPERATION_IDS}
     assert {op for op, scope in scopes.items() if scope == "index:read"} == {
         "getIndexCapabilities",
         "getIndexSearch",

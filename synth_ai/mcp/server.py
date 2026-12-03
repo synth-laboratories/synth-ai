@@ -63,7 +63,7 @@ from .tasks import (
     get_task,
     get_task_result,
 )
-from .tools import TOOLS, ToolSchema
+from .tools import TOOLS, ToolDefinition, ToolSchema
 
 __all__ = [
     "UPLOAD_OPERATIONS",
@@ -94,11 +94,19 @@ def _require_mcp_extra() -> None:
         raise _MissingMcpExtraError(_MCP_INSTALL_MESSAGE) from error
 
 
+# The contract also lists the Index operations as hosted /mcp tools. The stdio
+# server keeps its SDK-backed Index tools (typed Index errors, index_search_wait)
+# under the same names, so the generated Index entries are not listed twice.
+CONTRACT_TOOLS: tuple[ToolDefinition, ...] = tuple(
+    tool for tool in TOOLS if find_index_tool(tool["name"]) is None
+)
+
+
 def resolve_and_validate(
     name: str,
     arguments: dict[str, JsonValue],
 ) -> tuple[str, ToolSchema]:
-    tool = next((tool for tool in TOOLS if tool["name"] == name), None)
+    tool = next((tool for tool in CONTRACT_TOOLS if tool["name"] == name), None)
     if tool is None:
         tool = objectives.find_objective_tool(name)
     if tool is None:
@@ -455,7 +463,7 @@ def build_server(client: AsyncSynthClient, *, upload_descriptor: int | None) -> 
                 if t["name"] in TASK_SUPPORTED_TOOLS
                 else None,
             )
-            for t in (*TOOLS, *objectives.OBJECTIVE_TOOLS, *INDEX_TOOLS)
+            for t in (*CONTRACT_TOOLS, *objectives.OBJECTIVE_TOOLS, *INDEX_TOOLS)
         ]
         if upload_descriptor is not None:
             catalog_tools.append(
