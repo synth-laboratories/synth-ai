@@ -3,19 +3,97 @@
 from __future__ import annotations
 
 import asyncio
-import math
 from enum import StrEnum
 from typing import TYPE_CHECKING, ClassVar
 
-if TYPE_CHECKING:
-    from ._stream import StreamCheckpoint
-
-import httpx
 from pydantic import ValidationError
 
 from ._generated.models import File, Problem, ProblemOutcome, RunSnapshot
 from ._limits import UPLOAD_MEDIA_TYPE_MAX_BYTES
-from ._retry import retry_delay
+from ._retry import retry_after_seconds, server_retry_after
+
+if TYPE_CHECKING:
+    import httpx
+
+    from ._stream import StreamCheckpoint
+
+
+__all__ = [
+    "ApiVersionUnsupportedError",
+    "ArtifactoryOriginRequiresHumanCredentialError",
+    "ArtifactoryPayloadError",
+    "ArtifactoryRevisionConflictError",
+    "BillingAdminRequiredError",
+    "BrowserSessionRequiredError",
+    "ClientClosedError",
+    "ConflictError",
+    "ContinueFromInputsUnavailableError",
+    "ContinueFromNotFoundError",
+    "ContinueFromNotTerminalError",
+    "DataIntegrityError",
+    "DirectoryUploadCancelledError",
+    "DirectoryUploadError",
+    "ErrorKind",
+    "ForbiddenError",
+    "InsufficientCreditsError",
+    "InvalidRequestError",
+    "LaunchBudgetBelowActorFloorError",
+    "LaunchChoiceUnaffordableError",
+    "LaunchMenuRevisionStaleError",
+    "LaunchValidationError",
+    "LimitAboveCeilingError",
+    "LimitStillReachedError",
+    "LimitsRevisionConflictError",
+    "MalformedErrorResponseError",
+    "MessageReplyTimeoutError",
+    "MessageReplyUnavailableError",
+    "MessageTooLargeError",
+    "MessagingUnavailableError",
+    "NotFoundError",
+    "OutputContentTooLargeError",
+    "PaginationError",
+    "PaymentRequiredError",
+    "PlanRequestCooldownError",
+    "ProviderPolicyError",
+    "ProviderPresetNotAllowedError",
+    "RateLimitedError",
+    "ResourceAdmissionError",
+    "ResponseContractError",
+    "ResultUnavailableError",
+    "RunBudgetBelowCallBoundError",
+    "RunExpiredError",
+    "RunFailedError",
+    "RunHistoryUnavailableError",
+    "RunMessageQueueFullError",
+    "RunMessageRateLimitedError",
+    "RunNotAcceptingMessagesError",
+    "RunObservationError",
+    "RunPausedError",
+    "RunReplayEpochUnsettledError",
+    "RunReplaySettlementPendingError",
+    "ServerError",
+    "SpendEntitlementExceededError",
+    "SubscriptionChangePaymentFailedError",
+    "SwarmsAPIError",
+    "SynthError",
+    "TransportFailureError",
+    "UnauthenticatedError",
+    "UpgradeRequiredError",
+    "UploadFormatUnsupportedError",
+    "UploadSizeExceededError",
+    "UploadTransferError",
+    "UpstreamUnavailableError",
+    "WaitTimeoutError",
+    "check_upload_format",
+    "local_problem",
+    "output_content_too_large",
+    "raise_for_response",
+    "raise_problem",
+    "retry_after_seconds",
+    "stream_interrupted",
+    "upload_format_unsupported",
+    "upload_size_exceeded",
+]
 
 
 class ErrorKind(StrEnum):
@@ -44,6 +122,12 @@ class ClientClosedError(SynthError, RuntimeError):
 class DataIntegrityError(SynthError, ValueError):
     kind = ErrorKind.INTEGRITY
     code = "content_integrity_failed"
+
+
+class ArtifactoryPayloadError(SynthError, ValueError):
+    """A Human Artifactory payload is the wrong type or does not match its category's schema."""
+
+    code = "artifactory_payload_invalid"
 
 
 class PaginationError(SynthError, ValueError):
@@ -86,6 +170,45 @@ class UnauthenticatedError(SwarmsAPIError):
     pass
 
 
+class ApiKeyInvalidError(UnauthenticatedError):
+    """401 api_key_invalid: an unknown key, or one whose user, org, membership or grant is gone.
+
+    Core discloses nothing further about the key. Configure a valid key.
+    """
+
+
+class ApiKeyRefusedError(UnauthenticatedError):
+    """A 401 for a key Core recognised but no longer accepts (expired or revoked).
+
+    The Problem names the key without its secret: `key_last4`, `credential_name`
+    when the key has one, and `next_action`.
+    """
+
+    @property
+    def key_last4(self) -> str | None:
+        return self.problem.key_last4
+
+    @property
+    def credential_name(self) -> str | None:
+        return self.problem.credential_name
+
+    @property
+    def next_action(self) -> str | None:
+        return self.problem.next_action
+
+
+class ApiKeyExpiredError(ApiKeyRefusedError):
+    """401 api_key_expired: the key passed its expiry (`expired_at`, UTC). Mint a new key."""
+
+    @property
+    def expired_at(self) -> str | None:
+        return self.problem.expired_at
+
+
+class ApiKeyRevokedError(ApiKeyRefusedError):
+    """401 api_key_revoked: the key was revoked or rotated out. Use its replacement."""
+
+
 class PaymentRequiredError(SwarmsAPIError):
     pass
 
@@ -117,8 +240,14 @@ class ContinueFromInputsUnavailableError(ConflictError):
 class LimitsRevisionConflictError(ConflictError):
     @property
     def current_revision(self) -> int | None:
+        if self.problem.current_revision is not None:
+            return self.problem.current_revision
         value = (self.problem.model_extra or {}).get("current_revision")
-        return int(value) if isinstance(value, (int, str)) and str(value).isdigit() else None
+        if type(value) is int and value >= 0:
+            return value
+        if isinstance(value, str) and value.isascii() and value.isdigit():
+            return int(value)
+        return None
 
 
 class LimitAboveCeilingError(InvalidRequestError):
@@ -175,6 +304,10 @@ class MessagingUnavailableError(UpstreamUnavailableError):
 
 class ServerError(SwarmsAPIError):
     pass
+
+
+class ApiVersionUnsupportedError(SwarmsAPIError):
+    """The server refused the requested Synth-API-Version or Synth-API-Major (406)."""
 
 
 class UpgradeRequiredError(SwarmsAPIError):
@@ -385,12 +518,78 @@ class RunHistoryUnavailableError(RunObservationError):
     code = "run_history_unavailable"
 
 
+class RunBudgetBelowCallBoundError(InvalidRequestError):
+    code = "run_budget_below_call_bound"
+
+    @property
+    def minimum_budget_micros(self) -> int | None:
+        return self.problem.minimum_budget_micros
+
+    @property
+    def budget_floor(self) -> object:
+        return self.problem.budget_floor
+
+
+class InsufficientCreditsError(PaymentRequiredError):
+    code = "insufficient_credits"
+
+
+class LaunchChoiceUnaffordableError(PaymentRequiredError):
+    code = "launch_choice_unaffordable"
+
+
+class LaunchMenuRevisionStaleError(ConflictError):
+    code = "launch_menu_revision_stale"
+
+
+class SubscriptionChangePaymentFailedError(PaymentRequiredError):
+    code = "subscription_change_payment_failed"
+
+
+class BillingAdminRequiredError(ForbiddenError):
+    code = "billing_admin_required"
+
+
+class BrowserSessionRequiredError(ForbiddenError):
+    code = "browser_session_required"
+
+
+class PlanRequestCooldownError(RateLimitedError):
+    code = "plan_request_cooldown"
+
+
+class ArtifactoryOriginRequiresHumanCredentialError(ForbiddenError):
+    """origin=human (or revising a human record) needs a Console session or personal API key.
+
+    Automation keys, legacy keys and MCP OAuth grants are refused (403); write the
+    record with origin=agent instead, or sign in as the person who owns it.
+    """
+
+    code = "artifactory_origin_requires_human_credential"
+
+
+class ArtifactoryRevisionConflictError(ConflictError):
+    """expected_revision or expected_supersedes_digest no longer matches (409).
+
+    Another writer revised the record first; read it again and retry on the new revision.
+    """
+
+    code = "artifactory_revision_conflict"
+
+
+# The replay-epoch refusals live in their own module; it imports the base classes above.
+from ._replay_errors import (  # noqa: E402
+    RunReplayEpochUnsettledError,
+    RunReplaySettlementPendingError,
+)
+
 _BY_STATUS: dict[int, type[SwarmsAPIError]] = {
     400: InvalidRequestError,
     401: UnauthenticatedError,
     402: PaymentRequiredError,
     403: ForbiddenError,
     404: NotFoundError,
+    406: ApiVersionUnsupportedError,
     409: ConflictError,
     410: NotFoundError,
     422: InvalidRequestError,
@@ -403,6 +602,9 @@ _BY_STATUS: dict[int, type[SwarmsAPIError]] = {
 
 
 _BY_CODE: dict[str, type[SwarmsAPIError]] = {
+    "api_key_invalid": ApiKeyInvalidError,
+    "api_key_expired": ApiKeyExpiredError,
+    "api_key_revoked": ApiKeyRevokedError,
     "continue_from_not_found": ContinueFromNotFoundError,
     "continue_from_not_terminal": ContinueFromNotTerminalError,
     "continue_from_inputs_unavailable": ContinueFromInputsUnavailableError,
@@ -411,11 +613,25 @@ _BY_CODE: dict[str, type[SwarmsAPIError]] = {
     "run_not_accepting_messages": RunNotAcceptingMessagesError,
     "run_message_queue_full": RunMessageQueueFullError,
     "messaging_unavailable": MessagingUnavailableError,
+    "run_replay_settlement_pending": RunReplaySettlementPendingError,
+    "run_replay_epoch_unsettled": RunReplayEpochUnsettledError,
     "limits_revision_conflict": LimitsRevisionConflictError,
     "limit_above_ceiling": LimitAboveCeilingError,
     "limit_still_reached": LimitStillReachedError,
     "run_expired": RunExpiredError,
     "spend_entitlement_exceeded": SpendEntitlementExceededError,
+    "run_budget_below_call_bound": RunBudgetBelowCallBoundError,
+    "insufficient_credits": InsufficientCreditsError,
+    "budget_exceeded": InsufficientCreditsError,
+    "launch_choice_unaffordable": LaunchChoiceUnaffordableError,
+    "launch_menu_revision_stale": LaunchMenuRevisionStaleError,
+    "subscription_change_payment_failed": SubscriptionChangePaymentFailedError,
+    "billing_admin_required": BillingAdminRequiredError,
+    "browser_session_required": BrowserSessionRequiredError,
+    "plan_request_cooldown": PlanRequestCooldownError,
+    "artifactory_origin_requires_human_credential": ArtifactoryOriginRequiresHumanCredentialError,
+    "artifactory_revision_conflict": ArtifactoryRevisionConflictError,
+    "api_version_unsupported": ApiVersionUnsupportedError,
     "client_upgrade_required": UpgradeRequiredError,
     "upload_format_unsupported": UploadFormatUnsupportedError,
     "upload_size_exceeded": UploadSizeExceededError,
@@ -510,21 +726,14 @@ def raise_for_response(response: httpx.Response) -> None:
             or response.request.headers.get("x-request-id"),
             idempotency_key=response.request.headers.get("idempotency-key"),
         ) from None
+    retry_after = response.headers.get("retry-after")
     raise_problem(
         problem,
         request_id=response.headers.get("x-request-id")
         or response.request.headers.get("x-request-id"),
         idempotency_key=response.request.headers.get("idempotency-key"),
-        retry_after_seconds=retry_after_seconds(response.headers.get("retry-after")),
+        retry_after_seconds=retry_after_seconds(server_retry_after(retry_after, problem)),
     )
-
-
-def retry_after_seconds(value: str | None) -> int | None:
-    """Preserve delta-seconds or an HTTP date without rounding the server delay down."""
-    if value is None:
-        return None
-    delay = retry_delay(value, 0)
-    return math.ceil(delay) if delay is not None else None
 
 
 def raise_problem(

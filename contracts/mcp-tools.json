@@ -140,7 +140,9 @@
                     "swarms:write",
                     "account:write",
                     "account:billing:write",
-                    "account:limits:read"
+                    "account:limits:read",
+                    "index:read",
+                    "index:search"
                   ],
                   "type": "string"
                 },
@@ -219,7 +221,9 @@
                     "swarms:write",
                     "account:write",
                     "account:billing:write",
-                    "account:limits:read"
+                    "account:limits:read",
+                    "index:read",
+                    "index:search"
                   ],
                   "type": "string"
                 },
@@ -313,7 +317,7 @@
     },
     {
       "access": "scoped",
-      "description": "Launch a run. optimizer is Swarms (swarms_v2, the default) unless pinned; Fork-and-Flush (fork_flush) is experimental, never the default, and not served in this release.",
+      "description": "Launch a run. optimizer is Swarms (swarms_v2, the default) unless pinned; Fork-and-Flush (fork_flush) is opt-in and never the default.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -518,7 +522,8 @@
                     "type": "object"
                   },
                   "maximum_tokens": {
-                    "description": "Run token cap. Omitted, derived from the budget.",
+                    "deprecated": true,
+                    "description": "Deprecated. Recorded on the run for backwards compatibility, but Swarms does not enforce a hard token ceiling; bound spend with maximum_charge.",
                     "maximum": 9223372036854775807,
                     "minimum": 1,
                     "type": "integer"
@@ -526,7 +531,7 @@
                   "parallel_workers": {
                     "default": 1,
                     "description": "The planner may run up to this many workers at once (one worker per task). The service default is 1. Out of range is refused at launch with 422 invalid_launch_request, cause limits.parallel_workers. The budget must fund the planner, the reviewer and every parallel worker at once (each parallel worker holds an equal slice of the budget, and never less than one worst-case model call); a smaller maximum_charge is refused at launch with 422 run_budget_below_call_bound, whose Problem states the minimum in micro-USD (minimum_budget_micros). Not accepted with research profiles.",
-                    "maximum": 10,
+                    "maximum": 32,
                     "minimum": 1,
                     "type": "integer"
                   },
@@ -568,8 +573,20 @@
                     "properties": {
                       "params": {
                         "additionalProperties": false,
-                        "description": "Public swarms_v2 controls. Omitted fields keep the server's defaults (max_tasks is the larger of 4 and limits.parallel_workers; max_repairs_per_task is 2). Any field on another topology is refused with optimizer_params_unsupported. Spend, time, token and concurrency limits stay authoritative.",
+                        "description": "Public topology controls. Omitted fields keep the server's defaults (for swarms_v2, max_tasks is the larger of 64 and 4 * limits.parallel_workers + 4, and max_repairs_per_task is 2; for fork_flush, branches is 4, rounds is 3 and exploit_bps is 3000). Any field belonging to another topology is refused with optimizer_params_unsupported. Spend, time, token and concurrency limits stay authoritative.",
                         "properties": {
+                          "branches": {
+                            "description": "Exploratory branches forked per round, 2 to 32. Default 4. Only on a fork_flush pin.",
+                            "maximum": 32,
+                            "minimum": 2,
+                            "type": "integer"
+                          },
+                          "exploit_bps": {
+                            "description": "Per-round budget share reserved for incumbent refinement in basis points, 1000 to 6000. Default 3000. Only on a fork_flush pin.",
+                            "maximum": 6000,
+                            "minimum": 1000,
+                            "type": "integer"
+                          },
                           "max_repairs_per_task": {
                             "description": "Most repair attempts per task after a rejected review, 0 to 32. Default 2. Only on a swarms_v2 pin.",
                             "maximum": 32,
@@ -577,8 +594,14 @@
                             "type": "integer"
                           },
                           "max_tasks": {
-                            "description": "Most tasks the planner's work plan may hold, 1 to 4096. Default max(4, limits.parallel_workers); must be at least limits.parallel_workers. Only on a swarms_v2 pin.",
+                            "description": "Most tasks the planner's work plan may hold, 1 to 4096. The graph counts accepted tasks too. Default max(64, 4 * limits.parallel_workers + 4); must be at least limits.parallel_workers. Only on a swarms_v2 pin.",
                             "maximum": 4096,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "rounds": {
+                            "description": "Exploit-fork-flush rounds, 1 to 64. Default 3. Only on a fork_flush pin.",
+                            "maximum": 64,
                             "minimum": 1,
                             "type": "integer"
                           }
@@ -586,11 +609,8 @@
                         "type": "object"
                       },
                       "topology": {
-                        "description": "swarms_v2 is Swarms, the default. fork_flush is Fork-and-Flush, experimental and never the default; not served in this release.",
-                        "enum": [
-                          "swarms_v2",
-                          "fork_flush"
-                        ],
+                        "description": "swarms_v2 is Swarms, the default. fork_flush is Fork-and-Flush, opt-in and never the default.",
+                        "minLength": 1,
                         "type": "string"
                       },
                       "version": {
@@ -645,21 +665,94 @@
                         },
                         "plugin": {
                           "const": "pool"
+                        }
+                      }
+                    },
+                    {
+                      "not": {
+                        "required": [
+                          "evaluation_templates"
+                        ]
+                      },
+                      "properties": {
+                        "limits": {
+                          "description": "deep_max_charge_micros opts the grant's actors into Index Deep (index_deep_search); absent or 0 is off. When named it is at least the Deep minimum maximum charge, 250000 (0.25 USD, tariff index-tariff-2026-12-02), because a smaller cap admits no Deep search (else 422 index_deep_max_charge_below_minimum, detail dimension, requested_micros, minimum_micros, tariff_id; a role_limits entry below it is refused the same way with role), and at most min(5000000, spend_micros) (else 422 index_deep_charge_exceeds_bound).",
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "index_searches",
+                              "calls",
+                              "deep_max_charge_micros"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "index_searches"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "index"
                         },
                         "selection": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "pool_ids": {
-                              "items": {
-                                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
-                                "type": "string"
-                              },
-                              "maxItems": 8,
-                              "minItems": 1,
-                              "type": "array",
-                              "uniqueItems": true
-                            }
-                          }
+                          "maxProperties": 0
+                        }
+                      }
+                    },
+                    {
+                      "not": {
+                        "required": [
+                          "evaluation_templates"
+                        ]
+                      },
+                      "properties": {
+                        "limits": {
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "boat_machine_seconds",
+                              "sandboxes",
+                              "calls"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "boat_machine_seconds"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "boat"
+                        },
+                        "selection": {
+                          "maxProperties": 0
+                        }
+                      }
+                    },
+                    {
+                      "not": {
+                        "required": [
+                          "evaluation_templates"
+                        ]
+                      },
+                      "properties": {
+                        "limits": {
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "modal_sandbox_seconds",
+                              "sandboxes",
+                              "calls"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "modal_sandbox_seconds"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "modal"
+                        },
+                        "selection": {
+                          "maxProperties": 0
                         }
                       }
                     }
@@ -681,20 +774,28 @@
                         "minimum": 0,
                         "type": "integer"
                       },
-                      "maxProperties": 2,
+                      "maxProperties": 4,
                       "minProperties": 1,
                       "propertyNames": {
                         "enum": [
                           "spend_micros",
                           "rollouts",
-                          "calls"
+                          "index_searches",
+                          "boat_machine_seconds",
+                          "modal_sandbox_seconds",
+                          "sandboxes",
+                          "calls",
+                          "deep_max_charge_micros"
                         ]
                       },
                       "type": "object"
                     },
                     "plugin": {
                       "enum": [
-                        "pool"
+                        "pool",
+                        "index",
+                        "boat",
+                        "modal"
                       ],
                       "type": "string"
                     },
@@ -705,13 +806,18 @@
                           "minimum": 0,
                           "type": "integer"
                         },
-                        "maxProperties": 2,
+                        "maxProperties": 4,
                         "minProperties": 1,
                         "propertyNames": {
                           "enum": [
                             "spend_micros",
                             "rollouts",
-                            "calls"
+                            "index_searches",
+                            "boat_machine_seconds",
+                            "modal_sandbox_seconds",
+                            "sandboxes",
+                            "calls",
+                            "deep_max_charge_micros"
                           ]
                         },
                         "type": "object"
@@ -743,6 +849,19 @@
                       "uniqueItems": true
                     },
                     "selection": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "pool_ids": {
+                          "items": {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                            "type": "string"
+                          },
+                          "maxItems": 8,
+                          "minItems": 1,
+                          "type": "array",
+                          "uniqueItems": true
+                        }
+                      },
                       "type": "object"
                     },
                     "version": {
@@ -912,7 +1031,7 @@
             "type": "object",
             "x-synth-default-profile": "swarms-v2",
             "x-synth-profile-requirements": {
-              "fork-flush": true,
+              "fork-flush": false,
               "swarms-v2": false
             }
           },
@@ -931,6 +1050,736 @@
       "name": "swarms_run_launch",
       "operationId": "createRun",
       "scope": "swarms:run"
+    },
+    {
+      "access": "scoped",
+      "description": "Dry-run admission preflight for a prospective run launch at zero cost.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "continue_from": {
+                "description": "Seed a fresh run (own budget, limits, sandboxes and holds) from a terminal run in this organization. Refused before any run or hold with 404 continue_from_not_found (also for another organization's run), 409 continue_from_not_terminal or 409 continue_from_inputs_unavailable. An admitted continuation records RunLineage, shown on the result and the report; the parent is never resumed.",
+                "examples": [
+                  "run_AAAAAAAAAAAAAAAAAAAAAA"
+                ],
+                "pattern": "^run_[A-Za-z0-9_-]{22}$",
+                "type": "string"
+              },
+              "domicile_requirement": {
+                "description": "Frozen sandbox domicile. Omit for the environment default; production defaults to US only.",
+                "enum": [
+                  "us_only",
+                  "us_or_europe",
+                  "unrestricted"
+                ],
+                "type": "string"
+              },
+              "guidance": {
+                "description": "What the run must address. The planner covers or declines each item. A metric on an item binds every objective derived from it, and the planner cannot change or drop it. Not accepted with research profiles.",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "acceptance": {
+                      "maxLength": 8192,
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "x-synth-max-bytes": 8192,
+                      "x-synth-no-nul": true
+                    },
+                    "evidence": {
+                      "maxLength": 8192,
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "x-synth-max-bytes": 8192,
+                      "x-synth-no-nul": true
+                    },
+                    "id": {
+                      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "question",
+                        "outcome",
+                        "any"
+                      ],
+                      "type": "string"
+                    },
+                    "metric": {
+                      "oneOf": [
+                        {
+                          "additionalProperties": false,
+                          "description": "A target the platform measures from scored rollouts.",
+                          "properties": {
+                            "direction": {
+                              "enum": [
+                                "maximize",
+                                "minimize"
+                              ],
+                              "type": "string"
+                            },
+                            "name": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "type": "string",
+                              "x-synth-max-bytes": 128,
+                              "x-synth-message-text": true
+                            },
+                            "source": {
+                              "enum": [
+                                "rollout_score"
+                              ],
+                              "type": "string"
+                            },
+                            "target": {
+                              "description": "A number, or a decimal string to keep digits a float cannot hold.",
+                              "pattern": "^-?[0-9]{1,18}(\\.[0-9]{1,18})?$",
+                              "type": [
+                                "number",
+                                "string"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "direction",
+                            "target",
+                            "source"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "priority": {
+                      "enum": [
+                        "must",
+                        "should",
+                        "nice"
+                      ],
+                      "type": "string"
+                    },
+                    "text": {
+                      "maxLength": 8192,
+                      "minLength": 1,
+                      "type": "string",
+                      "x-synth-max-bytes": 8192,
+                      "x-synth-message-text": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "text",
+                    "priority"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 32,
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "inputs": {
+                "properties": {
+                  "files": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "digest_sha256": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "type": "string"
+                        },
+                        "file_id": {
+                          "type": "string"
+                        },
+                        "revision_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file_id",
+                        "revision_id",
+                        "digest_sha256"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 10000,
+                    "type": "array"
+                  }
+                },
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "labels": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "launch_menu_revision": {
+                "description": "getLaunchChoices menu_revision the choices were made against. A different current menu is refused 409 launch_menu_revision_stale with current_revision. A replay with the same Idempotency-Key and the same choices returns the accepted run; different choices are refused 422 idempotency_key_reused.",
+                "pattern": "^lcm1_[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "limits": {
+                "additionalProperties": false,
+                "description": "An explicit positive USD budget is required. Task limits are service-owned; worker parallelism defaults to 1 and may be raised with parallel_workers. maximum_charge must fund every actor held at once (the planner and the workers, plus the reviewer with parallel workers), each holding at least one worst-case model call on its routed preset; a smaller maximum_charge is refused at launch with 422 run_budget_below_call_bound, cause limits.maximum_charge, whose Problem states the minimum budget as the integer minimum_budget_micros and its inputs in budget_floor (call bounds, compute holds, actor floor, actor count).",
+                "properties": {
+                  "maximum_charge": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,8})?$",
+                        "type": "string",
+                        "x-synth-budget": true
+                      },
+                      "currency": {
+                        "const": "USD",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "currency"
+                    ],
+                    "type": "object"
+                  },
+                  "maximum_tokens": {
+                    "deprecated": true,
+                    "description": "Deprecated. Recorded on the run for backwards compatibility, but Swarms does not enforce a hard token ceiling; bound spend with maximum_charge.",
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "parallel_workers": {
+                    "default": 1,
+                    "description": "The planner may run up to this many workers at once (one worker per task). The service default is 1. Out of range is refused at launch with 422 invalid_launch_request, cause limits.parallel_workers. The budget must fund the planner, the reviewer and every parallel worker at once (each parallel worker holds an equal slice of the budget, and never less than one worst-case model call); a smaller maximum_charge is refused at launch with 422 run_budget_below_call_bound, whose Problem states the minimum in micro-USD (minimum_budget_micros). Not accepted with research profiles.",
+                    "maximum": 32,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "pause_retention_seconds": {
+                    "default": 86400,
+                    "description": "Retention bound for each pause; expiry ends the run.",
+                    "maximum": 86400,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "wall_time_seconds": {
+                    "description": "Total unpaused seconds since creation, including queued time. Omitted, the profile default applies.",
+                    "maximum": 86400,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "maximum_charge"
+                ],
+                "type": "object"
+              },
+              "message": {
+                "maxLength": 1048576,
+                "minLength": 1,
+                "type": "string",
+                "x-synth-max-bytes": 1048576,
+                "x-synth-message-text": true
+              },
+              "optimizer": {
+                "default": "auto",
+                "oneOf": [
+                  {
+                    "const": "auto",
+                    "type": "string"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "params": {
+                        "additionalProperties": false,
+                        "description": "Public topology controls. Omitted fields keep the server's defaults (for swarms_v2, max_tasks is the larger of 64 and 4 * limits.parallel_workers + 4, and max_repairs_per_task is 2; for fork_flush, branches is 4, rounds is 3 and exploit_bps is 3000). Any field belonging to another topology is refused with optimizer_params_unsupported. Spend, time, token and concurrency limits stay authoritative.",
+                        "properties": {
+                          "branches": {
+                            "description": "Exploratory branches forked per round, 2 to 32. Default 4. Only on a fork_flush pin.",
+                            "maximum": 32,
+                            "minimum": 2,
+                            "type": "integer"
+                          },
+                          "exploit_bps": {
+                            "description": "Per-round budget share reserved for incumbent refinement in basis points, 1000 to 6000. Default 3000. Only on a fork_flush pin.",
+                            "maximum": 6000,
+                            "minimum": 1000,
+                            "type": "integer"
+                          },
+                          "max_repairs_per_task": {
+                            "description": "Most repair attempts per task after a rejected review, 0 to 32. Default 2. Only on a swarms_v2 pin.",
+                            "maximum": 32,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "max_tasks": {
+                            "description": "Most tasks the planner's work plan may hold, 1 to 4096. The graph counts accepted tasks too. Default max(64, 4 * limits.parallel_workers + 4); must be at least limits.parallel_workers. Only on a swarms_v2 pin.",
+                            "maximum": 4096,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "rounds": {
+                            "description": "Exploit-fork-flush rounds, 1 to 64. Default 3. Only on a fork_flush pin.",
+                            "maximum": 64,
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "topology": {
+                        "description": "swarms_v2 is Swarms, the default. fork_flush is Fork-and-Flush, opt-in and never the default.",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "version": {
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "topology",
+                      "version"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "profile": {
+                "description": "Published run profile ID from GET /v1/profiles. Omit for Core's default. No silent substitution of an explicit choice.",
+                "examples": [
+                  "swarms-v2"
+                ],
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "research_task": {
+                "description": "Required by research profiles; names this organization's approved published task. Refused for a general profile.",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                "type": "string"
+              },
+              "resources": {
+                "items": {
+                  "additionalProperties": false,
+                  "if": {
+                    "required": [
+                      "evaluation_templates"
+                    ]
+                  },
+                  "oneOf": [
+                    {
+                      "properties": {
+                        "limits": {
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "rollouts"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "rollouts"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "pool"
+                        }
+                      }
+                    },
+                    {
+                      "not": {
+                        "required": [
+                          "evaluation_templates"
+                        ]
+                      },
+                      "properties": {
+                        "limits": {
+                          "description": "deep_max_charge_micros opts the grant's actors into Index Deep (index_deep_search); absent or 0 is off. When named it is at least the Deep minimum maximum charge, 250000 (0.25 USD, tariff index-tariff-2026-12-02), because a smaller cap admits no Deep search (else 422 index_deep_max_charge_below_minimum, detail dimension, requested_micros, minimum_micros, tariff_id; a role_limits entry below it is refused the same way with role), and at most min(5000000, spend_micros) (else 422 index_deep_charge_exceeds_bound).",
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "index_searches",
+                              "calls",
+                              "deep_max_charge_micros"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "index_searches"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "index"
+                        },
+                        "selection": {
+                          "maxProperties": 0
+                        }
+                      }
+                    },
+                    {
+                      "not": {
+                        "required": [
+                          "evaluation_templates"
+                        ]
+                      },
+                      "properties": {
+                        "limits": {
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "boat_machine_seconds",
+                              "sandboxes",
+                              "calls"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "boat_machine_seconds"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "boat"
+                        },
+                        "selection": {
+                          "maxProperties": 0
+                        }
+                      }
+                    },
+                    {
+                      "not": {
+                        "required": [
+                          "evaluation_templates"
+                        ]
+                      },
+                      "properties": {
+                        "limits": {
+                          "propertyNames": {
+                            "enum": [
+                              "spend_micros",
+                              "modal_sandbox_seconds",
+                              "sandboxes",
+                              "calls"
+                            ]
+                          },
+                          "required": [
+                            "spend_micros",
+                            "modal_sandbox_seconds"
+                          ]
+                        },
+                        "plugin": {
+                          "const": "modal"
+                        },
+                        "selection": {
+                          "maxProperties": 0
+                        }
+                      }
+                    }
+                  ],
+                  "properties": {
+                    "evaluation_templates": {
+                      "items": {
+                        "pattern": "^sha256:[0-9a-f]{64}$",
+                        "type": "string"
+                      },
+                      "maxItems": 8,
+                      "minItems": 1,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "limits": {
+                      "additionalProperties": {
+                        "maximum": 9223372036854775807,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "maxProperties": 4,
+                      "minProperties": 1,
+                      "propertyNames": {
+                        "enum": [
+                          "spend_micros",
+                          "rollouts",
+                          "index_searches",
+                          "boat_machine_seconds",
+                          "modal_sandbox_seconds",
+                          "sandboxes",
+                          "calls",
+                          "deep_max_charge_micros"
+                        ]
+                      },
+                      "type": "object"
+                    },
+                    "plugin": {
+                      "enum": [
+                        "pool",
+                        "index",
+                        "boat",
+                        "modal"
+                      ],
+                      "type": "string"
+                    },
+                    "role_limits": {
+                      "additionalProperties": {
+                        "additionalProperties": {
+                          "maximum": 9223372036854775807,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "maxProperties": 4,
+                        "minProperties": 1,
+                        "propertyNames": {
+                          "enum": [
+                            "spend_micros",
+                            "rollouts",
+                            "index_searches",
+                            "boat_machine_seconds",
+                            "modal_sandbox_seconds",
+                            "sandboxes",
+                            "calls",
+                            "deep_max_charge_micros"
+                          ]
+                        },
+                        "type": "object"
+                      },
+                      "maxProperties": 4,
+                      "propertyNames": {
+                        "enum": [
+                          "planner",
+                          "worker",
+                          "reviewer",
+                          "run_assessor"
+                        ]
+                      },
+                      "type": "object"
+                    },
+                    "roles": {
+                      "items": {
+                        "enum": [
+                          "planner",
+                          "worker",
+                          "reviewer",
+                          "run_assessor"
+                        ],
+                        "type": "string"
+                      },
+                      "maxItems": 4,
+                      "minItems": 1,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "selection": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "pool_ids": {
+                          "items": {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$",
+                            "type": "string"
+                          },
+                          "maxItems": 8,
+                          "minItems": 1,
+                          "type": "array",
+                          "uniqueItems": true
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "version": {
+                      "const": 1,
+                      "default": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "plugin",
+                    "roles",
+                    "limits",
+                    "selection"
+                  ],
+                  "then": {
+                    "properties": {
+                      "selection": {
+                        "maxProperties": 0
+                      }
+                    }
+                  },
+                  "type": "object"
+                },
+                "maxItems": 8,
+                "type": "array"
+              },
+              "role_assignments": {
+                "additionalProperties": {
+                  "additionalProperties": false,
+                  "minProperties": 1,
+                  "properties": {
+                    "inference_profile": {
+                      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+                      "type": "string"
+                    },
+                    "planner_decides": {
+                      "items": {
+                        "enum": [
+                          "inference",
+                          "sandbox"
+                        ],
+                        "type": "string"
+                      },
+                      "maxItems": 2,
+                      "minItems": 1,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "sandbox_option": {
+                      "description": "An option id from the sandbox profile's options. Requires sandbox_profile.",
+                      "pattern": "^sbo1_[0-9a-f]{16}_[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    "sandbox_profile": {
+                      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "description": "Per declared actor (getLaunchChoices roles) inference and sandbox choices. Requires launch_menu_revision. An omitted actor or dimension takes its default; planner_decides leaves it for the planner. Unknown actors, choices outside the menu, excluded choices and choices policy refuses are refused before any hold. Not accepted with research profiles.",
+                "maxProperties": 64,
+                "minProperties": 1,
+                "propertyNames": {
+                  "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                },
+                "type": "object"
+              },
+              "routing": {
+                "additionalProperties": false,
+                "description": "Unordered hard restrictions across every managed inference actor. Provider restrictions include intermediaries and serving hosts. Omission leaves assignment to Synth.",
+                "properties": {
+                  "models": {
+                    "oneOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "only": {
+                            "items": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "maxItems": 64,
+                            "minItems": 1,
+                            "type": "array",
+                            "uniqueItems": true
+                          }
+                        },
+                        "required": [
+                          "only"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "exclude": {
+                            "items": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "maxItems": 64,
+                            "type": "array",
+                            "uniqueItems": true
+                          }
+                        },
+                        "required": [
+                          "exclude"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "providers": {
+                    "oneOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "only": {
+                            "items": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "maxItems": 64,
+                            "minItems": 1,
+                            "type": "array",
+                            "uniqueItems": true
+                          }
+                        },
+                        "required": [
+                          "only"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "exclude": {
+                            "items": {
+                              "maxLength": 128,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "maxItems": 64,
+                            "type": "array",
+                            "uniqueItems": true
+                          }
+                        },
+                        "required": [
+                          "exclude"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "message",
+              "limits"
+            ],
+            "type": "object",
+            "x-synth-default-profile": "swarms-v2",
+            "x-synth-profile-requirements": {
+              "fork-flush": false,
+              "swarms-v2": false
+            }
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_preflight",
+      "operationId": "preflightRun",
+      "scope": "swarms:read"
     },
     {
       "access": "scoped",
@@ -1051,6 +1900,10 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "resource_after": {
+            "pattern": "^sbxr_[0-9a-f]{64}$",
+            "type": "string"
+          },
           "run_id": {
             "examples": [
               "run_AAAAAAAAAAAAAAAAAAAAAA"
@@ -1066,6 +1919,72 @@
       },
       "name": "swarms_run_sandboxes",
       "operationId": "getRunSandboxes",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Private sandbox services published during a run, and their custody, probe, accounting, and absence state.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "resource_after": {
+            "pattern": "^svcr_[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_services_list",
+      "operationId": "listRunServices",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Parent and child trial comparison receipts retained for a run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "resource_after": {
+            "pattern": "^tcr_[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_trial_comparisons_list",
+      "operationId": "listRunTrialComparisons",
       "scope": "swarms:read"
     },
     {
@@ -1501,6 +2420,19 @@
     },
     {
       "access": "public",
+      "description": "Server SemVer, public API contract version, negotiation headers, and client compatibility bounds.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "account_version_get",
+      "operationId": "getVersion",
+      "scope": ""
+    },
+    {
+      "access": "public",
       "description": "The code-constant plan catalog (public) with each plan's live Stripe price state.",
       "inputSchema": {
         "additionalProperties": false,
@@ -1514,7 +2446,7 @@
     },
     {
       "access": "scoped",
-      "description": "Wallet position of the caller's org in integer microcents (1 USD = 10^8).",
+      "description": "Wallet position and funding breakdown (weekly allowance, prepaid credits, holds, headroom) of the caller's org.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -1523,6 +2455,19 @@
       },
       "name": "account_billing_balance",
       "operationId": "getBalance",
+      "scope": "account:billing:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Composite billing overview (balance, subscription, auto-reload, spend alerts, recent statements, and plan catalog) in one request.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "account_billing_overview",
+      "operationId": "getBillingOverview",
       "scope": "account:billing:read"
     },
     {
@@ -1649,11 +2594,7 @@
                 "type": "object"
               },
               "pack_id": {
-                "enum": [
-                  "credits.10",
-                  "credits.25",
-                  "credits.100"
-                ],
+                "minLength": 1,
                 "type": "string"
               },
               "plan_id": {
@@ -1766,10 +2707,7 @@
             "additionalProperties": false,
             "properties": {
               "plan_id": {
-                "enum": [
-                  "standard.monthly",
-                  "max.monthly"
-                ],
+                "minLength": 1,
                 "type": "string"
               }
             },
@@ -2211,6 +3149,321 @@
     },
     {
       "access": "scoped",
+      "description": "Read Index contract version, tariff, limits and policy.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "index_capabilities",
+      "operationId": "getIndexCapabilities",
+      "scope": "index:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Run a keyed ranked-only Fast search.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "description": "Collections restrict inside the caller scope; never a grant.",
+            "properties": {
+              "collections": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "query": {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              "result_count": {
+                "default": 10,
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "index_search",
+      "operationId": "searchIndex",
+      "scope": "index:search"
+    },
+    {
+      "access": "scoped",
+      "description": "Admit an asynchronous Deep search.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "collections": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "limits": {
+                "additionalProperties": false,
+                "properties": {
+                  "deadline_seconds": {
+                    "default": 180,
+                    "description": "Deep deadline; minimum 150 (Agents' 120 s turn runway plus one 30 s dispatch lease; below it 422 index_deep_deadline_below_minimum, outcome not_accepted, before any hold), maximum 600 (above it 422 index_deadline_invalid). Capabilities request_limits.deep_deadline_seconds names the bounds.",
+                    "maximum": 600,
+                    "minimum": 150,
+                    "type": "integer"
+                  },
+                  "maximum_charge": {
+                    "additionalProperties": false,
+                    "description": "Admitted maximum charge; default 0.50 USD, minimum 0.25 USD (below it 422 index_deep_max_charge_below_minimum), ceiling 5.00 USD.",
+                    "properties": {
+                      "amount": {
+                        "examples": [
+                          "5.00"
+                        ],
+                        "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$",
+                        "type": "string"
+                      },
+                      "currency": {
+                        "const": "USD",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "currency"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              },
+              "query": {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              "result_count": {
+                "default": 10,
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_start",
+      "operationId": "createIndexSearch",
+      "scope": "index:search"
+    },
+    {
+      "access": "scoped",
+      "description": "Read a search observation (lifecycle, result availability, receipt).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "search_id": {
+            "pattern": "^isr_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "search_id"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_get",
+      "operationId": "getIndexSearch",
+      "scope": "index:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Open the caller org's search by a receipt id on any of its operations (same view as getIndexSearch; another org's or a source-read receipt is index_search_not_found).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "receipt_id": {
+            "pattern": "^irc_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt_id"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_get_by_receipt",
+      "operationId": "getIndexSearchByReceipt",
+      "scope": "index:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Open the caller org's search by the X-Request-ID of the request that admitted it (same view as getIndexSearch; 409 index_request_id_ambiguous when that id admitted more than one search).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "pattern": "^[A-Za-z0-9_-]{8,128}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_get_by_request",
+      "operationId": "getIndexSearchByRequest",
+      "scope": "index:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Read the immutable terminal result of a completed search.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "search_id": {
+            "pattern": "^isr_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "search_id"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_result",
+      "operationId": "getIndexSearchResult",
+      "scope": "index:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Request cancellation; returns the authoritative observation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "search_id": {
+            "pattern": "^isr_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "search_id",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "index_search_cancel",
+      "operationId": "cancelIndexSearch",
+      "scope": "index:search"
+    },
+    {
+      "access": "scoped",
+      "description": "Read an exact-source byte window (metered).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "asset_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "contribution_id": {
+                "pattern": "^ctr_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "max_bytes": {
+                "default": 4096,
+                "maximum": 16384,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "revision_id": {
+                "pattern": "^rev_[0-9a-f]{32}$",
+                "type": "string"
+              },
+              "start_byte": {
+                "default": 0,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "contribution_id",
+              "revision_id"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "index_contents",
+      "operationId": "readIndexContents",
+      "scope": "index:search"
+    },
+    {
+      "access": "scoped",
       "description": "Export settled usage records.",
       "inputSchema": {
         "additionalProperties": false,
@@ -2483,6 +3736,8 @@
                     "type": "object"
                   },
                   "maximum_tokens": {
+                    "deprecated": true,
+                    "description": "Deprecated. Recorded on the revision for backwards compatibility, but Swarms does not enforce a hard token ceiling; adjust maximum_charge instead.",
                     "maximum": 9007199254740991,
                     "minimum": 1,
                     "type": "integer"
@@ -2570,6 +3825,374 @@
       "name": "swarms_run_tasks",
       "operationId": "listRunTasks",
       "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "List complete revision-aware objectives for a run from the run's retained objective ledger.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_objectives_list",
+      "operationId": "listRunObjectives",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Get one revision-aware objective record, verdict history, and bounded event history.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "objective_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "objective_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_objective_get",
+      "operationId": "getRunObjective",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "List native approval waits and decisions for a run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "expired"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_approvals_list",
+      "operationId": "listRunApprovals",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Create a native approval wait for a run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "action_kind": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9._:-]+$",
+                "type": "string"
+              },
+              "approval_id": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[a-zA-Z0-9._:-]+$",
+                "type": "string"
+              },
+              "expires_at_ms": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "payload": {},
+              "summary": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              "timeout_ms": {
+                "maximum": 86400000,
+                "minimum": 1000,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "approval_id",
+              "action_kind",
+              "summary",
+              "timeout_ms"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_approval_create",
+      "operationId": "createRunApproval",
+      "scope": "swarms:control"
+    },
+    {
+      "access": "scoped",
+      "description": "Approve or reject a pending run approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._:-]+$",
+            "type": "string"
+          },
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "decision": {
+                "enum": [
+                  "approve",
+                  "reject"
+                ],
+                "type": "string"
+              },
+              "expected_revision": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "reason": {
+                "maxLength": 1024,
+                "type": "string"
+              }
+            },
+            "required": [
+              "decision"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "approval_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_approval_decide",
+      "operationId": "decideRunApproval",
+      "scope": "swarms:control"
+    },
+    {
+      "access": "scoped",
+      "description": "List run-scoped actor clarification questions.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "answered",
+              "expired",
+              "cancelled",
+              "revoked"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_questions_list",
+      "operationId": "listRunQuestions",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Reply to an open run clarification question.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "maxLength": 8192,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "question_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._:-]+$",
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "question_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_question_reply",
+      "operationId": "replyRunQuestion",
+      "scope": "swarms:control"
+    },
+    {
+      "access": "scoped",
+      "description": "Cancel an open run clarification question.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "cause": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "cause"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "question_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9._:-]+$",
+            "type": "string"
+          },
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "question_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_question_cancel",
+      "operationId": "cancelRunQuestion",
+      "scope": "swarms:control"
     },
     {
       "access": "scoped",
@@ -2685,6 +4308,2405 @@
       "name": "swarms_run_message",
       "operationId": "getRunMessage",
       "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Create a versioned interactive artifact (revision 1).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content_b64": {
+                      "description": "Standard base64 encoding of the file bytes.",
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "path": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "media_type",
+                    "content_b64"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 62,
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "html",
+                  "react",
+                  "svg",
+                  "mermaid",
+                  "markdown",
+                  "chart"
+                ],
+                "type": "string"
+              },
+              "notebook_id": {
+                "type": "string"
+              },
+              "origin": {
+                "enum": [
+                  "agent",
+                  "human"
+                ],
+                "type": "string"
+              },
+              "run_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "summary": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "notebook_id",
+              "title",
+              "kind",
+              "content",
+              "summary"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifact_create",
+      "operationId": "createArtifact",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Read hosted artifact metadata and revision history.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifact_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifact_get",
+      "operationId": "getArtifact",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Append an immutable revision to an interactive artifact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "type": "string"
+          },
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "author_kind": {
+                "enum": [
+                  "human",
+                  "local_agent",
+                  "swarm_actor"
+                ],
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content_b64": {
+                      "description": "Standard base64 encoding of the file bytes.",
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "path": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "media_type",
+                    "content_b64"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 62,
+                "type": "array"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "content",
+              "summary"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifact_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifact_update",
+      "operationId": "updateArtifact",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Download verified artifact content or a declared bundle asset.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "type": "string"
+          },
+          "asset_path": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "digest_sha256": {
+            "type": "string"
+          },
+          "revision_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifact_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifact_content",
+      "operationId": "getArtifactContent",
+      "result": "McpOutputContent",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Compare two committed revisions of an interactive artifact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "type": "string"
+          },
+          "from_revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "to_revision": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "artifact_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifact_diff",
+      "operationId": "diffArtifact",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Mint an org-scoped or link-scoped share grant for an artifact.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "type": "string"
+          },
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "enum": [
+                  "org",
+                  "link"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "scope"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifact_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifact_share",
+      "operationId": "shareArtifact",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Revoke an artifact share grant.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "type": "string"
+          },
+          "share_id": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifact_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifact_share_revoke",
+      "operationId": "revokeArtifactShare",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "List hosted artifacts in a notebook, newest first, with cursor paging and filters.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "html",
+              "react",
+              "svg",
+              "mermaid",
+              "markdown",
+              "chart"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "notebook_id": {
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "agent",
+              "human"
+            ],
+            "type": "string"
+          },
+          "q": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifacts_list",
+      "operationId": "listNotebookArtifacts",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Create a multi-arm experiment specification inside a notebook.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "arms": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "hypothesis": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "notebook_id": {
+                "type": "string"
+              },
+              "pinned_inputs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "run_id": {
+                "type": "string"
+              },
+              "specification": {
+                "type": "string"
+              },
+              "stopping_criteria": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "run_id",
+              "title",
+              "specification",
+              "arms"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notebook_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_experiment_create",
+      "operationId": "createExperiment",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "List experiments in a notebook, newest first, with cursor paging and filters.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "notebook_id": {
+            "type": "string"
+          },
+          "q": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_experiments_list",
+      "operationId": "listNotebookExperiments",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Read an experiment record by id.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "experiment_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_experiment_get",
+      "operationId": "getExperiment",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Revise an experiment specification, hypothesis, arms, or stopping criteria.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "arms": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              },
+              "hypothesis": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "specification": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stopping_criteria": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "experiment_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_experiment_revise",
+      "operationId": "reviseExperiment",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Initialize or update a notebook research log header.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "notebook_id": {
+                "type": "string"
+              },
+              "summary": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notebook_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_research_log_init",
+      "operationId": "initResearchLog",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Append an entry to a notebook research log.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "artifact_ids": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "author_kind": {
+                "enum": [
+                  "human",
+                  "local_agent",
+                  "swarm_actor"
+                ],
+                "type": "string"
+              },
+              "author_label": {
+                "type": "string"
+              },
+              "category": {
+                "enum": [
+                  "hypothesis",
+                  "attempt",
+                  "observation",
+                  "failure",
+                  "decision",
+                  "correction",
+                  "preference",
+                  "rationale"
+                ],
+                "type": "string"
+              },
+              "correction_of": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "notebook_id": {
+                "type": "string"
+              },
+              "run_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sources": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "digest_sha256": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "record_id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "enum": [
+                        "research",
+                        "artifact",
+                        "run"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "kind",
+                    "record_id",
+                    "revision",
+                    "digest_sha256"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "category",
+              "text"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notebook_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_research_log_append",
+      "operationId": "appendResearchLogEntry",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Search and filter notebook research log entries, oldest first by default or newest first with order=desc, with cursor paging.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "author_kind": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "notebook_id": {
+            "type": "string"
+          },
+          "order": {
+            "default": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          },
+          "q": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_research_log_search",
+      "operationId": "searchResearchLog",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Append a correction linked to an existing research log entry.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "artifact_ids": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "run_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sources": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "digest_sha256": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "record_id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "enum": [
+                        "research",
+                        "artifact",
+                        "run"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "kind",
+                    "record_id",
+                    "revision",
+                    "digest_sha256"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          },
+          "entry_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notebook_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "entry_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_research_log_correct",
+      "operationId": "correctResearchLogEntry",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Export notebook research log entries as markdown or JSON.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "markdown",
+              "json"
+            ],
+            "type": "string"
+          },
+          "notebook_id": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_research_log_export",
+      "operationId": "exportResearchLog",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "List the notebooks in the caller's org, newest activity first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "include": {
+            "enum": [
+              "log"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "swarms_notebooks_list",
+      "operationId": "listNotebooks",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Create a typed Human Artifactory record (preference, hypothesis, or finding) in a notebook.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "description": "Exactly one of preference, hypothesis or finding, matching category. The notebook comes from the path.",
+            "properties": {
+              "author_kind": {
+                "enum": [
+                  "human",
+                  "local_agent",
+                  "swarm_actor"
+                ],
+                "type": "string"
+              },
+              "category": {
+                "enum": [
+                  "preference",
+                  "hypothesis",
+                  "finding"
+                ],
+                "type": "string"
+              },
+              "finding": {
+                "additionalProperties": false,
+                "description": "synth.decision.finding.v1. A dead end records an obstruction that later runs should avoid.",
+                "properties": {
+                  "dead_end": {
+                    "type": "boolean"
+                  },
+                  "obstruction_code": {
+                    "type": "string"
+                  },
+                  "schema_version": {
+                    "const": "synth.decision.finding.v1",
+                    "type": "string"
+                  },
+                  "sources": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "digest_sha256": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "record_id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "kind",
+                        "record_id",
+                        "revision",
+                        "digest_sha256"
+                      ],
+                      "type": "object"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "summary": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "summary",
+                  "dead_end",
+                  "sources"
+                ],
+                "type": "object"
+              },
+              "hypothesis": {
+                "additionalProperties": false,
+                "description": "synth.decision.hypothesis.v1.",
+                "properties": {
+                  "depends_on": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "digest_sha256": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "record_id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "kind",
+                        "record_id",
+                        "revision",
+                        "digest_sha256"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "expected_effect": {
+                    "type": "string"
+                  },
+                  "rationale": {
+                    "type": "string"
+                  },
+                  "schema_version": {
+                    "const": "synth.decision.hypothesis.v1",
+                    "type": "string"
+                  },
+                  "statement": {
+                    "type": "string"
+                  },
+                  "target_lever_ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "target_sensor_ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "statement"
+                ],
+                "type": "object"
+              },
+              "origin": {
+                "default": "agent",
+                "enum": [
+                  "human",
+                  "agent"
+                ],
+                "type": "string"
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "preference": {
+                "description": "synth.decision.preference.v1. preference_id, revision, artifactory_ref, author_kind and pinned are bound by the server.",
+                "properties": {
+                  "aggregation_mode": {
+                    "enum": [
+                      "weighted_sum",
+                      "constrained_argmax",
+                      "lexicographic"
+                    ],
+                    "type": "string"
+                  },
+                  "artifactory_ref": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "digest_sha256": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "record_id": {
+                        "type": "string"
+                      },
+                      "revision": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "kind",
+                      "record_id",
+                      "revision",
+                      "digest_sha256"
+                    ],
+                    "type": "object"
+                  },
+                  "author_kind": {
+                    "type": "string"
+                  },
+                  "budgets": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "gpu_spend_cap_micros": {
+                        "type": "integer"
+                      },
+                      "hard_spend_cap_micros": {
+                        "type": "integer"
+                      },
+                      "hard_wall_clock_ms": {
+                        "type": "integer"
+                      },
+                      "max_concurrent_interventions": {
+                        "type": "integer"
+                      },
+                      "per_intervention_cap_micros": {
+                        "type": "integer"
+                      },
+                      "soft_spend_warn_micros": {
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "hard_constraints": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "comparator": {
+                          "type": "string"
+                        },
+                        "constraint_id": {
+                          "type": "string"
+                        },
+                        "missing_policy": {
+                          "type": "string"
+                        },
+                        "sensor_id": {
+                          "type": "string"
+                        },
+                        "threshold": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "constraint_id",
+                        "sensor_id",
+                        "comparator",
+                        "threshold",
+                        "missing_policy"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "objectives": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "direction": {
+                          "enum": [
+                            "maximize",
+                            "minimize"
+                          ],
+                          "type": "string"
+                        },
+                        "priority_rank": {
+                          "type": "integer"
+                        },
+                        "scale_normalization": {
+                          "type": "number"
+                        },
+                        "sensor_id": {
+                          "type": "string"
+                        },
+                        "weight": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "sensor_id",
+                        "direction",
+                        "weight",
+                        "scale_normalization",
+                        "priority_rank"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "preference_id": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "risk_tolerance": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "allow_unverified_gpu_escalation": {
+                        "type": "boolean"
+                      },
+                      "commit_confidence": {
+                        "type": "number"
+                      },
+                      "cvar_alpha": {
+                        "type": "number"
+                      },
+                      "max_infeasibility_prob": {
+                        "type": "number"
+                      },
+                      "min_commit_delta": {
+                        "type": "number"
+                      },
+                      "risk_aversion_lambda": {
+                        "type": "number"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "schema_version": {
+                    "const": "synth.decision.preference.v1",
+                    "type": "string"
+                  },
+                  "supersedes_digest": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "aggregation_mode",
+                  "objectives",
+                  "hard_constraints",
+                  "risk_tolerance",
+                  "budgets"
+                ],
+                "type": "object"
+              },
+              "run_id": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "category"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notebook_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifactory_record_create",
+      "operationId": "createArtifactoryRecord",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "List Human Artifactory records in a notebook.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "preference",
+              "hypothesis",
+              "finding"
+            ],
+            "type": "string"
+          },
+          "notebook_id": {
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "human",
+              "agent"
+            ],
+            "type": "string"
+          },
+          "pinned": {
+            "enum": [
+              "true"
+            ],
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifactory_records_list",
+      "operationId": "listArtifactoryRecords",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Resolve the preference that governs a notebook (or run); human-pinned preferences take precedence.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "notebook_id": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notebook_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifactory_preference_resolve",
+      "operationId": "resolveEffectivePreference",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Read a Human Artifactory record with its revisions.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifactory_record_get",
+      "operationId": "getArtifactoryRecord",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Append a revision to a Human Artifactory record (also how pinning changes).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "description": "Appends revision r+1. expected_revision or expected_supersedes_digest fence concurrent writers (409 artifactory_revision_conflict).",
+            "properties": {
+              "author_kind": {
+                "enum": [
+                  "human",
+                  "local_agent",
+                  "swarm_actor"
+                ],
+                "type": "string"
+              },
+              "expected_revision": {
+                "type": "integer"
+              },
+              "expected_supersedes_digest": {
+                "type": "string"
+              },
+              "finding": {
+                "additionalProperties": false,
+                "description": "synth.decision.finding.v1. A dead end records an obstruction that later runs should avoid.",
+                "properties": {
+                  "dead_end": {
+                    "type": "boolean"
+                  },
+                  "obstruction_code": {
+                    "type": "string"
+                  },
+                  "schema_version": {
+                    "const": "synth.decision.finding.v1",
+                    "type": "string"
+                  },
+                  "sources": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "digest_sha256": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "record_id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "kind",
+                        "record_id",
+                        "revision",
+                        "digest_sha256"
+                      ],
+                      "type": "object"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "summary": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "summary",
+                  "dead_end",
+                  "sources"
+                ],
+                "type": "object"
+              },
+              "hypothesis": {
+                "additionalProperties": false,
+                "description": "synth.decision.hypothesis.v1.",
+                "properties": {
+                  "depends_on": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "digest_sha256": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "record_id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "kind",
+                        "record_id",
+                        "revision",
+                        "digest_sha256"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "expected_effect": {
+                    "type": "string"
+                  },
+                  "rationale": {
+                    "type": "string"
+                  },
+                  "schema_version": {
+                    "const": "synth.decision.hypothesis.v1",
+                    "type": "string"
+                  },
+                  "statement": {
+                    "type": "string"
+                  },
+                  "target_lever_ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "target_sensor_ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "statement"
+                ],
+                "type": "object"
+              },
+              "pinned": {
+                "type": "boolean"
+              },
+              "preference": {
+                "description": "synth.decision.preference.v1. preference_id, revision, artifactory_ref, author_kind and pinned are bound by the server.",
+                "properties": {
+                  "aggregation_mode": {
+                    "enum": [
+                      "weighted_sum",
+                      "constrained_argmax",
+                      "lexicographic"
+                    ],
+                    "type": "string"
+                  },
+                  "artifactory_ref": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "digest_sha256": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "record_id": {
+                        "type": "string"
+                      },
+                      "revision": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "kind",
+                      "record_id",
+                      "revision",
+                      "digest_sha256"
+                    ],
+                    "type": "object"
+                  },
+                  "author_kind": {
+                    "type": "string"
+                  },
+                  "budgets": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "gpu_spend_cap_micros": {
+                        "type": "integer"
+                      },
+                      "hard_spend_cap_micros": {
+                        "type": "integer"
+                      },
+                      "hard_wall_clock_ms": {
+                        "type": "integer"
+                      },
+                      "max_concurrent_interventions": {
+                        "type": "integer"
+                      },
+                      "per_intervention_cap_micros": {
+                        "type": "integer"
+                      },
+                      "soft_spend_warn_micros": {
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "hard_constraints": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "comparator": {
+                          "type": "string"
+                        },
+                        "constraint_id": {
+                          "type": "string"
+                        },
+                        "missing_policy": {
+                          "type": "string"
+                        },
+                        "sensor_id": {
+                          "type": "string"
+                        },
+                        "threshold": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "constraint_id",
+                        "sensor_id",
+                        "comparator",
+                        "threshold",
+                        "missing_policy"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "objectives": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "direction": {
+                          "enum": [
+                            "maximize",
+                            "minimize"
+                          ],
+                          "type": "string"
+                        },
+                        "priority_rank": {
+                          "type": "integer"
+                        },
+                        "scale_normalization": {
+                          "type": "number"
+                        },
+                        "sensor_id": {
+                          "type": "string"
+                        },
+                        "weight": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "sensor_id",
+                        "direction",
+                        "weight",
+                        "scale_normalization",
+                        "priority_rank"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  },
+                  "preference_id": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "risk_tolerance": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "allow_unverified_gpu_escalation": {
+                        "type": "boolean"
+                      },
+                      "commit_confidence": {
+                        "type": "number"
+                      },
+                      "cvar_alpha": {
+                        "type": "number"
+                      },
+                      "max_infeasibility_prob": {
+                        "type": "number"
+                      },
+                      "min_commit_delta": {
+                        "type": "number"
+                      },
+                      "risk_aversion_lambda": {
+                        "type": "number"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "schema_version": {
+                    "const": "synth.decision.preference.v1",
+                    "type": "string"
+                  },
+                  "supersedes_digest": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "aggregation_mode",
+                  "objectives",
+                  "hard_constraints",
+                  "risk_tolerance",
+                  "budgets"
+                ],
+                "type": "object"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "record_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifactory_record_revise",
+      "operationId": "reviseArtifactoryRecord",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Unified per-run review surface combining pacing, experiments, research log, and hosted artifacts.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "examples": [
+              "run_AAAAAAAAAAAAAAAAAAAAAA"
+            ],
+            "pattern": "^run_[A-Za-z0-9_-]{22}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_run_review",
+      "operationId": "getRunReview",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Store a purpose-typed, envelope-encrypted credential without returning secret material.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "allowed_hosts": {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 32,
+                "type": "array"
+              },
+              "allowed_repo_prefix": {
+                "maxLength": 256,
+                "type": "string"
+              },
+              "auth_scheme": {
+                "enum": [
+                  "oci_basic",
+                  "aws_ecr_iam",
+                  "aws_ecr_oidc",
+                  "gcp_artifact_sa",
+                  "s3_static",
+                  "s3_oidc",
+                  "gcs_hmac",
+                  "env_map",
+                  "http_headers"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "operation_id": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "purpose": {
+                "enum": [
+                  "registry_pull",
+                  "bucket_mount",
+                  "sandbox_env",
+                  "outbound_header"
+                ],
+                "type": "string"
+              },
+              "secret_payload": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "name",
+              "purpose",
+              "auth_scheme",
+              "secret_payload"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_registry_credential_create",
+      "operationId": "createRegistryCredential",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "List active encrypted credentials for the caller's organization without secret material.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "purpose": {
+            "enum": [
+              "registry_pull",
+              "bucket_mount",
+              "sandbox_env",
+              "outbound_header"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "swarms_registry_credentials_list",
+      "operationId": "listRegistryCredentials",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Revoke an organization credential so it can no longer be resolved or bound.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "credential_id": {
+            "pattern": "^sec_[a-z0-9]{20,48}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "credential_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_registry_credential_revoke",
+      "operationId": "revokeRegistryCredential",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Register an immutable external registry image or queue a private layered image build.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "base_image_digest": {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "base_image_ref": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "build_args": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "definition_kind": {
+                "enum": [
+                  "layers",
+                  "dockerfile_artifact",
+                  "registry_ref"
+                ],
+                "type": "string"
+              },
+              "dockerfile_path": {
+                "maxLength": 256,
+                "type": "string"
+              },
+              "expected_digest": {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "image_ref": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "layers": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "artifact_id": {
+                      "type": "string"
+                    },
+                    "commands": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "kind": {
+                      "enum": [
+                        "apt_install",
+                        "pip_install",
+                        "uv_install",
+                        "add_bundle",
+                        "run_commands",
+                        "env"
+                      ],
+                      "type": "string"
+                    },
+                    "manifest_digest": {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    "mount_path": {
+                      "type": "string"
+                    },
+                    "packages": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "publication_id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "revision_id": {
+                      "type": "string"
+                    },
+                    "vars": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "name": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "operation_id": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "platform": {
+                "enum": [
+                  "linux/amd64",
+                  "linux/arm64"
+                ],
+                "type": "string"
+              },
+              "registry_credential_id": {
+                "pattern": "^sec_[a-z0-9]{20,48}$",
+                "type": "string"
+              },
+              "require_immutable_pin": {
+                "type": "boolean"
+              },
+              "source_manifest_digest": {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "source_publication_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "spec_digest": {
+                "pattern": "^sha256:[0-9a-f]{64}$",
+                "type": "string"
+              },
+              "visibility": {
+                "enum": [
+                  "private"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "definition_kind"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_image_create",
+      "operationId": "createSandboxImage",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "List private sandbox images owned by the caller's organization.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "building",
+              "ready",
+              "failed",
+              "deleted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "swarms_images_list",
+      "operationId": "listSandboxImages",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Read one private sandbox image owned by the caller's organization.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "image_id": {
+            "pattern": "^img_[a-z0-9]{20,48}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_image_get",
+      "operationId": "getSandboxImage",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Soft-delete a private sandbox image when no running sandbox references it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "image_id": {
+            "pattern": "^img_[a-z0-9]{20,48}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_image_delete",
+      "operationId": "deleteSandboxImage",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Create a tenant-isolated persistent or external BYO-bucket volume.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "authorized_writers": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "bucket_credential_id": {
+                "pattern": "^sec_[a-z0-9]{20,48}$",
+                "type": "string"
+              },
+              "bucket_endpoint_url": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "bucket_key_prefix": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "bucket_name": {
+                "maxLength": 255,
+                "type": "string"
+              },
+              "expires_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "persistent",
+                  "bundle_cache",
+                  "byo_bucket"
+                ],
+                "type": "string"
+              },
+              "lifecycle_class": {
+                "enum": [
+                  "preparation",
+                  "sandbox",
+                  "retained_artifact"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "oidc_auth_role_arn": {
+                "maxLength": 256,
+                "type": "string"
+              },
+              "operation_id": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "quota_bytes": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "run_id": {
+                "examples": [
+                  "run_AAAAAAAAAAAAAAAAAAAAAA"
+                ],
+                "pattern": "^run_[A-Za-z0-9_-]{22}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_volume_create",
+      "operationId": "createSandboxVolume",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "List active sandbox volumes owned by the caller's organization.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "persistent",
+              "bundle_cache",
+              "byo_bucket"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "swarms_volumes_list",
+      "operationId": "listSandboxVolumes",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Read one sandbox volume owned by the caller's organization.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "volume_id": {
+            "pattern": "^vol_[a-z0-9]{20,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "volume_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_volume_get",
+      "operationId": "getSandboxVolume",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Soft-delete a volume when not mounted by any running sandbox. Retained snapshots survive.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "volume_id": {
+            "pattern": "^vol_[a-z0-9]{20,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "volume_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_volume_delete",
+      "operationId": "deleteSandboxVolume",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
+      "description": "Snapshot a volume into an immutable retained publication receipt.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "expected_revision": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content_b64": {
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "maxLength": 512,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "content_b64"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "name": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "operation_id": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "require_digest": {
+                "type": "boolean"
+              },
+              "share_scope": {
+                "enum": [
+                  "org",
+                  "link"
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "volume_id": {
+            "pattern": "^vol_[a-z0-9]{20,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "volume_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_volume_snapshot_create",
+      "operationId": "createSandboxVolumeSnapshot",
+      "scope": "swarms:write"
     }
   ]
 }

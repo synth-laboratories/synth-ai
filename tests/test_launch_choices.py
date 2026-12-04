@@ -7,11 +7,13 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from synth_ai import AsyncSynthClient
+from synth_ai import AsyncSynthClient, role_assignments_from_choices
 from synth_ai._cli_view import allocation, launch_choices
 from synth_ai._generated.models import LaunchChoices, RoleAssignment, RunAllocation
 from synth_ai.cli import parse_role_assignments
+from synth_ai.errors import LaunchValidationError
 from synth_ai.mcp.tools import TOOLS
+from synth_ai.swarms import role_assignments_from_choices as swarms_role_assignments_from_choices
 
 REVISION = "lcm1_" + "a" * 64
 OPTION = "sbo1_0123456789abcdef_" + "b" * 64
@@ -59,15 +61,13 @@ async def test_launch_choices_sends_the_prospective_launch_and_reads_the_menu(co
     assert choices.menu_revision in rendered and "planner decides" in rendered
 
 
-def test_launch_choices_stay_strict(contract):
+def test_launch_choices_strip_unknown_server_fields(contract):
     raw = example(contract, "/v1/launch-choices")
     raw["inference_profiles"][0]["provider"] = "openai"
-    with pytest.raises(ValidationError):
-        LaunchChoices.model_validate(raw)
-    raw = example(contract, "/v1/launch-choices")
     raw["supplier"] = "x"
-    with pytest.raises(ValidationError):
-        LaunchChoices.model_validate(raw)
+    parsed = LaunchChoices.model_validate(raw)
+    assert "supplier" not in parsed.model_dump()
+    assert "provider" not in parsed.inference_profiles[0].model_dump()
 
 
 async def test_launch_sends_role_assignments_with_the_menu_revision(contract):
@@ -169,8 +169,94 @@ async def test_allocation_reads_per_actor_placement_and_charge(contract):
     assert read.actors and read.actors[0].launch.inference.source.value in {"explicit", "default"}
     assert raw["run_id"] in allocation(read)
     raw["actors"][0]["provider"] = "modal"
-    with pytest.raises(ValidationError):
-        RunAllocation.model_validate(raw)
+    stripped = RunAllocation.model_validate(raw)
+    assert "provider" not in stripped.actors[0].model_dump()
+
+
+async def test_allocation_reads_runtime_inference_assignments(contract):
+    raw = example(contract, "/v1/runs/{run_id}/allocation")
+    raw["runtime_inference"] = {"state": "observed", "sequence": 17}
+    raw["actors"][0]["inference_assignment"] = {
+        "state": "locked",
+        "revision": 3,
+        "profile_id": "luna-high",
+        "profile_digest": "sha256:" + "a" * 64,
+        "model": "example-model",
+        "effort": "high",
+    }
+
+    def handle(request):
+        assert request.url.path.endswith("/allocation")
+        return httpx.Response(200, json=raw)
+
+    result = await call(handle, lambda api: api.swarms.allocation(raw["run_id"]))
+    assert result.runtime_inference is not None
+    assert result.runtime_inference.state.value == "observed"
+    assert result.runtime_inference.sequence == 17
+    assignment = result.actors[0].inference_assignment
+    assert assignment is not None
+    assert assignment.state.value == "locked"
+    assert assignment.revision == 3
+    assert assignment.profile_id == "luna-high"
+    assert assignment.profile_digest == "sha256:" + "a" * 64
+
+    raw["actors"][0]["inference_assignment"]["provider"] = "unexpected"
+    stripped = RunAllocation.model_validate(raw)
+    assert stripped.actors[0].inference_assignment is not None
+    assert "provider" not in stripped.actors[0].inference_assignment.model_dump()
+
+
+async def test_allocation_v2_negotiates_capability_and_parses_full_payload(contract):
+    raw = example(contract, "/v1/runs/{run_id}/allocation")
+    raw["runtime_inference"] = {"state": "observed", "sequence": 42}
+    raw["usage_authority"] = "settled"
+    raw["usage_coverage"] = "known"
+    raw["settled_as_of"] = "2026-12-01T12:00:00Z"
+    raw["actors"][0]["inference_assignment"] = {
+        "state": "locked",
+        "revision": 2,
+        "profile_id": "luna-high",
+        "profile_digest": "sha256:" + "b" * 64,
+        "model": "gpt-6-luna",
+        "effort": "high",
+    }
+    raw["actors"][0]["usage_authority"] = "settled"
+    raw["actors"][0]["usage_coverage"] = "known"
+    raw["actors"][0]["settled_as_of"] = "2026-12-01T12:00:00Z"
+    raw["actors"][0]["usage_interval"] = {
+        "first_observed_at": "2026-12-01T11:55:00Z",
+        "last_observed_at": "2026-12-01T11:59:30Z",
+        "model_time_ms": 12450,
+        "token_scope": "input_includes_cached_output_includes_reasoning",
+    }
+    seen_headers: list[str] = []
+
+    def handle(request):
+        seen_headers.append(request.headers["X-Synth-Client"])
+        return httpx.Response(200, json=raw)
+
+    result = await call(handle, lambda api: api.swarms.allocation(raw["run_id"]))
+    assert len(seen_headers) == 1
+    assert "capabilities=allocation-v2" in seen_headers[0]
+    assert result.runtime_inference is not None
+    assert result.runtime_inference.state.value == "observed"
+    assert result.runtime_inference.sequence == 42
+    assert result.usage_authority is not None and result.usage_authority.value == "settled"
+    assert result.usage_coverage is not None and result.usage_coverage.value == "known"
+    assert result.settled_as_of == "2026-12-01T12:00:00Z"
+    actor = result.actors[0]
+    assert actor.inference_assignment is not None
+    assert actor.inference_assignment.profile_id == "luna-high"
+    assert actor.usage_authority is not None and actor.usage_authority.value == "settled"
+    assert actor.usage_coverage is not None and actor.usage_coverage.value == "known"
+    assert actor.settled_as_of == "2026-12-01T12:00:00Z"
+    assert actor.usage_interval is not None
+    assert actor.usage_interval.first_observed_at == "2026-12-01T11:55:00Z"
+    assert actor.usage_interval.last_observed_at == "2026-12-01T11:59:30Z"
+    assert actor.usage_interval.model_time_ms == 12450
+    assert (
+        actor.usage_interval.token_scope.value == "input_includes_cached_output_includes_reasoning"
+    )
 
 
 def test_mcp_exposes_choices_allocation_and_launch_fields():
@@ -180,3 +266,144 @@ def test_mcp_exposes_choices_allocation_and_launch_fields():
     launch = next(t for t in TOOLS if t["operationId"] == "createRun")
     text = json.dumps(launch)
     assert "role_assignments" in text and "launch_menu_revision" in text
+
+
+def test_launch_choices_view_renders_sandbox_options_and_gpu_specs(contract):
+    raw = example(contract, "/v1/launch-choices")
+    raw["sandbox_profiles"].append(
+        {
+            "profile_id": "gpu-h100-us",
+            "size_id": "1x-h100",
+            "domicile": "us",
+            "gpu_kind": "H100",
+            "gpu_count": 2,
+            "cpu_millis": 8000,
+            "memory_bytes": 32 * (1 << 30),
+            "disk_bytes": 100 * (1 << 30),
+            "hourly_price": {"amount": "4.50", "currency": "USD"},
+            "option_required": True,
+            "options": [
+                {
+                    "option_id": OPTION,
+                    "hourly_price": {"amount": "4.50", "currency": "USD"},
+                }
+            ],
+        }
+    )
+    choices = LaunchChoices.model_validate(raw)
+    rendered = launch_choices(choices)
+    assert "GPU" in rendered
+    assert "2x H100" in rendered
+    assert "OPTION" in rendered
+    assert OPTION in rendered
+    assert "4.50 USD" in rendered
+
+
+@pytest.mark.parametrize("bad_budget", ["not-a-number", "0", "-5", "NaN", "Infinity", 10])
+async def test_launch_choices_rejects_invalid_budget_without_leaking_decimal_error(bad_budget):
+    def handle(_):
+        pytest.fail("request sent")
+
+    with pytest.raises(LaunchValidationError) as caught:
+        await call(handle, lambda api: api.swarms.launch_choices(budget=bad_budget))
+    assert isinstance(caught.value, ValueError)
+
+
+def test_role_assignments_from_choices_helper(contract):
+    assert role_assignments_from_choices is swarms_role_assignments_from_choices
+    option_two = "sbo1_fedcba9876543210_" + "c" * 64
+    raw = example(contract, "/v1/launch-choices")
+    raw["sandbox_profiles"].extend(
+        [
+            {
+                "profile_id": "gpu-single-opt",
+                "size_id": "1x-h100",
+                "domicile": "us",
+                "gpu_kind": "H100",
+                "gpu_count": 1,
+                "cpu_millis": 8000,
+                "memory_bytes": 32 * (1 << 30),
+                "disk_bytes": 100 * (1 << 30),
+                "hourly_price": {"amount": "3.00", "currency": "USD"},
+                "option_required": True,
+                "options": [
+                    {"option_id": OPTION, "hourly_price": {"amount": "3.00", "currency": "USD"}}
+                ],
+            },
+            {
+                "profile_id": "gpu-multi-opt",
+                "size_id": "2x-h100",
+                "domicile": "us",
+                "gpu_kind": "H100",
+                "gpu_count": 2,
+                "cpu_millis": 16000,
+                "memory_bytes": 64 * (1 << 30),
+                "disk_bytes": 200 * (1 << 30),
+                "hourly_price": {"amount": "6.00", "currency": "USD"},
+                "option_required": True,
+                "options": [
+                    {"option_id": OPTION, "hourly_price": {"amount": "6.00", "currency": "USD"}},
+                    {
+                        "option_id": option_two,
+                        "hourly_price": {"amount": "6.50", "currency": "USD"},
+                    },
+                ],
+            },
+        ]
+    )
+    choices = LaunchChoices.model_validate(raw)
+
+    # Auto-selects the unique required sandbox_option and targets specified roles.
+    assigned = role_assignments_from_choices(
+        choices,
+        sandbox_profile="gpu-single-opt",
+        inference_profile="luna-low",
+        roles=["worker"],
+    )
+    assert assigned == {
+        "worker": RoleAssignment(
+            inference_profile="luna-low",
+            sandbox_profile="gpu-single-opt",
+            sandbox_option=OPTION,
+        )
+    }
+
+    # Infers sandbox_profile from unique sandbox_option across all roles by default.
+    inferred = role_assignments_from_choices(choices, sandbox_option=option_two)
+    assert set(inferred) == {r.actor_id for r in choices.roles}
+    assert inferred["worker"] == RoleAssignment(
+        sandbox_profile="gpu-multi-opt",
+        sandbox_option=option_two,
+    )
+
+    # Ambiguous multi-option sandbox_profile requires explicit sandbox_option.
+    with pytest.raises(ValueError, match="requires sandbox_option"):
+        role_assignments_from_choices(choices, sandbox_profile="gpu-multi-opt")
+
+    # Unknown role, inference profile, sandbox profile, or empty selection raise ValueError.
+    with pytest.raises(ValueError, match="unknown role"):
+        role_assignments_from_choices(choices, inference_profile="luna-low", roles=["bogus"])
+    with pytest.raises(ValueError, match="unknown inference_profile"):
+        role_assignments_from_choices(choices, inference_profile="no-such-model")
+    with pytest.raises(ValueError, match="unknown sandbox_profile"):
+        role_assignments_from_choices(choices, sandbox_profile="no-such-box")
+    with pytest.raises(ValueError, match="at least one"):
+        role_assignments_from_choices(choices)
+
+
+async def test_launch_validation_error_includes_field_path_and_reason():
+    def handle(_):
+        pytest.fail("request sent")
+
+    with pytest.raises(LaunchValidationError) as caught:
+        await call(
+            handle,
+            lambda api: api.swarms.launch(
+                "task",
+                budget="5",
+                launch_menu_revision="bad-revision",
+            ),
+        )
+    detail = caught.value.problem.detail
+    assert "launch_menu_revision" in detail
+    assert "pattern" in detail or "match" in detail

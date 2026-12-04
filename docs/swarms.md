@@ -7,9 +7,9 @@ its iter_events and follow methods are async iterators.
 Every launch requires `budget`, a positive decimal USD string or `Decimal`,
 for example `budget="0.10"`. It must be exactly representable in millionths of a
 dollar. Floats and implicit budgets are rejected. Optional `wall_time_seconds`
-bounds the run, from 1 to 3600 (one hour; Core refuses a larger value with 422
+bounds the run, from 1 to 86400 (24 hours; Core refuses a larger value with 422
 `invalid_launch_request`, cause `limits.wall_time_seconds`); omit it to use Core's policy.
-Optional `parallel_workers`, from 1 to 10 (default 1), lets the planner run up to
+Optional `parallel_workers`, from 1 to 32 (default 1), lets the planner run up to
 that many workers at once, one per task. The budget must fund the planner, the
 reviewer and every parallel worker at once; a smaller budget is refused with 422
 `launch_budget_below_actor_floor` (`LaunchBudgetBelowActorFloorError`, whose detail
@@ -112,14 +112,15 @@ and exact actor profile digests; catalog updates never relabel historical runs.
 
 | Public name | Machine ID | Treatment |
 | --- | --- | --- |
-| Swarms | `swarms_v2` | Default. The only topology served in this release. |
-| Fork-and-Flush | `fork_flush` | Experimental. Opt-in only, never the default; not served yet, so a pin is refused with `optimizer_topology_unavailable`. |
+| Swarms v2 | `swarms_v2` | Default. Profile `swarms-v2`. |
+| Fork & Flush | `fork_flush` | Experimental. Opt-in only, never the default. Profile `fork-flush` is a general profile (family `swarms.fork_flush_public`, no `research_task`), published on local, staging and production. |
 
-`optimizer="auto"` (or omitting it) lets Core resolve the default, Swarms.
+`optimizer="auto"` (or omitting it) lets Core resolve the default, Swarms v2.
 `client.swarms.families()`, `synth families`, the MCP catalog and the Console
 read the same catalog. `synth_ai.topology_name(entry)` and `synth families`
-print the public name with its treatment, for example `Swarms (default)` and
-`Fork-and-Flush (experimental, unavailable)`. An experimental topology is never
+print the public name with its treatment, for example `Swarms v2 (default)` and
+`Fork & Flush (experimental)`; `unavailable` is added when the catalog reports
+the topology as not served. An experimental topology is never
 shown as the default, whatever the catalog's `auto` flag says.
 
 ### Swarms controls
@@ -190,9 +191,9 @@ print(run.routing)
 
 Lists are unordered hard constraints. Empty `only`, duplicates and unknown
 catalog choices are invalid; `exclude=[]` has no effect. Every intermediary and
-inference host must be allowed, so an OpenRouter route through Azure needs both
-names in `only`. `routing_catalog()` lists the current supported routes. Today
-those are direct OpenAI and OpenRouter through Azure, serving `gpt-6-luna`.
+inference host along a route must be allowed in `only`. Call
+`routing_catalog()` or `launch_choices()` to inspect the routes and models
+currently served for your organization.
 Infeasible choices return `routing_constraints_unsatisfiable` before funding.
 Readback retains the normalized request, policy/catalog revisions and the actual
 model, participants and profile digest for every actor, including workers.
@@ -298,3 +299,59 @@ select another local path. Success returns the ordered file records and batch ke
 partial failure or cancellation returns an MCP error containing completed files,
 the current file name and both retry keys. Hosted MCP and stdio without the grant
 retain the generated public catalog with no local filesystem authority.
+
+## Objectives and structured guidance
+
+Attach open-ended questions (`kind="question"`, OEQ) and empirical outcomes
+(`kind="outcome"`, DEO) with optional platform-measured metrics via `guidance`
+in the SDK or `--guidance PATH` in the CLI.
+
+`guidance.json`:
+
+```json
+[
+  {
+    "id": "q-failure-modes",
+    "kind": "question",
+    "priority": "must",
+    "text": "Which failure modes dominate the baseline policy?",
+    "evidence": "Cite exact trace IDs and failure counts."
+  },
+  {
+    "id": "m-heldout-score",
+    "kind": "outcome",
+    "priority": "must",
+    "text": "Reach at least 0.75 held-out rollout score.",
+    "metric": {
+      "name": "heldout_score",
+      "direction": "maximize",
+      "target": "0.75",
+      "source": "rollout_score"
+    }
+  }
+]
+```
+
+Launch with `--guidance` and inspect objective progress and exported answers:
+
+```sh
+synth run "Analyze baseline failures and beat 0.75 held-out score" \
+  --budget 5.00 --guidance ./guidance.json --profile swarms-v2
+synth objectives RUN_ID
+synth objectives RUN_ID q-failure-modes --answer
+synth objectives RUN_ID --json
+```
+
+In Python (`SynthClient` or `AsyncSynthClient`), read typed objective records,
+metric measurements (preserving `None`/unsampled/unavailable distinct from `0.0`),
+guidance coverage, verdicts, revision history, and answer exports:
+
+```python
+read = client.swarms.list_objectives(run.run_id)
+detail = client.swarms.get_objective(run.run_id, "m-heldout-score")
+answer = client.swarms.get_objective_answer(run.run_id, "q-failure-modes")
+```
+
+The stdio MCP server (`synth-ai-mcp`) exposes `swarms_run_objectives_list`,
+`swarms_run_objective_get`, and `swarms_run_objective_answer` over the same
+typed client methods.

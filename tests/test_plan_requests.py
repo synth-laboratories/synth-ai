@@ -9,6 +9,7 @@ import logging
 
 import httpx
 import pytest
+from pydantic import JsonValue
 from test_cli import api, example, invoke  # noqa: F401  (api is the CLI fixture)
 
 from synth_ai import AsyncSynthClient, RetryPolicy, SynthClient, cli
@@ -17,6 +18,7 @@ from synth_ai.diagnostics import OperationDiagnostic
 from synth_ai.errors import (
     ConflictError,
     InvalidRequestError,
+    PlanRequestCooldownError,
     RateLimitedError,
     SwarmsAPIError,
     local_problem,
@@ -29,7 +31,13 @@ REQUEST_ID = "00000000-0000-4000-8000-000000000054"
 COOLDOWN_SECONDS = 1209600  # Core's 14-day denial cooldown.
 REFUSALS = [
     ("requestSpecialFree", "plan_request_pending_exists", 409, ConflictError, None),
-    ("requestSpecialFree", "plan_request_cooldown", 429, RateLimitedError, COOLDOWN_SECONDS),
+    (
+        "requestSpecialFree",
+        "plan_request_cooldown",
+        429,
+        PlanRequestCooldownError,
+        COOLDOWN_SECONDS,
+    ),
     ("requestSpecialFree", "plan_request_not_needed", 409, ConflictError, None),
     ("requestSpecialFree", "plan_request_too_large", 422, InvalidRequestError, None),
     ("withdrawPlanRequest", "plan_request_not_pending", 409, ConflictError, None),
@@ -171,20 +179,22 @@ async def test_local_validation_refuses_without_echoing_input_or_calling(contrac
 
 def test_sync_client_delegates_plan_requests(contract):
     core = FakeCore(contract, refusal=("plan_request_cooldown", 429, COOLDOWN_SECONDS))
-    with SynthClient(
-        "fixture",
-        base_url="https://example.test",
-        http_client=httpx.AsyncClient(transport=httpx.MockTransport(core)),
-    ) as client:
-        with pytest.raises(RateLimitedError) as caught:
-            client.account.request_special_free(use_case=SENTINEL)
+    with (
+        SynthClient(
+            "fixture",
+            base_url="https://example.test",
+            http_client=httpx.AsyncClient(transport=httpx.MockTransport(core)),
+        ) as client,
+        pytest.raises(RateLimitedError) as caught,
+    ):
+        client.account.request_special_free(use_case=SENTINEL)
     assert caught.value.retry_after_seconds == COOLDOWN_SECONDS and len(core.requests) == 1
 
 
 async def test_mcp_dispatch_reaches_plan_requests_through_the_sdk(contract):
     core = FakeCore(contract)
     async with client_for(core) as client:
-        body = {"use_case": SENTINEL, "links": [LINK]}
+        body: dict[str, JsonValue] = {"use_case": SENTINEL, "links": [LINK]}
         created = await dispatch(client, "requestSpecialFree", {"body": body})
         listed = await dispatch(client, "listPlanRequests", {})
         withdrawn = await dispatch(client, "withdrawPlanRequest", {"request_id": REQUEST_ID})

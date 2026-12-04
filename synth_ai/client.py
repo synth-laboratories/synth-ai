@@ -2,16 +2,36 @@
 
 from __future__ import annotations
 
-from types import TracebackType
-
-import httpx
+from typing import TYPE_CHECKING
 
 from ._blocking import Runner
-from ._sync import AccountClient, BillingClient, SwarmsClient
-from ._transport import RetryPolicy
+from ._sync import (
+    AccountClient,
+    ArtifactoryClient,
+    ArtifactsClient,
+    BillingClient,
+    ExperimentsClient,
+    ImagesClient,
+    IndexClient,
+    NotebooksClient,
+    RegistryCredentialsClient,
+    ResearchLogsClient,
+    SwarmsClient,
+    VolumesClient,
+)
 from .aclient import AsyncSynthClient
-from .diagnostics import DiagnosticHook
-from .environments import Environment
+
+if TYPE_CHECKING:
+    from types import TracebackType
+
+    import httpx
+
+    from ._generated.models import ApiVersionInfo
+    from ._transport import RetryPolicy
+    from .diagnostics import DiagnosticHook
+    from .environments import Environment
+
+__all__ = ["SynthClient"]
 
 
 class SynthClient:
@@ -48,6 +68,21 @@ class SynthClient:
         self.swarms = SwarmsClient(self._runner, self._async.swarms)
         self.account = AccountClient(self._runner, self._async.account)
         self.billing = BillingClient(self._runner, self._async.billing)
+        self.artifacts = ArtifactsClient(self._runner, self._async.artifacts)
+        self.experiments = ExperimentsClient(self._runner, self._async.experiments)
+        self.research_logs = ResearchLogsClient(self._runner, self._async.research_logs)
+        self.notebooks = NotebooksClient(self._runner, self._async.notebooks)
+        self.artifactory = ArtifactoryClient(self._runner, self._async.artifactory)
+        self.index = IndexClient(self._runner, self._async.index)
+        self.registry_credentials = RegistryCredentialsClient(
+            self._runner, self._async.registry_credentials
+        )
+        self.images = ImagesClient(self._runner, self._async.images)
+        self.volumes = VolumesClient(self._runner, self._async.volumes)
+
+    def version(self) -> ApiVersionInfo:
+        """Return the server's SemVer, public API contract version, and compatibility bounds."""
+        return self._runner.call(self._async.version())
 
     def close(self) -> None:
         """Close the client transport and owned network resources."""

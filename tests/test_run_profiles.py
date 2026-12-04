@@ -18,14 +18,14 @@ def test_old_selection_fields_are_removed_from_public_request(field):
 
 @pytest.mark.parametrize("options", [{"timeout": 0}, {"poll_interval": 0}, {"until": "unknown"}])
 async def test_invalid_wait_options_never_launch(options):
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(lambda request: pytest.fail("launch sent"))
-    ) as http:
-        async with AsyncSynthClient(
-            "fixture", base_url="https://example.test", http_client=http
-        ) as api:
-            with pytest.raises(ValueError):
-                await api.swarms.run("task", budget="1", **options)
+    async with (
+        httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda request: pytest.fail("launch sent"))
+        ) as http,
+        AsyncSynthClient("fixture", base_url="https://example.test", http_client=http) as api,
+    ):
+        with pytest.raises(ValueError):
+            await api.swarms.run("task", budget="1", **options)
 
 
 async def test_named_profile_and_research_task_reach_launch(contract):
@@ -44,12 +44,14 @@ async def test_named_profile_and_research_task_reach_launch(contract):
         ) as api:
             await api.swarms.launch("task", budget="1")
             await api.swarms.launch("task", budget="1", profile="swarms-v2")
+            await api.swarms.launch("task", budget="1", profile="fork-flush")
             await api.swarms.launch(
-                "task", budget="1", profile="fork-flush", research_task="published-task"
+                "task", budget="1", profile="research-custom", research_task="published-task"
             )
     assert "profile" not in calls[0]
     assert calls[1]["profile"] == "swarms-v2"
-    assert calls[2]["research_task"] == "published-task"
+    assert calls[2]["profile"] == "fork-flush"
+    assert calls[3]["research_task"] == "published-task"
     assert all(
         "program" not in call and "method" not in call and "profile_overrides" not in call
         for call in calls
@@ -66,6 +68,7 @@ async def test_profile_discovery_preserves_unavailability_reasons():
                 "name": "Swarms v2",
                 "description": "General",
                 "requires_research_task": False,
+                "supports_guidance": True,
                 "default": True,
                 "available": True,
             },
@@ -75,6 +78,7 @@ async def test_profile_discovery_preserves_unavailability_reasons():
                 "name": "Fork & Flush",
                 "description": "Research",
                 "requires_research_task": True,
+                "supports_guidance": False,
                 "default": False,
                 "available": False,
                 "unavailable_reason": "research_method_revoked",
@@ -115,6 +119,7 @@ async def test_future_profile_requirements_come_from_discovery(contract):
                             "name": "Research",
                             "description": "Future",
                             "requires_research_task": True,
+                            "supports_guidance": False,
                             "default": False,
                             "available": True,
                         }

@@ -100,3 +100,29 @@ def test_account_limit_preserves_override_authority():
     assert row.override is not None
     assert str(row.override.override_id) == "00000000-0000-0000-0000-000000000001"
     assert row.override.reason == "design_partner"
+
+
+def test_limit_row_ignores_additive_server_fields_while_requests_forbid_typos():
+    import pytest
+    from pydantic import ValidationError
+
+    from synth_ai._generated.models import LaunchRequest, LimitRow
+
+    row = LimitRow.model_validate(
+        {
+            "resource": "swarm_run",
+            "metric": "concurrency",
+            "window": "instant",
+            "cap": 25,
+            "current": 11,
+            "reset_at": None,
+            "source": "plan",
+            "future_field": 123,
+        }
+    )
+    assert row.resource == "swarm_run"
+    assert row.cap == 25
+    assert "future_field" not in row.model_dump()
+
+    with pytest.raises(ValidationError):
+        LaunchRequest.model_validate({"message": "hello", "future_typo": 123})

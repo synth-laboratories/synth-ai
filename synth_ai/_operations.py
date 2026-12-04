@@ -1,11 +1,13 @@
 """Execute generated operations under one identity, payload snapshot and deadline."""
 
+from __future__ import annotations
+
 import asyncio
 import hashlib
 import json
 import time
-from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -13,15 +15,17 @@ import httpx
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from ._generated.models import MODELS, Problem
-from ._generated.operations import OPERATIONS
+from ._generated.operations import GATED_OPERATIONS, OPERATIONS
+from ._pending import PENDING_STATUS, raise_pending
 from ._retry import (
     ADMISSION_RETRY_BUDGET_SECONDS,
-    RetryPolicy,
     admission_pending,
     admission_wait,
+    server_retry_after,
 )
+from ._validation import require_non_empty, validate_idempotency_key
+from ._warnings import observe_version_warnings
 from .diagnostics import (
-    DiagnosticHook,
     DiagnosticPhase,
     OperationDiagnostic,
     RetrySuppressed,
@@ -34,6 +38,12 @@ from .errors import (
     local_problem,
     raise_for_response,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable, Mapping
+
+    from ._retry import RetryPolicy
+    from .diagnostics import DiagnosticHook
 
 
 def ambiguous_response(response: httpx.Response) -> bool:
@@ -115,7 +125,7 @@ class OperationExecutor:
         body: BaseModel | Mapping[str, JsonValue] | None = None,
         idempotency_key: str | None = None,
     ) -> OperationResult:
-        started = time.monotonic()
+        started = self.clock()
         progress = _Progress()
         try:
             result = await self._invoke(
@@ -151,16 +161,16 @@ class OperationExecutor:
             operation,
             phase,
             progress.attempts,
-            max(0.0, time.monotonic() - started),
+            max(0.0, self.clock() - started),
             correlation(progress.request_id),
             correlation(progress.idempotency_key),
             retry_suppressed,
         )
         try:
             self.diagnostic_hook(event)
-        except Exception:
+        except Exception:  # noqa: BLE001
             # A diagnostic sink is observational; it cannot change an operation.
-            pass
+            return
 
     async def _invoke(
         self,
@@ -173,15 +183,19 @@ class OperationExecutor:
         progress: _Progress,
         started: float,
     ) -> OperationResult:
-        op = OPERATIONS[operation_id]
+        op = OPERATIONS.get(operation_id) or GATED_OPERATIONS[operation_id]
         route = op["path"]
         if set(path or {}) != set(op["path_params"]):
             raise ValueError("path parameters do not match operation")
         for name, value in (path or {}).items():
-            route = route.replace("{" + name + "}", quote(value, safe=""))
+            validated = require_non_empty(f"path parameter {name!r}", value)
+            route = route.replace("{" + name + "}", quote(validated, safe=""))
         params = {k: v for k, v in (query or {}).items() if v is not None}
         if set(params) - set(op["query_params"]):
             raise ValueError("query parameters do not match operation")
+        # Index domain keys are 1..255 bytes (`IndexIdempotencyKey`); the others 1..128.
+        byte_limit = 255 if op["idempotency"] == "domain_key" else 128
+        validated_key = validate_idempotency_key(idempotency_key, max_bytes=byte_limit)
         payload = (
             body.model_dump(mode="json", exclude_unset=True)
             if isinstance(body, BaseModel)
@@ -197,13 +211,15 @@ class OperationExecutor:
         # change request semantics between retries under the same identity.
         content = None if payload is None else json.dumps(payload, allow_nan=False).encode("utf-8")
         headers = self.headers(op["auth"])
-        if op["idempotency"] in {"durable_key", "owner_key", "mq_owner_key"}:
-            headers["Idempotency-Key"] = idempotency_key or str(uuid4())
+        if op["idempotency"] in {"durable_key", "owner_key", "mq_owner_key", "domain_key"}:
+            headers["Idempotency-Key"] = (
+                validated_key if validated_key is not None else str(uuid4())
+            )
         if content is not None:
             headers["Content-Type"] = "application/json"
         progress.request_id = headers["X-Request-Id"]
         progress.idempotency_key = headers.get("Idempotency-Key")
-        deadline = time.monotonic() + self.retry_policy.deadline_seconds
+        deadline = self.clock() + self.retry_policy.deadline_seconds
         response: httpx.Response | None = None
         admission_started = self.clock()
         admission_retries = 0
@@ -211,7 +227,7 @@ class OperationExecutor:
         while attempt < self.retry_policy.attempts:
             progress.attempts = attempt + admission_retries + 1
             try:
-                remaining = deadline - time.monotonic()
+                remaining = deadline - self.clock()
                 async with asyncio.timeout(max(0, remaining)):
                     response = await self.client.request(
                         op["method"],
@@ -247,7 +263,7 @@ class OperationExecutor:
                 self._emit(operation_id, DiagnosticPhase.RETRY, progress, started)
                 await self.sleep(wait)
                 admission_retries += 1
-                deadline = time.monotonic() + self.retry_policy.deadline_seconds
+                deadline = self.clock() + self.retry_policy.deadline_seconds
                 continue
             if (
                 response.status_code not in {429, 503}
@@ -257,9 +273,11 @@ class OperationExecutor:
                 or (op["method"] not in {"GET", "HEAD"} and ambiguous_response(response))
             ):
                 break
-            retry_after = response.headers.get("Retry-After")
+            retry_after = server_retry_after(
+                response.headers.get("Retry-After"), response_problem(response)
+            )
             delay = self.retry_policy.delay(retry_after, attempt)
-            remaining = deadline - time.monotonic()
+            remaining = deadline - self.clock()
             if delay is None or delay >= remaining:
                 # The caller sees only the last refusal; say why no further attempt was sent.
                 self._emit(
@@ -282,6 +300,7 @@ class OperationExecutor:
             await asyncio.sleep(delay)
             attempt += 1
         assert response is not None  # RetryPolicy guarantees at least one attempt.
+        observe_version_warnings(response, operation_id)
         try:
             raise_for_response(response)
         except UpstreamUnavailableError as error:
@@ -289,6 +308,9 @@ class OperationExecutor:
                 error.attempts = progress.attempts
                 error.elapsed_seconds = max(0.0, self.clock() - admission_started)
             raise
+        if response.status_code == PENDING_STATUS and op["pending_model"] is not None:
+            # A declared 202 "not yet" reply is a typed refusal, never the 200 model.
+            raise_pending(operation_id, op["pending_model"], response, headers["X-Request-Id"])
         replayed = response.headers.get("Idempotent-Replayed") == "true"
         if op["binary"]:
             return OperationResult(response.content, replayed)

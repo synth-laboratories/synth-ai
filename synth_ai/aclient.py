@@ -2,17 +2,28 @@
 
 from __future__ import annotations
 
-from types import TracebackType
+from typing import TYPE_CHECKING
 
-import httpx
-
+from ._generated.models import ApiVersionInfo
 from ._transport import RetryPolicy, Transport
 from .account import AsyncAccount
+from .artifactory import AsyncArtifactory, AsyncNotebooks
 from .auth import credentials
 from .billing import AsyncBilling
-from .diagnostics import DiagnosticHook
 from .environments import Environment, resolve_base_url
+from .index import AsyncIndex
+from .research import AsyncArtifacts, AsyncExperiments, AsyncResearchLogs
+from .sandbox_primitives import AsyncImages, AsyncRegistryCredentials, AsyncVolumes
 from .swarms import AsyncSwarms
+
+if TYPE_CHECKING:
+    from types import TracebackType
+
+    import httpx
+
+    from .diagnostics import DiagnosticHook
+
+__all__ = ["AsyncSynthClient"]
 
 
 class AsyncSynthClient:
@@ -48,6 +59,19 @@ class AsyncSynthClient:
         self.swarms = AsyncSwarms(self._transport)
         self.account = AsyncAccount(self._transport)
         self.billing = AsyncBilling(self._transport)
+        self.artifacts = AsyncArtifacts(self._transport)
+        self.experiments = AsyncExperiments(self._transport)
+        self.research_logs = AsyncResearchLogs(self._transport)
+        self.notebooks = AsyncNotebooks(self._transport)
+        self.artifactory = AsyncArtifactory(self._transport)
+        self.index = AsyncIndex(self._transport)
+        self.registry_credentials = AsyncRegistryCredentials(self._transport)
+        self.images = AsyncImages(self._transport)
+        self.volumes = AsyncVolumes(self._transport)
+
+    async def version(self) -> ApiVersionInfo:
+        """Return the server's SemVer, public API contract version, and compatibility bounds."""
+        return await self._transport.request("getVersion", ApiVersionInfo)
 
     async def close(self) -> None:
         """Close the client transport and owned network resources."""

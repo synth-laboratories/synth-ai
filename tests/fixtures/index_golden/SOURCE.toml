@@ -1,0 +1,2 @@
+source = "synth-backend core/internal/public/indexsearch/testdata/golden"
+commit = "1aafaa0990e94d542256f340e5e10742d4448473"

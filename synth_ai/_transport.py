@@ -5,17 +5,8 @@ from __future__ import annotations
 import asyncio
 import math
 import time
-from collections.abc import (
-    AsyncGenerator,
-    AsyncIterable,
-    AsyncIterator,
-    Awaitable,
-    Callable,
-    Mapping,
-)
 from contextlib import aclosing, asynccontextmanager
-from pathlib import Path
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -25,16 +16,17 @@ from pydantic import BaseModel, JsonValue, RootModel, ValidationError
 from ._event_stream import decode_events, validate_stream_response
 from ._file_source import FileIO
 from ._generated.models import RunEvent, RunMilestone, RunSnapshot, UploadGrant
-from ._generated.operations import OPERATIONS
+from ._generated.operations import CONTRACT_MAJOR, CONTRACT_VERSION, OPERATIONS
 from ._http_errors import raise_stream_error
 from ._operations import OperationExecutor, OperationResult
+from ._retry import SETTLEMENT_PENDING_CODE, refusal_advice, stream_refusal_retryable
 from ._retry import RetryPolicy as RetryPolicy
 from ._retry import retry_delay as retry_delay
-from ._retry import stream_refusal_retryable
 from ._stream import StreamCheckpoint
 from ._transfers import ArtifactTransfer
+from ._validation import require_non_empty, validate_http_origin
 from ._version import __version__
-from .diagnostics import DiagnosticHook
+from ._warnings import observe_version_warnings
 from .errors import (
     ClientClosedError,
     ResponseContractError,
@@ -45,7 +37,24 @@ from .errors import (
     stream_interrupted,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import (
+        AsyncGenerator,
+        AsyncIterable,
+        AsyncIterator,
+        Awaitable,
+        Callable,
+        Mapping,
+    )
+    from pathlib import Path
+
+    from .diagnostics import DiagnosticHook
+
 T = TypeVar("T", bound=BaseModel)
+
+
+def _client_channel(version: str) -> str:
+    return "nightly" if ".dev" in version else "stable"
 
 
 class Transport:
@@ -62,22 +71,10 @@ class Transport:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self.base_url = base_url.rstrip("/")
-        url = httpx.URL(self.base_url)
-        if (
-            url.scheme not in {"https", "http"}
-            or not url.host
-            or url.username
-            or url.password
-            or url.query
-            or url.fragment
-        ):
-            raise ValueError("base_url must be an HTTP origin")
-        if url.scheme == "http" and url.host not in {"localhost", "127.0.0.1", "::1"}:
-            raise ValueError("credentials require HTTPS outside loopback")
-        if retries < 0 or retries > 5:
+        self.base_url = validate_http_origin(base_url, allow_http_loopback=True)
+        if type(retries) is not int or retries < 0 or retries > 5:
             raise ValueError("retries must be between 0 and 5")
-        if not math.isfinite(timeout) or timeout <= 0:
+        if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and positive")
         self.diagnostic_hook = diagnostic_hook
         # The admission-pending send retry waits through these; tests inject fakes.
@@ -106,10 +103,20 @@ class Transport:
         headers = {
             "Accept": "application/json",
             "User-Agent": "synth-ai/" + __version__,
+            "Synth-API-Version": CONTRACT_VERSION,
+            "Synth-API-Major": str(CONTRACT_MAJOR),
+            "X-Synth-Client": (
+                f"synth-ai/{__version__}; contract={CONTRACT_VERSION}; "
+                f"channel={_client_channel(__version__)}; capabilities=allocation-v2"
+            ),
             "X-Request-Id": str(uuid4()),
         }
         if auth:
-            if self.token is None or self.token == "":
+            if (
+                self.token is None
+                or not self.token.strip()
+                or any(c in self.token for c in "\r\n\0")
+            ):
                 raise SynthError("Set SYNTH_API_KEY or run synth login")
             headers["Authorization"] = "Bearer " + self.token
         return headers
@@ -232,6 +239,7 @@ class Transport:
         self, run_id: str, state: StreamCheckpoint
     ) -> AsyncGenerator[AsyncIterator[RunEvent | RunMilestone], None]:
         """Open the durable feed before an observer performs its authoritative read."""
+        run_id = require_non_empty("run_id", run_id)
         state.bind(run_id)
         state.__post_init__()
         headers = self.headers()
@@ -250,6 +258,7 @@ class Transport:
             ) as response:
                 if not response.is_success:
                     await raise_stream_error(response)
+                observe_version_warnings(response, "listRunEvents")
                 validate_stream_response(response)
                 async with aclosing(decode_events(response, run_id, state)) as events:
                     yield events
@@ -261,16 +270,20 @@ class Transport:
             error.checkpoint = state
             raise error from cause
 
-    async def stream_events(
+    async def _stream_feed(
         self,
         run_id: str,
         *,
+        include_milestones: bool,
         last_event_id: str | None = None,
         checkpoint: StreamCheckpoint | None = None,
         timeout: float | None = None,
-    ) -> AsyncGenerator[RunEvent, None]:
-        if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
+    ) -> AsyncGenerator[RunEvent | RunMilestone, None]:
+        if timeout is not None and (
+            type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0
+        ):
             raise ValueError("stream timeout must be finite and positive")
+        run_id = require_non_empty("run_id", run_id)
         state = checkpoint if checkpoint is not None else StreamCheckpoint()
         state.bind(run_id)
         if last_event_id is not None:
@@ -283,13 +296,23 @@ class Transport:
                 attempts = self.retry_policy.attempts
                 snapshot: RunSnapshot | None = None
                 cause: Exception | None = None
+                settling: SwarmsAPIError | None = None
                 for attempt in range(attempts):
                     disconnected = False
+                    saw_final_milestone = False
+                    advice: str | None = None
+                    settling = None
                     try:
                         async with self.subscribe_events(run_id, state) as events:
                             async for item in events:
-                                # Milestones advance recovery without leaking into follow().
-                                if isinstance(item, RunEvent):
+                                if isinstance(item, RunMilestone):
+                                    if include_milestones:
+                                        yield item
+                                    if item.final:
+                                        saw_final_milestone = True
+                                        if include_milestones:
+                                            return
+                                else:
                                     yield item
                     except httpx.TransportError as error:
                         disconnected, cause = True, error
@@ -299,15 +322,35 @@ class Transport:
                         if not stream_refusal_retryable(refusal.problem):
                             raise
                         disconnected, cause = True, refusal
+                        # The server's delay (body retry_after_ms, else Retry-After) bounds
+                        # the reconnect from below; an in-stream error frame has no header.
+                        advice = refusal_advice(refusal.retry_after_seconds, refusal.problem)
+                        if refusal.problem.code == SETTLEMENT_PENDING_CODE:
+                            settling = refusal
                     if not disconnected:
+                        if saw_final_milestone:
+                            return
                         snapshot = await self.request(
                             "getRun", RunSnapshot, path={"run_id": run_id}
                         )
                         if snapshot.execution_closed:
                             return
                     if attempt + 1 < attempts:
-                        delay = self.retry_policy.delay(None, attempt)
-                        await asyncio.sleep(delay or 0)
+                        delay = self.retry_policy.delay(advice, attempt)
+                        if settling is not None and (
+                            delay is None or delay > self.retry_policy.deadline_seconds
+                        ):
+                            # Past the RetryPolicy deadline: surface the typed refusal
+                            # with its delay instead of sleeping.
+                            raise settling
+                        if self.sleep is asyncio.sleep:
+                            await asyncio.sleep(delay or 0)
+                        else:
+                            await self.sleep(delay or 0)
+                if settling is not None:
+                    # The last attempt was refused while Orchestra settles: keep the code
+                    # and delay instead of a generic interruption.
+                    raise settling
                 raise stream_interrupted(attempts, state, snapshot) from cause
         except SwarmsAPIError as api_error:
             api_error.checkpoint = state
@@ -322,3 +365,44 @@ class Transport:
             error = TransportFailureError(local_problem("event_stream_timeout", "listRunEvents"))
             error.checkpoint = state
             raise error from cause
+
+    async def stream_events(
+        self,
+        run_id: str,
+        *,
+        last_event_id: str | None = None,
+        checkpoint: StreamCheckpoint | None = None,
+        timeout: float | None = None,
+    ) -> AsyncGenerator[RunEvent, None]:
+        async with aclosing(
+            self._stream_feed(
+                run_id,
+                include_milestones=False,
+                last_event_id=last_event_id,
+                checkpoint=checkpoint,
+                timeout=timeout,
+            )
+        ) as items:
+            async for item in items:
+                if isinstance(item, RunEvent):
+                    yield item
+
+    async def stream_watch(
+        self,
+        run_id: str,
+        *,
+        last_event_id: str | None = None,
+        checkpoint: StreamCheckpoint | None = None,
+        timeout: float | None = None,
+    ) -> AsyncGenerator[RunEvent | RunMilestone, None]:
+        async with aclosing(
+            self._stream_feed(
+                run_id,
+                include_milestones=True,
+                last_event_id=last_event_id,
+                checkpoint=checkpoint,
+                timeout=timeout,
+            )
+        ) as items:
+            async for item in items:
+                yield item

@@ -2,8 +2,122 @@
 
 ## Unreleased
 
-Changes here describe the new Swarms product. Historical releases remain in Git history.
+This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
 
+## 0.44.1 — 2026-12-01
+
+Release `synth-ai==0.44.1` for PyPI, pinned to Core contract 1.47.0 at synth-backend `a1c7e6c1` (see [contracts/SOURCE.toml](contracts/SOURCE.toml)). The tag workflow publishes it only after owner approval; this entry does not attest that publication happened.
+
+- Contract 1.47.0 sync to synth-backend `a1c7e6c1`: customer-facing objective OpenAPI/MCP documentation cleanup with zero wire changes (SYN-6158).
+- Bundled stdio MCP objective skills (`swarms-launch`, `swarms-supervise`) updated for mixed OEQ/DEO guidance and objective read tools, with built-wheel stdio objective E2E coverage and answer-export staleness, scoped-refusal, and stream deduplication fixes (SYN-6121).
+- Lazy-import `mcp` in stdio elicitation and task modules so running bare `synth-ai-mcp` without the `[mcp]` extra reports clear install guidance (SYN-6121).
+
+## 0.44.0 — 2026-11-30
+
+Release `synth-ai==0.44.0` for PyPI, pinned to Core contract 1.47.0 at synth-backend `af91b0e8` (see [contracts/SOURCE.toml](contracts/SOURCE.toml)). The tag workflow publishes it only after owner approval; this entry does not attest that publication happened.
+
+- Contract 1.47.0 sync to synth-backend `af91b0e8`: run objectives
+  (`listRunObjectives`, `getRunObjective`), run approvals and questions
+  (`createRunApproval`, `listRunQuestions`, `replyRunQuestion`,
+  `cancelRunQuestion`), artifact share resolution (`resolveArtifactShare`),
+  `RunProfile.supports_guidance`, `RunStopReason` / `stop_reason`,
+  `ProfileOverrideReadback`, and `fork_flush` rounds 1..64 (`max_tasks`
+  default 64) (SYN-6118, SYN-6121, SYN-6128, SYN-6155).
+- Artifact bundle files in the SDK, CLI and MCP, with exact attachment byte
+  verification (SYN-6137).
+- Billing catalog at synth-backend `af91b0e8`: the Free plan allows $10/day of
+  spend and includes $20 of usage a week (was $5/day and $10).
+- API key refusals are typed per code: `api_key_invalid` raises
+  `ApiKeyInvalidError`, `api_key_expired` raises `ApiKeyExpiredError` (with
+  `expired_at`) and `api_key_revoked` raises `ApiKeyRevokedError`. All three
+  subclass `UnauthenticatedError`; expired and revoked errors expose
+  `key_last4`, `credential_name` and `next_action`, never the secret.
+- `synth billing overview` CLI; contract 1.47.0 (synth-backend `22976454`, 94
+  MCP tools): billing overview (`client.billing.overview()`, MCP
+  `account_billing_overview`).
+- Generated response-only models ignore additive server fields (`extra="ignore"`)
+  so older SDK versions do not fail with `ResponseContractError` when Core adds
+  optional fields; request-body models keep `extra="forbid"`.
+- Align SDK allocation tests and staging-canary 4-way SDK/CLI/MCP parity checks
+  with deployed contract surfaces (SYN-5957, SYN-6079).
+- Update README, quickstart, and package changelog links to track current `dev`
+  sources and PyPI release references (SYN-5511, SYN-6090).
+
+## 0.43.0 — 2026-11-28
+
+Published to PyPI as `synth-ai==0.43.0` (pinned to Core contract 1.47.0 in [contracts/SOURCE.toml](contracts/SOURCE.toml)).
+
+- SDK/CLI/MCP ergonomics: launch choices, `synth watch` progress, SEP-3415
+  local MCP events, MCP diagnostics, pagination, and billing views (SYN-6039,
+  SYN-6040, SYN-6057, SYN-6058, SYN-6064).
+- Client version headers (`Synth-API-Version` / `X-Synth-Client`), deprecation
+  warning surfacing, `client.version()` / `synth version --server`, and
+  `synth --version` (SYN-5957, SYN-6062).
+- Fork & Flush (`fork_flush`, profile `fork-flush`) is a general profile since
+  synth-backend `5519d228`: no `research_task`, family `swarms.fork_flush_public`,
+  published on local, staging and production; it stays opt-in and never the
+  default.
+- Contract 1.47.0 (synth-backend `1eb0bcb9`): optional research-log page order
+  (SYN-6066). `research_logs.search_entries(order=...)` takes `LogOrder.ASC`
+  (log order, oldest first; the server default) or `LogOrder.DESC` (newest
+  first); CLI `synth research-log search --order asc|desc`; MCP
+  `swarms_research_log_search` forwards `order`. A cursor is bound to its
+  order; replaying it under another is `cursor_order_mismatch` (400).
+- Contract 1.47.0 (synth-backend `958f195b`): cursor paging and filters on
+  notebook artifact, experiment and research-log lists (SYN-6066), and run
+  readback `notebook_inheritance` (SYN-6068).
+  - SDK: `artifacts.list_artifacts` gains keyword-only `kind`, `origin`, `q`,
+    `limit` and `cursor`; `experiments.list_experiments` gains `q`, `limit` and
+    `cursor`; `research_logs.search_entries` gains `q` (alias of `query`),
+    `limit` and `cursor`. Pages carry `next_cursor` and `has_more`. Text
+    filters match literally, including `%` and `_`. The server now returns at
+    most 20 items per page by default (max 100).
+  - CLI: `synth artifacts list --kind --origin --q`, `synth experiments list --q`
+    and `synth research-log search --q --author-kind`, each with `--limit` and
+    `--cursor`.
+  - MCP: `swarms_artifacts_list`, `swarms_experiments_list` and
+    `swarms_research_log_search` forward the new arguments.
+  - Models: `RunSnapshot.notebook_inheritance` (`RunNotebookInheritance`,
+    `RunInheritedRecord`).
+- Contract 1.47.0 (synth-backend `3223ec2d`, 93 MCP tools): notebook discovery
+  and the Human Artifactory across SDK, CLI and MCP.
+  - SDK: `client.notebooks` (`list_notebooks`, `iter_notebooks`) and
+    `client.artifactory` (`create_record`, `list_records`, `resolve_preference`,
+    `get_record`, `revise_record`), sync and async, with typed
+    `ArtifactoryPreference`, `ArtifactoryHypothesis` and `ArtifactoryFinding`
+    payloads; the record category follows the payload type.
+  - CLI: `synth notebooks list` and `synth artifactory list|get|preference|create|revise`
+    with readable tables; `--file` payloads are validated before sending
+    (`ArtifactoryPayloadError`, `artifactory_payload_invalid`).
+  - MCP: `swarms_notebooks_list` and `swarms_artifactory_*`;
+    `swarms_artifactory_record_create` defaults `origin` to `agent`.
+  - Typed errors: `ArtifactoryOriginRequiresHumanCredentialError` (403) and
+    `ArtifactoryRevisionConflictError` (409).
+- Synth Style compliance and modularization across SDK (`synth_ai`), CLI, and MCP:
+  split large CLI and helper modules below 800 lines, validate HTTP origins,
+  idempotency keys, non-empty path IDs, and `--wait --timeout` before file uploads,
+  sanitize validation errors with `hide_input_in_errors=True`, and align
+  `synth-backend@1e3d493b` / `9b9a2f7d` (`1.43.0`) acceptance pins.
+
+## 0.42.0 — 2026-11-24
+
+Published to PyPI as `synth-ai==0.42.0` (pinned to Core contract 1.43.0 in [contracts/SOURCE.toml](contracts/SOURCE.toml)).
+
+Changes below describe the Swarms release through `0.42.0`. Historical releases remain in Git history.
+
+- Contract 1.43.0 (Core `0a0d61d3`): Track B Research & Artifacts across SDK, CLI,
+  and MCP (83 MCP tools, 82 public OpenAPI operations):
+  - SDK: `client.artifacts` (`ArtifactsClient` / `AsyncArtifacts`),
+    `client.experiments` (`ExperimentsClient` / `AsyncExperiments`),
+    `client.research_logs` (`ResearchLogsClient` / `AsyncResearchLogs`), and
+    `client.swarms.review(run_id)`.
+  - CLI: `synth artifacts`, `synth experiments`, `synth research-log`, and
+    `synth inspect RUN --view review`.
+  - MCP: `swarms_artifact_*`, `swarms_experiment_*`, `swarms_research_log_*`,
+    and `swarms_run_review`.
+- Contract 1.41.0–1.42.0: `parallel_workers` supports `1..32` workers per run
+  and metered usage records surface `index_searches` when reported by Core
+  (`/v1/index` routes stay gated with `index_not_available` until launch).
 - Contract 1.40.0 (Core c17b5fd6): revoke your own MCP OAuth grant with an API key
   (SYN-5737): SDK `client.account.revoke_oauth_grant(grant_id)`, CLI
   `synth grants revoke GRANT`, MCP tool `account_oauth_grant_revoke` (`account:write`).
@@ -47,12 +161,6 @@ Changes here describe the new Swarms product. Historical releases remain in Git 
 - Contract 1.35.0: `account.redeem_promo`, `synth promo redeem` and the
   `account_promo_redeem` MCP tool redeem a promotional code (SYN-5752). A trial
   campaign's redemption carries `trial` (plan and fixed start/end).
-
-## 0.41.0 — source candidate
-
-This checkout does not attest publication or installed acceptance. The exact Core
-revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
-
 - Typed synchronous and asynchronous Swarms clients, CLI and MCP tools share the
   public Core contract. Files and a message launch a run; result reads preserve
   its answer, exact charge, output references and canonical attempt tree.

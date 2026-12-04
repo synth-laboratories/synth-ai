@@ -1,0 +1,14 @@
+{
+  "body": {
+    "code": "index_result_not_ready",
+    "detail": "Conflict",
+    "instance": "urn:request:ID",
+    "outcome": "not_accepted",
+    "service": "synth-backend",
+    "stage": "public_index_search",
+    "status": 409,
+    "title": "Conflict",
+    "type": "https://docs.usesynth.ai/errors/index_result_not_ready"
+  },
+  "status_code": 409
+}

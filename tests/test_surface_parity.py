@@ -196,3 +196,30 @@ def test_public_mcp_access_needs_an_unauthenticated_operation():
     smuggled = {"x-synth-scope": "swarms:read", "x-synth-mcp-domain": "account"}
     assert parity.mcp_domain(smuggled, domains) is None
     assert parity.mcp_domain({"x-synth-scope": "swarms:read"}, domains) == "swarms"
+
+
+def gated_fixture(root: Path, *, tool_name: str, gated: bool = True) -> None:
+    """Make getRun exposure-gated: absent from the catalog, registered in index_tools.py."""
+    fixture(root)
+    gate = "      x-synth-status: planned\n      x-synth-exposure-gate: core/x.Exposed\n"
+    contract = root / "contracts/synth-v1.openapi.yaml"
+    contract.write_text(contract.read_text() + (gate if gated else ""))
+    (root / "contracts/mcp-tools.json").write_text('{"tools":[]}')
+    (root / "synth_ai/mcp/index_tools.py").write_text(
+        f'TOOLS = (_tool("{tool_name}", "getRun", "d", {{}}, []),)\n'
+    )
+
+
+def test_gated_tool_with_contract_name_passes(tmp_path: Path):
+    gated_fixture(tmp_path, tool_name="swarms_get")
+    assert parity.audit(tmp_path) == ()
+
+
+def test_planted_gated_tool_with_old_name_fails(tmp_path: Path):
+    gated_fixture(tmp_path, tool_name="swarms_get_legacy")
+    assert any(item.code == parity.Code.NAME for item in parity.audit(tmp_path))
+
+
+def test_hand_registry_cannot_name_an_ungated_operation(tmp_path: Path):
+    gated_fixture(tmp_path, tool_name="swarms_get", gated=False)
+    assert any(item.code == parity.Code.NAME for item in parity.audit(tmp_path))

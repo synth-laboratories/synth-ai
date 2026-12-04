@@ -43,13 +43,13 @@ async def sdk_smoke() -> None:
         calls.append("read")
         return httpx.Response(200, content=snapshot.model_dump_json())
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        async with AsyncSynthClient(
-            "fixture", base_url="https://example.test", http_client=http
-        ) as client:
-            observed = await client.swarms.wait(snapshot.run_id, timeout=1)
-            if not observed.finished or calls != ["subscribe", "read"]:
-                raise ValueError("installed observation smoke failed")
+    async with (
+        httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http,
+        AsyncSynthClient("fixture", base_url="https://example.test", http_client=http) as client,
+    ):
+        observed = await client.swarms.wait(snapshot.run_id, timeout=1)
+        if not observed.finished or calls != ["subscribe", "read"]:
+            raise ValueError("installed observation smoke failed")
     checkpoint = StreamCheckpoint(run_id=snapshot.run_id, last_event_id="7")
     if StreamCheckpoint.from_dict(checkpoint.to_dict()) != checkpoint:
         raise ValueError("installed checkpoint smoke failed")
@@ -58,7 +58,11 @@ async def sdk_smoke() -> None:
 async def mcp_smoke() -> None:
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
+    from mcp.types import TextResourceContents
+    from pydantic import AnyUrl
 
+    from synth_ai.mcp.index_tools import INDEX_TOOLS
+    from synth_ai.mcp.objectives import OBJECTIVE_TOOLS
     from synth_ai.mcp.tools import TOOLS
 
     params = StdioServerParameters(
@@ -70,16 +74,35 @@ async def mcp_smoke() -> None:
             "SYNTH_AUTH_FILE": str(Path.cwd() / "absent-auth.json"),
         },
     )
-    async with stdio_client(params) as (reader, writer):
-        async with ClientSession(reader, writer) as session:
-            await session.initialize()
-            catalog = await session.list_tools()
-            if {tool.name: tool.inputSchema for tool in catalog.tools} != {
-                tool["name"]: tool["inputSchema"] for tool in TOOLS
-            }:
-                raise ValueError("installed MCP catalog drift")
-            if not (await session.call_tool("unknown_tool", {})).isError:
-                raise ValueError("installed MCP error signal missing")
+    async with (
+        stdio_client(params) as (reader, writer),
+        ClientSession(reader, writer) as session,
+    ):
+        await session.initialize()
+        catalog = await session.list_tools()
+        if {tool.name: tool.inputSchema for tool in catalog.tools} != {
+            tool["name"]: tool["inputSchema"] for tool in (*TOOLS, *OBJECTIVE_TOOLS, *INDEX_TOOLS)
+        }:
+            raise ValueError("installed MCP catalog drift")
+        if not (await session.call_tool("unknown_tool", {})).isError:
+            raise ValueError("installed MCP error signal missing")
+        launch_doc = await session.read_resource(AnyUrl("skill://swarms-launch/SKILL.md"))
+        launch_item = launch_doc.contents[0]
+        if (
+            not isinstance(launch_item, TextResourceContents)
+            or '"kind": "question"' not in launch_item.text
+            or '"kind": "outcome"' not in launch_item.text
+            or "swarms_run_objective_answer" not in launch_item.text
+        ):
+            raise ValueError("installed MCP swarms-launch skill missing objective guidance")
+        supervise_doc = await session.read_resource(AnyUrl("skill://swarms-supervise/SKILL.md"))
+        supervise_item = supervise_doc.contents[0]
+        if (
+            not isinstance(supervise_item, TextResourceContents)
+            or "Claim vs Independent Verdict" not in supervise_item.text
+            or "swarms_run_objective_answer" not in supervise_item.text
+        ):
+            raise ValueError("installed MCP swarms-supervise skill missing objective guidance")
 
 
 def main() -> None:

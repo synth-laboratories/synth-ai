@@ -1,11 +1,11 @@
 # synth-ai
 
-Typed Python 3.11+ client for the Synth public API v1. This checkout declares SDK 0.41.0; the exact Core contract pin is recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml). A source version does not attest PyPI publication or the deployed service revision.
+Typed Python 3.11+ client for the Synth public API v1. The current published version is listed on [PyPI](https://pypi.org/project/synth-ai/). The SDK source declares its version in [`pyproject.toml`](https://github.com/synth-laboratories/synth-ai/blob/dev/pyproject.toml) and its Core contract pin in [`contracts/SOURCE.toml`](https://github.com/synth-laboratories/synth-ai/blob/dev/contracts/SOURCE.toml).
 
 Only the latest release is supported; upgrade with `pip install -U synth-ai`.
 
-Start with the [quickstart](docs/quickstart.md) (SDK, CLI and MCP) and the
-[error guide](docs/errors.md).
+Start with the [quickstart](https://github.com/synth-laboratories/synth-ai/blob/dev/docs/quickstart.md) (SDK, CLI and MCP) and the
+[error guide](https://github.com/synth-laboratories/synth-ai/blob/dev/docs/errors.md).
 
 1. Install the qualified package: `pip install synth-ai`.
 2. Sign in: `synth login`.
@@ -25,7 +25,7 @@ Set `SYNTH_API_KEY` and optionally `SYNTH_API_BASE_URL`.
 `AsyncSynthClient` provides the same methods with `await`.
 
 `pip install synth-ai[mcp]` adds the `synth-ai-mcp` stdio server.
-The `synth` command line is documented in [docs/cli.md](docs/cli.md).
+The `synth` command line is documented in [docs/cli.md](https://github.com/synth-laboratories/synth-ai/blob/dev/docs/cli.md).
 
 Upload a task file and include its immutable reference at launch:
 
@@ -49,7 +49,7 @@ file and 64 MiB per launch, with at most 10,000 references. `upload_text` and MC
 accept up to 32 KiB inline. `synth upload task.md` uses
 the full upload protocol. Pool resources use the public selector `pool`.
 `upload_directory` preserves relative names through that same protocol; see
-[directory uploads](docs/swarms.md#directory-uploads) for snapshot and recovery semantics.
+[directory uploads](https://github.com/synth-laboratories/synth-ai/blob/dev/docs/swarms.md#directory-uploads) for snapshot and recovery semantics.
 `update_labels(run_id, labels, expected_revision=...)` refuses stale revisions.
 
 
@@ -75,14 +75,58 @@ its approval. Every run retains its exact resolved profile in `run.profile`.
 New configurations are published profiles; arbitrary actor overrides are not
 part of the public API.
 
-See [Swarms](docs/swarms.md) for routing, lifecycle and transfer details.
+See [Swarms](https://github.com/synth-laboratories/synth-ai/blob/dev/docs/swarms.md) for routing, lifecycle, `parallel_workers` (1..32), and transfer details.
 Version 0.29.0 replaces the public `program`, `method` and `profile_overrides`
 launch fields with `profile` and, for research profiles, `research_task`.
+
+Research notebooks, interactive artifacts, multi-arm experiments, and run review
+share the same typed OpenAPI 1.43.0 contract across SDK (`client.artifacts`,
+`client.experiments`, `client.research_logs`, `client.swarms.review`), CLI
+(`synth artifacts`, `synth experiments`, `synth research-log`,
+`synth inspect RUN --view review`), and MCP (`swarms_artifact_*`,
+`swarms_experiment_*`, `swarms_research_log_*`, `swarms_run_review`).
+Notebook discovery and the Human Artifactory (typed preferences, hypotheses and
+findings with revisions) are `client.notebooks` and `client.artifactory`,
+`synth notebooks` and `synth artifactory`, and `swarms_notebooks_list` and
+`swarms_artifactory_*`.
+Metered usage records preserve `index_searches` when reported by Core.
+
+Index search (`synth-index-search-v1`) is `client.index`, `synth index ...` and the
+`index_*` MCP tools: Fast `search` (ranked hits with exact `ctr_`/`rev_` references),
+Deep `start`/`get`/`result`/`wait`/`cancel`, and exact-source `contents`. Every POST
+sends an Idempotency-Key; when you omit one the SDK mints a UUID and returns it as
+`IndexKeyed.idempotency_key`, so resending with that key replays a lost reply. Money
+is a decimal string, and a Deep `insufficient_evidence` result has `answer` None.
+Each Fast highlight is an `IndexHighlight` whose `extent` (`IndexHighlightExtent`)
+is `whole_chunk`, `window` (a bounded window inside a longer chunk: read the rest with
+`contents`) or `unrecorded` (stored before extents were reported). A completed Deep
+result carries `review_state`: `result` raises `IndexResultReviewPendingError` (a
+not-ready refusal `wait` polls through) until the Monitor delivery review decides, then
+answers or raises `IndexResultWithheldError` / `IndexResultReviewUnavailableError`.
+An unknown `extent` or `review_state` raises `ResponseContractError`; nothing is dropped.
+Keys need `index:read` (capabilities, status, result) and `index:search` (Fast, Deep,
+cancel, contents); default-minted keys carry neither, so mint with
+`scopes=[..., *synth_ai.INDEX_SCOPES]`. Direct Index charges appear in usage as
+`by_source.index` and on each record's `index` object.
+Refusals are typed (`IndexQuotaExceededError`, `IndexResultNotReadyError`,
+`IndexResultUnavailableError`, ...). Until Core opens the Index exposure gate the
+routes answer `index_not_available`. The legacy `/api/v1/index` API is retired
+(`index_api_retired`); there is no compatibility client.
+
+```python
+with SynthClient() as client:
+    fast = client.index.search("contrastive loss ablation", result_count=5)
+    deep = client.index.start("Does section 4 support the claim?", maximum_charge="0.50")
+    result = client.index.wait(deep.value.search_id)
+    for hit in fast.value.result.hits:
+        for highlight in hit.highlights:
+            print(hit.rank, highlight.extent, highlight.text)
+```
 
 Since 0.31.0, the SDK uses strict, frozen records, named nested models, and enum values.
 Use `CompletionMilestone.FINISHED` for a fully settled wait, `run.finished` to
 inspect it, and `run.known_state` when a known state enum is useful. Unknown server
-states remain available as `run.state`. See [typing and protocol standards](docs/protocols.md)
+states remain available as `run.state`. See [typing and protocol standards](https://github.com/synth-laboratories/synth-ai/blob/dev/docs/protocols.md)
 for migration details and the `ty`/Ruff checks.
 
 To check the documented SDK, CLI and stdio MCP examples locally, use a Python
@@ -109,4 +153,4 @@ after use. This opt-in smoke does not establish hosted MCP OAuth, provider-invoi
 finality, load or capacity acceptance, and must not run automatically in CI without
 shared budget admission.
 
-Runnable workflows are in [examples](examples/README.md); [protocol details](docs/protocols.md) define compatibility, recovery, pagination and diagnostic guarantees.
+Runnable workflows are in [examples](https://github.com/synth-laboratories/synth-ai/blob/dev/examples/README.md); [protocol details](https://github.com/synth-laboratories/synth-ai/blob/dev/docs/protocols.md) define compatibility, recovery, pagination and diagnostic guarantees.

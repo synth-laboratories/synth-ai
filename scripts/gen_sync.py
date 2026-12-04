@@ -27,7 +27,39 @@ def generate() -> str:
         "from ._limits import MESSAGE_REPLY_TIMEOUT_SECONDS_DEFAULT",
         "from ._generated.models import RunResult",
         "from .account import AsyncAccount, AsyncApiKeys",
+        "from .artifactory import (ArtifactoryAuthorKind, ArtifactoryCategory, ArtifactoryOrigin,"
+        " ArtifactoryPayload, AsyncArtifactory, AsyncNotebooks)",
         "from .billing import AsyncBilling",
+        "from .index import INDEX_POLL_SECONDS_DEFAULT, INDEX_WAIT_SECONDS_DEFAULT, AsyncIndex, IndexKeyed",
+        "from .research import (",
+        "    ArtifactBundleFile,",
+        "    ArtifactKind,",
+        "    ArtifactList,",
+        "    ArtifactOrigin,",
+        "    ArtifactShareGrant,",
+        "    ArtifactShareScope,",
+        "    AsyncArtifacts,",
+        "    AsyncExperiments,",
+        "    AsyncResearchLogs,",
+        "    AuthorKind,",
+        "    ExactReference,",
+        "    ExperimentList,",
+        "    ExperimentRecord,",
+        "    LogCategory,",
+        "    LogOrder,",
+        "    ResearchLogPage,",
+        ")",
+        "from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead",
+        "from .interactions import AsyncRunInteractions",
+        "from .sandbox_primitives import (",
+        "    AsyncImages,",
+        "    AsyncRegistryCredentials,",
+        "    AsyncVolumes,",
+        "    BundleMount,",
+        "    Image,",
+        "    Volume,",
+        "    VolumeMount,",
+        ")",
         "from .swarms import AsyncSwarms",
         "",
         "def _copy_method_docs(delegate: type, source: type) -> None:",
@@ -37,7 +69,16 @@ def generate() -> str:
         "",
     ]
     model_imports = set()
-    for module in ["swarms", "account", "billing"]:
+    for module in [
+        "swarms",
+        "interactions",
+        "account",
+        "billing",
+        "artifactory",
+        "index",
+        "research",
+        "sandbox_primitives",
+    ]:
         tree = ast.parse((ROOT / "synth_ai" / f"{module}.py").read_text())
         for node in tree.body:
             if isinstance(node, ast.ImportFrom) and node.module == "_generated.models":
@@ -54,6 +95,10 @@ def generate() -> str:
             ]
             if name == "AccountClient":
                 lines += ["        self.api_keys=ApiKeysClient(runner, source.api_keys)"]
+            if name == "SwarmsClient":
+                lines += [
+                    "        self.interactions=RunInteractionsClient(runner, source.interactions)"
+                ]
             for fn in cls.body:
                 if not isinstance(
                     fn, (ast.AsyncFunctionDef, ast.FunctionDef)

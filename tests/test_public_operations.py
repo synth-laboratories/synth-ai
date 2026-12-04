@@ -20,6 +20,8 @@ async def test_public_operations_through_typed_clients(contract, synchronous):
         "getRunProgram",
         "getRunConfiguration",
         "getRunSandboxes",
+        "listRunServices",
+        "listRunTrialComparisons",
         "getRunReport",
         "listRunTasks",
         "createUsageExport",
@@ -51,14 +53,17 @@ async def test_public_operations_through_typed_clients(contract, synchronous):
         return httpx.Response(int(code), json=payload)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
-        options = {"base_url": "https://example.test", "http_client": http}
         if synchronous:
-            with SynthClient("fixture", **options) as client:
+            with SynthClient(
+                "fixture", base_url="https://example.test", http_client=http
+            ) as client:
                 paused = client.swarms.pause(run_id, idempotency_key="pauseRun")
                 client.swarms.resume(run_id, idempotency_key="resumeRun")
                 client.swarms.program(run_id)
                 client.swarms.configuration(run_id)
                 client.swarms.sandboxes(run_id)
+                client.swarms.services(run_id)
+                client.swarms.trial_comparisons(run_id)
                 client.swarms.report(run_id)
                 client.swarms.tasks(run_id, limit=1)
                 client.account.export_usage(
@@ -68,12 +73,16 @@ async def test_public_operations_through_typed_clients(contract, synchronous):
                 )
                 client.account.usage_export(export_id)
         else:
-            async with AsyncSynthClient("fixture", **options) as client:
+            async with AsyncSynthClient(
+                "fixture", base_url="https://example.test", http_client=http
+            ) as client:
                 paused = await client.swarms.pause(run_id, idempotency_key="pauseRun")
                 await client.swarms.resume(run_id, idempotency_key="resumeRun")
                 await client.swarms.program(run_id)
                 await client.swarms.configuration(run_id)
                 await client.swarms.sandboxes(run_id)
+                await client.swarms.services(run_id)
+                await client.swarms.trial_comparisons(run_id)
                 await client.swarms.report(run_id)
                 await client.swarms.tasks(run_id, limit=1)
                 await client.account.export_usage(

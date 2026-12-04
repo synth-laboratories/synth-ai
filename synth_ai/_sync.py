@@ -2,30 +2,43 @@
 from __future__ import annotations
 
 import builtins
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from decimal import Decimal
 from inspect import getdoc
 from pathlib import Path
 from types import FunctionType
+
+from pydantic import JsonValue
 
 from ._blocking import Runner
 from ._generated.models import (
     Account,
     ApiKey,
     ApiKeyPage,
+    ArtifactoryRecord,
+    ArtifactoryRecordList,
     AutoReload,
     Balance,
     BillingHistoryEntry,
     BillingHistoryPage,
+    BillingOverview,
     BillingStatement,
     BillingStatementPage,
     CheckoutAttempt,
     CheckoutRequestPackId,
     CheckoutSession,
+    CredentialPurpose,
     EventPage,
     FamilyList,
     File,
     FilePage,
+    HostedArtifact,
+    HostedArtifactDiff,
+    IndexCapabilities,
+    IndexContents,
+    IndexFastSearchResult,
+    IndexSearchResult,
+    IndexSearchStatus,
     LaunchChoices,
     LaunchRequest,
     LimitList,
@@ -34,6 +47,8 @@ from ._generated.models import (
     MintApiKeyRequestPurpose,
     MintedApiKey,
     Money,
+    NotebookPage,
+    NotebookSummary,
     OAuthGrantRevoked,
     OptimizerRequest,
     OutputPage,
@@ -43,10 +58,21 @@ from ._generated.models import (
     PlanRequest,
     PlanRequestList,
     PromoRedemption,
+    RegistryAuthScheme,
+    RegistryCredential,
+    RegistryCredentialPage,
+    ResearchLogEntry,
+    ResearchLogExport,
+    ResearchLogSummary,
     RoleAssignment,
     RoutingCatalog,
     RoutingConstraints,
     RunAllocation,
+    RunApprovalCreateRequest,
+    RunApprovalDecisionReceipt,
+    RunApprovalDecisionRequest,
+    RunApprovalPage,
+    RunApprovalRequestReceipt,
     RunConfiguration,
     RunControlReceipt,
     RunEvent,
@@ -57,19 +83,37 @@ from ._generated.models import (
     RunLimitUpdate,
     RunMessage,
     RunMessagePage,
+    RunMilestone,
     RunOutput,
     RunPage,
+    RunPreflightResponse,
     RunProfileCatalog,
     RunProgram,
+    RunQuestionCancelReceipt,
+    RunQuestionCancelRequest,
+    RunQuestionPage,
+    RunQuestionReplyReceipt,
+    RunQuestionReplyRequest,
     RunReport,
     RunResult,
+    RunReviewSurface,
     RunSandboxes,
+    RunServicesPage,
     RunSnapshot,
     RunTask,
     RunTaskPage,
+    RunTrialComparisonsPage,
     RunWait,
+    SandboxEnvironmentImage,
+    SandboxEnvironmentImagePage,
+    SandboxEnvironmentImageStatus,
+    SandboxVolume,
+    SandboxVolumeKind,
+    SandboxVolumePage,
+    SandboxVolumeSnapshot,
     Scope,
     SetSpendAlertsRequest,
+    SharedArtifactAsset,
     SpendAlerts,
     Subscription,
     SubscriptionChangePreview,
@@ -79,13 +123,51 @@ from ._generated.models import (
     UsageRecord,
     UsageRecordPage,
     UsageSummary,
+    VolumeLifecycleClass,
+    VolumeShareScope,
+    VolumeSnapshotFileInput,
 )
 from ._limits import MESSAGE_REPLY_TIMEOUT_SECONDS_DEFAULT
 from ._protocol import CompletionMilestone
 from ._requests import DomicileRequirement
 from ._stream import StreamCheckpoint
 from .account import AsyncAccount, AsyncApiKeys
+from .artifactory import (
+    ArtifactoryAuthorKind,
+    ArtifactoryCategory,
+    ArtifactoryOrigin,
+    ArtifactoryPayload,
+    AsyncArtifactory,
+    AsyncNotebooks,
+)
 from .billing import AsyncBilling
+from .index import INDEX_POLL_SECONDS_DEFAULT, INDEX_WAIT_SECONDS_DEFAULT, AsyncIndex, IndexKeyed
+from .interactions import AsyncRunInteractions
+from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead
+from .research import (
+    ArtifactBundleFile,
+    ArtifactKind,
+    ArtifactList,
+    ArtifactOrigin,
+    ArtifactShareGrant,
+    ArtifactShareScope,
+    AsyncArtifacts,
+    AsyncExperiments,
+    AsyncResearchLogs,
+    AuthorKind,
+    ExactReference,
+    ExperimentList,
+    ExperimentRecord,
+    LogCategory,
+    LogOrder,
+    ResearchLogPage,
+)
+from .sandbox_primitives import (
+    AsyncImages,
+    AsyncRegistryCredentials,
+    AsyncVolumes,
+    Image,
+)
 from .swarms import AsyncSwarms
 
 
@@ -99,6 +181,7 @@ class SwarmsClient:
     def __init__(self, runner: Runner, source: AsyncSwarms) -> None:
         self._runner = runner
         self._async = source
+        self.interactions = RunInteractionsClient(runner, source.interactions)
 
     def send_message(
         self,
@@ -233,6 +316,9 @@ class SwarmsClient:
         return self._runner.call(
             self._async.launch_request(request, idempotency_key=idempotency_key)
         )
+
+    def preflight_request(self, request: LaunchRequest) -> RunPreflightResponse:
+        return self._runner.call(self._async.preflight_request(request))
 
     def run(
         self,
@@ -450,8 +536,22 @@ class SwarmsClient:
     def configuration(self, run_id: str) -> RunConfiguration:
         return self._runner.call(self._async.configuration(run_id))
 
-    def sandboxes(self, run_id: str) -> RunSandboxes:
-        return self._runner.call(self._async.sandboxes(run_id))
+    def sandboxes(self, run_id: str, *, resource_after: str | None = None) -> RunSandboxes:
+        return self._runner.call(self._async.sandboxes(run_id, resource_after=resource_after))
+
+    def services(
+        self, run_id: str, *, resource_after: str | None = None, limit: int = 20
+    ) -> RunServicesPage:
+        return self._runner.call(
+            self._async.services(run_id, resource_after=resource_after, limit=limit)
+        )
+
+    def trial_comparisons(
+        self, run_id: str, *, resource_after: str | None = None, limit: int = 20
+    ) -> RunTrialComparisonsPage:
+        return self._runner.call(
+            self._async.trial_comparisons(run_id, resource_after=resource_after, limit=limit)
+        )
 
     def report(self, run_id: str) -> RunReport:
         return self._runner.call(self._async.report(run_id))
@@ -461,6 +561,27 @@ class SwarmsClient:
 
     def tasks(self, run_id: str, *, cursor: str | None = None, limit: int = 20) -> RunTaskPage:
         return self._runner.call(self._async.tasks(run_id, cursor=cursor, limit=limit))
+
+    def approvals(
+        self, run_id: str, *, status: str | None = None, cursor: str | None = None, limit: int = 20
+    ) -> RunApprovalPage:
+        return self._runner.call(
+            self._async.approvals(run_id, status=status, cursor=cursor, limit=limit)
+        )
+
+    def decide_approval(
+        self,
+        run_id: str,
+        approval_id: str,
+        decision: RunApprovalDecisionRequest,
+        *,
+        idempotency_key: str | None = None,
+    ) -> RunApprovalDecisionReceipt:
+        return self._runner.call(
+            self._async.decide_approval(
+                run_id, approval_id, decision, idempotency_key=idempotency_key
+            )
+        )
 
     def cancel(self, run_id: str, *, idempotency_key: str | None = None) -> RunSnapshot:
         return self._runner.call(self._async.cancel(run_id, idempotency_key=idempotency_key))
@@ -483,6 +604,20 @@ class SwarmsClient:
     ) -> Iterator[RunEvent]:
         return self._runner.iterate(
             self._async.follow(
+                run_id, last_event_id=last_event_id, checkpoint=checkpoint, timeout=timeout
+            )
+        )
+
+    def watch(
+        self,
+        run_id: str,
+        *,
+        last_event_id: str | None = None,
+        checkpoint: StreamCheckpoint | None = None,
+        timeout: float | None = None,
+    ) -> Iterator[RunEvent | RunMilestone]:
+        return self._runner.iterate(
+            self._async.watch(
                 run_id, last_event_id=last_event_id, checkpoint=checkpoint, timeout=timeout
             )
         )
@@ -537,6 +672,9 @@ class SwarmsClient:
     def result(self, run: RunSnapshot | str) -> RunResult:
         return self._runner.call(self._async.result(run))
 
+    def review(self, run_id: str) -> RunReviewSurface:
+        return self._runner.call(self._async.review(run_id))
+
     def families(self) -> FamilyList:
         return self._runner.call(self._async.families())
 
@@ -564,6 +702,18 @@ class SwarmsClient:
 
     def profiles(self, *, research_task: str | None = None) -> RunProfileCatalog:
         return self._runner.call(self._async.profiles(research_task=research_task))
+
+    def list_objectives(self, run_id: str) -> RunObjectivesRead:
+        return self._runner.call(self._async.list_objectives(run_id))
+
+    def objectives(self, run_id: str) -> RunObjectivesRead:
+        return self._runner.call(self._async.objectives(run_id))
+
+    def get_objective(self, run_id: str, objective_id: str) -> ObjectiveDetail:
+        return self._runner.call(self._async.get_objective(run_id, objective_id))
+
+    def get_objective_answer(self, run_id: str, objective_id: str) -> ObjectiveAnswerExport:
+        return self._runner.call(self._async.get_objective_answer(run_id, objective_id))
 
     def iter_runs(
         self,
@@ -594,6 +744,55 @@ class SwarmsClient:
 
 
 _copy_method_docs(SwarmsClient, AsyncSwarms)
+
+
+class RunInteractionsClient:
+    def __init__(self, runner: Runner, source: AsyncRunInteractions) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create_approval(
+        self, run_id: str, request: RunApprovalCreateRequest, *, idempotency_key: str | None = None
+    ) -> RunApprovalRequestReceipt:
+        return self._runner.call(
+            self._async.create_approval(run_id, request, idempotency_key=idempotency_key)
+        )
+
+    def questions(
+        self, run_id: str, *, status: str | None = None, cursor: str | None = None, limit: int = 20
+    ) -> RunQuestionPage:
+        return self._runner.call(
+            self._async.questions(run_id, status=status, cursor=cursor, limit=limit)
+        )
+
+    def reply_question(
+        self,
+        run_id: str,
+        question_id: str,
+        reply: RunQuestionReplyRequest,
+        *,
+        idempotency_key: str | None = None,
+    ) -> RunQuestionReplyReceipt:
+        return self._runner.call(
+            self._async.reply_question(run_id, question_id, reply, idempotency_key=idempotency_key)
+        )
+
+    def cancel_question(
+        self,
+        run_id: str,
+        question_id: str,
+        request: RunQuestionCancelRequest,
+        *,
+        idempotency_key: str | None = None,
+    ) -> RunQuestionCancelReceipt:
+        return self._runner.call(
+            self._async.cancel_question(
+                run_id, question_id, request, idempotency_key=idempotency_key
+            )
+        )
+
+
+_copy_method_docs(RunInteractionsClient, AsyncRunInteractions)
 
 
 class ApiKeysClient:
@@ -755,6 +954,9 @@ class BillingClient:
     def balance(self) -> Balance:
         return self._runner.call(self._async.balance())
 
+    def overview(self) -> BillingOverview:
+        return self._runner.call(self._async.overview())
+
     def plans(self) -> PlanCatalog:
         return self._runner.call(self._async.plans())
 
@@ -786,7 +988,7 @@ class BillingClient:
         self,
         *,
         plan_id: str | None = None,
-        pack_id: CheckoutRequestPackId | None = None,
+        pack_id: CheckoutRequestPackId | str | None = None,
         credit: Money | None = None,
         idempotency_key: str | None = None,
     ) -> CheckoutSession:
@@ -890,3 +1092,806 @@ class BillingClient:
 
 
 _copy_method_docs(BillingClient, AsyncBilling)
+
+
+class NotebooksClient:
+    def __init__(self, runner: Runner, source: AsyncNotebooks) -> None:
+        self._runner = runner
+        self._async = source
+
+    def list_notebooks(self, *, limit: int = 20, cursor: str | None = None) -> NotebookPage:
+        return self._runner.call(self._async.list_notebooks(limit=limit, cursor=cursor))
+
+    def iter_notebooks(
+        self, *, limit: int = 20, cursor: str | None = None
+    ) -> Iterator[NotebookSummary]:
+        return self._runner.iterate(self._async.iter_notebooks(limit=limit, cursor=cursor))
+
+
+_copy_method_docs(NotebooksClient, AsyncNotebooks)
+
+
+class ArtifactoryClient:
+    def __init__(self, runner: Runner, source: AsyncArtifactory) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create_record(
+        self,
+        notebook_id: str,
+        title: str,
+        payload: ArtifactoryPayload,
+        *,
+        origin: ArtifactoryOrigin | str = ArtifactoryOrigin.AGENT,
+        run_id: str | None = None,
+        author_kind: ArtifactoryAuthorKind | str | None = None,
+        pinned: bool | None = None,
+        summary: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> ArtifactoryRecord:
+        return self._runner.call(
+            self._async.create_record(
+                notebook_id,
+                title,
+                payload,
+                origin=origin,
+                run_id=run_id,
+                author_kind=author_kind,
+                pinned=pinned,
+                summary=summary,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def list_records(
+        self,
+        notebook_id: str,
+        *,
+        category: ArtifactoryCategory | str | None = None,
+        origin: ArtifactoryOrigin | str | None = None,
+        run_id: str | None = None,
+        pinned_only: bool = False,
+    ) -> ArtifactoryRecordList:
+        return self._runner.call(
+            self._async.list_records(
+                notebook_id,
+                category=category,
+                origin=origin,
+                run_id=run_id,
+                pinned_only=pinned_only,
+            )
+        )
+
+    def resolve_preference(
+        self, notebook_id: str, *, run_id: str | None = None
+    ) -> ArtifactoryRecord:
+        return self._runner.call(self._async.resolve_preference(notebook_id, run_id=run_id))
+
+    def get_record(self, record_id: str) -> ArtifactoryRecord:
+        return self._runner.call(self._async.get_record(record_id))
+
+    def revise_record(
+        self,
+        record_id: str,
+        *,
+        payload: ArtifactoryPayload | None = None,
+        title: str | None = None,
+        summary: str | None = None,
+        pinned: bool | None = None,
+        author_kind: ArtifactoryAuthorKind | str | None = None,
+        expected_revision: int | None = None,
+        expected_supersedes_digest: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> ArtifactoryRecord:
+        return self._runner.call(
+            self._async.revise_record(
+                record_id,
+                payload=payload,
+                title=title,
+                summary=summary,
+                pinned=pinned,
+                author_kind=author_kind,
+                expected_revision=expected_revision,
+                expected_supersedes_digest=expected_supersedes_digest,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+
+_copy_method_docs(ArtifactoryClient, AsyncArtifactory)
+
+
+class IndexClient:
+    def __init__(self, runner: Runner, source: AsyncIndex) -> None:
+        self._runner = runner
+        self._async = source
+
+    def capabilities(self) -> IndexCapabilities:
+        return self._runner.call(self._async.capabilities())
+
+    def search(
+        self,
+        query: str,
+        *,
+        collections: Sequence[str] | None = None,
+        result_count: int | None = None,
+        idempotency_key: str | None = None,
+    ) -> IndexKeyed[IndexFastSearchResult]:
+        return self._runner.call(
+            self._async.search(
+                query,
+                collections=collections,
+                result_count=result_count,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def start(
+        self,
+        query: str,
+        *,
+        collections: Sequence[str] | None = None,
+        result_count: int | None = None,
+        maximum_charge: str | Decimal | None = None,
+        deadline_seconds: int | None = None,
+        idempotency_key: str | None = None,
+    ) -> IndexKeyed[IndexSearchStatus]:
+        return self._runner.call(
+            self._async.start(
+                query,
+                collections=collections,
+                result_count=result_count,
+                maximum_charge=maximum_charge,
+                deadline_seconds=deadline_seconds,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def get(self, search_id: str) -> IndexSearchStatus:
+        return self._runner.call(self._async.get(search_id))
+
+    def get_by_receipt(self, receipt_id: str) -> IndexSearchStatus:
+        return self._runner.call(self._async.get_by_receipt(receipt_id))
+
+    def get_by_request(self, request_id: str) -> IndexSearchStatus:
+        return self._runner.call(self._async.get_by_request(request_id))
+
+    def result(self, search_id: str) -> IndexSearchResult:
+        return self._runner.call(self._async.result(search_id))
+
+    def wait(
+        self,
+        search_id: str,
+        *,
+        timeout_seconds: float = INDEX_WAIT_SECONDS_DEFAULT,
+        poll_seconds: float = INDEX_POLL_SECONDS_DEFAULT,
+    ) -> IndexSearchResult:
+        return self._runner.call(
+            self._async.wait(search_id, timeout_seconds=timeout_seconds, poll_seconds=poll_seconds)
+        )
+
+    def cancel(
+        self, search_id: str, *, idempotency_key: str | None = None
+    ) -> IndexKeyed[IndexSearchStatus]:
+        return self._runner.call(self._async.cancel(search_id, idempotency_key=idempotency_key))
+
+    def contents(
+        self,
+        contribution_id: str,
+        revision_id: str,
+        *,
+        asset_id: str | None = None,
+        start_byte: int | None = None,
+        max_bytes: int | None = None,
+        idempotency_key: str | None = None,
+    ) -> IndexKeyed[IndexContents]:
+        return self._runner.call(
+            self._async.contents(
+                contribution_id,
+                revision_id,
+                asset_id=asset_id,
+                start_byte=start_byte,
+                max_bytes=max_bytes,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+
+_copy_method_docs(IndexClient, AsyncIndex)
+
+
+class ArtifactsClient:
+    def __init__(self, runner: Runner, source: AsyncArtifacts) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create_artifact(
+        self,
+        notebook_id: str,
+        title: str,
+        kind: ArtifactKind | str,
+        content: str,
+        summary: str,
+        *,
+        origin: ArtifactOrigin | str = ArtifactOrigin.AGENT,
+        run_id: str | None = None,
+        files: Sequence[ArtifactBundleFile] | None = None,
+        idempotency_key: str | None = None,
+    ) -> HostedArtifact:
+        return self._runner.call(
+            self._async.create_artifact(
+                notebook_id,
+                title,
+                kind,
+                content,
+                summary,
+                origin=origin,
+                run_id=run_id,
+                files=files,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def update_artifact(
+        self,
+        artifact_id: str,
+        content: str,
+        summary: str,
+        *,
+        author_kind: AuthorKind | str | None = None,
+        files: Sequence[ArtifactBundleFile] | None = None,
+        idempotency_key: str | None = None,
+    ) -> HostedArtifact:
+        return self._runner.call(
+            self._async.update_artifact(
+                artifact_id,
+                content,
+                summary,
+                author_kind=author_kind,
+                files=files,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def list_artifacts(
+        self,
+        notebook_id: str,
+        *,
+        run_id: str | None = None,
+        kind: ArtifactKind | str | None = None,
+        origin: ArtifactOrigin | str | None = None,
+        q: str | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+    ) -> ArtifactList:
+        return self._runner.call(
+            self._async.list_artifacts(
+                notebook_id,
+                run_id=run_id,
+                kind=kind,
+                origin=origin,
+                q=q,
+                limit=limit,
+                cursor=cursor,
+            )
+        )
+
+    def get_artifact(self, artifact_id: str) -> HostedArtifact:
+        return self._runner.call(self._async.get_artifact(artifact_id))
+
+    def diff_artifact(
+        self, artifact_id: str, *, from_revision: int | None = None, to_revision: int | None = None
+    ) -> HostedArtifactDiff:
+        return self._runner.call(
+            self._async.diff_artifact(
+                artifact_id, from_revision=from_revision, to_revision=to_revision
+            )
+        )
+
+    def get_artifact_bytes(
+        self,
+        artifact_id: str,
+        *,
+        revision_id: str | None = None,
+        digest_sha256: str | None = None,
+        asset_path: str | None = None,
+    ) -> bytes:
+        return self._runner.call(
+            self._async.get_artifact_bytes(
+                artifact_id,
+                revision_id=revision_id,
+                digest_sha256=digest_sha256,
+                asset_path=asset_path,
+            )
+        )
+
+    def get_artifact_content(
+        self,
+        artifact_id: str,
+        *,
+        revision_id: str | None = None,
+        digest_sha256: str | None = None,
+        asset_path: str | None = None,
+    ) -> str:
+        return self._runner.call(
+            self._async.get_artifact_content(
+                artifact_id,
+                revision_id=revision_id,
+                digest_sha256=digest_sha256,
+                asset_path=asset_path,
+            )
+        )
+
+    def get_artifact_content_inline(
+        self,
+        artifact_id: str,
+        *,
+        revision_id: str | None = None,
+        digest_sha256: str | None = None,
+        asset_path: str | None = None,
+    ) -> McpOutputContent:
+        return self._runner.call(
+            self._async.get_artifact_content_inline(
+                artifact_id,
+                revision_id=revision_id,
+                digest_sha256=digest_sha256,
+                asset_path=asset_path,
+            )
+        )
+
+    def share_artifact(
+        self,
+        artifact_id: str,
+        *,
+        scope: ArtifactShareScope | str = ArtifactShareScope.ORG,
+        idempotency_key: str | None = None,
+    ) -> ArtifactShareGrant:
+        return self._runner.call(
+            self._async.share_artifact(artifact_id, scope=scope, idempotency_key=idempotency_key)
+        )
+
+    def revoke_artifact_share(
+        self, artifact_id: str, *, share_id: str | None = None
+    ) -> ArtifactShareGrant:
+        return self._runner.call(self._async.revoke_artifact_share(artifact_id, share_id=share_id))
+
+    def resolve_artifact_share(
+        self, share_id: str, *, asset_path: str | None = None
+    ) -> SharedArtifactAsset:
+        return self._runner.call(
+            self._async.resolve_artifact_share(share_id, asset_path=asset_path)
+        )
+
+
+_copy_method_docs(ArtifactsClient, AsyncArtifacts)
+
+
+class ExperimentsClient:
+    def __init__(self, runner: Runner, source: AsyncExperiments) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create_experiment(
+        self,
+        notebook_id: str,
+        run_id: str,
+        title: str,
+        specification: str,
+        arms: Sequence[str],
+        *,
+        hypothesis: str | None = None,
+        pinned_inputs: Sequence[str] = (),
+        stopping_criteria: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> ExperimentRecord:
+        return self._runner.call(
+            self._async.create_experiment(
+                notebook_id,
+                run_id,
+                title,
+                specification,
+                arms,
+                hypothesis=hypothesis,
+                pinned_inputs=pinned_inputs,
+                stopping_criteria=stopping_criteria,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def revise_experiment(
+        self,
+        experiment_id: str,
+        *,
+        title: str | None = None,
+        specification: str | None = None,
+        hypothesis: str | None = None,
+        arms: Sequence[str] | None = None,
+        stopping_criteria: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> ExperimentRecord:
+        return self._runner.call(
+            self._async.revise_experiment(
+                experiment_id,
+                title=title,
+                specification=specification,
+                hypothesis=hypothesis,
+                arms=arms,
+                stopping_criteria=stopping_criteria,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def get_experiment(self, experiment_id: str) -> ExperimentRecord:
+        return self._runner.call(self._async.get_experiment(experiment_id))
+
+    def list_experiments(
+        self,
+        notebook_id: str,
+        *,
+        run_id: str | None = None,
+        q: str | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+    ) -> ExperimentList:
+        return self._runner.call(
+            self._async.list_experiments(
+                notebook_id, run_id=run_id, q=q, limit=limit, cursor=cursor
+            )
+        )
+
+
+_copy_method_docs(ExperimentsClient, AsyncExperiments)
+
+
+class ResearchLogsClient:
+    def __init__(self, runner: Runner, source: AsyncResearchLogs) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create_log(
+        self,
+        notebook_id: str,
+        *,
+        title: str,
+        summary: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> ResearchLogSummary:
+        return self._runner.call(
+            self._async.create_log(
+                notebook_id, title=title, summary=summary, idempotency_key=idempotency_key
+            )
+        )
+
+    def append_entry(
+        self,
+        notebook_id: str,
+        category: LogCategory | str,
+        text: str,
+        *,
+        run_id: str | None = None,
+        author_kind: AuthorKind | str = AuthorKind.LOCAL_AGENT,
+        author_label: str | None = None,
+        correction_of: str | None = None,
+        sources: Sequence[ExactReference] = (),
+        artifact_ids: Sequence[str] = (),
+        idempotency_key: str | None = None,
+    ) -> ResearchLogEntry:
+        return self._runner.call(
+            self._async.append_entry(
+                notebook_id,
+                category,
+                text,
+                run_id=run_id,
+                author_kind=author_kind,
+                author_label=author_label,
+                correction_of=correction_of,
+                sources=sources,
+                artifact_ids=artifact_ids,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def correct_entry(
+        self,
+        notebook_id: str,
+        entry_id: str,
+        text: str,
+        *,
+        run_id: str | None = None,
+        sources: Sequence[ExactReference] = (),
+        artifact_ids: Sequence[str] = (),
+        idempotency_key: str | None = None,
+    ) -> ResearchLogEntry:
+        return self._runner.call(
+            self._async.correct_entry(
+                notebook_id,
+                entry_id,
+                text,
+                run_id=run_id,
+                sources=sources,
+                artifact_ids=artifact_ids,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def search_entries(
+        self,
+        notebook_id: str,
+        *,
+        query: str | None = None,
+        category: LogCategory | str | None = None,
+        run_id: str | None = None,
+        author_kind: AuthorKind | str | None = None,
+        q: str | None = None,
+        limit: int | None = None,
+        cursor: str | None = None,
+        order: LogOrder | str | None = None,
+    ) -> ResearchLogPage:
+        return self._runner.call(
+            self._async.search_entries(
+                notebook_id,
+                query=query,
+                category=category,
+                run_id=run_id,
+                author_kind=author_kind,
+                q=q,
+                limit=limit,
+                cursor=cursor,
+                order=order,
+            )
+        )
+
+    def export_log(
+        self, notebook_id: str, *, run_id: str | None = None, fmt: str = "markdown"
+    ) -> ResearchLogExport:
+        return self._runner.call(self._async.export_log(notebook_id, run_id=run_id, fmt=fmt))
+
+
+_copy_method_docs(ResearchLogsClient, AsyncResearchLogs)
+
+
+class RegistryCredentialsClient:
+    def __init__(self, runner: Runner, source: AsyncRegistryCredentials) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create(
+        self,
+        name: str,
+        purpose: CredentialPurpose | str,
+        auth_scheme: RegistryAuthScheme | str,
+        secret_payload: Mapping[str, str],
+        *,
+        allowed_hosts: Sequence[str] | None = None,
+        allowed_repo_prefix: str | None = None,
+        operation_id: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> RegistryCredential:
+        return self._runner.call(
+            self._async.create(
+                name,
+                purpose,
+                auth_scheme,
+                secret_payload,
+                allowed_hosts=allowed_hosts,
+                allowed_repo_prefix=allowed_repo_prefix,
+                operation_id=operation_id,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def create_registry_pull(
+        self,
+        name: str,
+        username: str,
+        password: str,
+        *,
+        allowed_hosts: Sequence[str] | None = None,
+        allowed_repo_prefix: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> RegistryCredential:
+        return self._runner.call(
+            self._async.create_registry_pull(
+                name,
+                username,
+                password,
+                allowed_hosts=allowed_hosts,
+                allowed_repo_prefix=allowed_repo_prefix,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def create_bucket_mount(
+        self,
+        name: str,
+        access_key_id: str,
+        secret_access_key: str,
+        *,
+        allowed_hosts: Sequence[str] | None = None,
+        allowed_repo_prefix: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> RegistryCredential:
+        return self._runner.call(
+            self._async.create_bucket_mount(
+                name,
+                access_key_id,
+                secret_access_key,
+                allowed_hosts=allowed_hosts,
+                allowed_repo_prefix=allowed_repo_prefix,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def create_sandbox_env(
+        self, name: str, env_vars: Mapping[str, str], *, idempotency_key: str | None = None
+    ) -> RegistryCredential:
+        return self._runner.call(
+            self._async.create_sandbox_env(name, env_vars, idempotency_key=idempotency_key)
+        )
+
+    def list(
+        self,
+        *,
+        purpose: CredentialPurpose | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> RegistryCredentialPage:
+        return self._runner.call(self._async.list(purpose=purpose, limit=limit, cursor=cursor))
+
+    def iter(
+        self,
+        *,
+        purpose: CredentialPurpose | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> Iterator[RegistryCredential]:
+        return self._runner.iterate(self._async.iter(purpose=purpose, limit=limit, cursor=cursor))
+
+    def delete(self, credential_id: str) -> RegistryCredential:
+        return self._runner.call(self._async.delete(credential_id))
+
+    def revoke(self, credential_id: str) -> RegistryCredential:
+        return self._runner.call(self._async.revoke(credential_id))
+
+
+_copy_method_docs(RegistryCredentialsClient, AsyncRegistryCredentials)
+
+
+class ImagesClient:
+    def __init__(self, runner: Runner, source: AsyncImages) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create_raw(
+        self, body: Mapping[str, JsonValue], *, idempotency_key: str | None = None
+    ) -> SandboxEnvironmentImage:
+        return self._runner.call(self._async.create_raw(body, idempotency_key=idempotency_key))
+
+    def create_from_builder(
+        self, image: Image, *, idempotency_key: str | None = None
+    ) -> SandboxEnvironmentImage:
+        return self._runner.call(
+            self._async.create_from_builder(image, idempotency_key=idempotency_key)
+        )
+
+    def list(
+        self,
+        *,
+        status: SandboxEnvironmentImageStatus | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> SandboxEnvironmentImagePage:
+        return self._runner.call(self._async.list(status=status, limit=limit, cursor=cursor))
+
+    def iter(
+        self,
+        *,
+        status: SandboxEnvironmentImageStatus | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> Iterator[SandboxEnvironmentImage]:
+        return self._runner.iterate(self._async.iter(status=status, limit=limit, cursor=cursor))
+
+    def get(self, image_id: str) -> SandboxEnvironmentImage:
+        return self._runner.call(self._async.get(image_id))
+
+    def delete(self, image_id: str) -> SandboxEnvironmentImage:
+        return self._runner.call(self._async.delete(image_id))
+
+
+_copy_method_docs(ImagesClient, AsyncImages)
+
+
+class VolumesClient:
+    def __init__(self, runner: Runner, source: AsyncVolumes) -> None:
+        self._runner = runner
+        self._async = source
+
+    def create(
+        self,
+        name: str,
+        *,
+        kind: SandboxVolumeKind | str = SandboxVolumeKind.PERSISTENT,
+        run_id: str | None = None,
+        quota_bytes: int | None = None,
+        lifecycle_class: VolumeLifecycleClass | str | None = None,
+        authorized_writers: Sequence[str] | None = None,
+        bucket_name: str | None = None,
+        bucket_endpoint_url: str | None = None,
+        bucket_key_prefix: str | None = None,
+        bucket_credential_id: str | None = None,
+        oidc_auth_role_arn: str | None = None,
+        expires_at: str | None = None,
+        operation_id: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> SandboxVolume:
+        return self._runner.call(
+            self._async.create(
+                name,
+                kind=kind,
+                run_id=run_id,
+                quota_bytes=quota_bytes,
+                lifecycle_class=lifecycle_class,
+                authorized_writers=authorized_writers,
+                bucket_name=bucket_name,
+                bucket_endpoint_url=bucket_endpoint_url,
+                bucket_key_prefix=bucket_key_prefix,
+                bucket_credential_id=bucket_credential_id,
+                oidc_auth_role_arn=oidc_auth_role_arn,
+                expires_at=expires_at,
+                operation_id=operation_id,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+    def list(
+        self,
+        *,
+        kind: SandboxVolumeKind | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> SandboxVolumePage:
+        return self._runner.call(self._async.list(kind=kind, limit=limit, cursor=cursor))
+
+    def iter(
+        self,
+        *,
+        kind: SandboxVolumeKind | str | None = None,
+        limit: int = 20,
+        cursor: str | None = None,
+    ) -> Iterator[SandboxVolume]:
+        return self._runner.iterate(self._async.iter(kind=kind, limit=limit, cursor=cursor))
+
+    def get(self, volume_id: str) -> SandboxVolume:
+        return self._runner.call(self._async.get(volume_id))
+
+    def delete(self, volume_id: str) -> SandboxVolume:
+        return self._runner.call(self._async.delete(volume_id))
+
+    def snapshot(
+        self,
+        volume_id: str,
+        *,
+        name: str | None = None,
+        expected_revision: int | None = None,
+        require_digest: bool | None = None,
+        share_scope: VolumeShareScope | str | None = None,
+        files: Sequence[VolumeSnapshotFileInput] | None = None,
+        operation_id: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> SandboxVolumeSnapshot:
+        return self._runner.call(
+            self._async.snapshot(
+                volume_id,
+                name=name,
+                expected_revision=expected_revision,
+                require_digest=require_digest,
+                share_scope=share_scope,
+                files=files,
+                operation_id=operation_id,
+                idempotency_key=idempotency_key,
+            )
+        )
+
+
+_copy_method_docs(VolumesClient, AsyncVolumes)
