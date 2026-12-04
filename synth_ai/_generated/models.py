@@ -6904,6 +6904,7 @@ class UsageRecord(WireModel):
         allow_inf_nan=False,
     )
     record_id: str
+    response_id: Annotated[str, Field(pattern="^resp_[0-9a-f]{32}$")] | None = None
     run_id: RunId | None
     session_kind: Annotated[
         UsageRecordSessionKind, BeforeValidator(enum_value(UsageRecordSessionKind))

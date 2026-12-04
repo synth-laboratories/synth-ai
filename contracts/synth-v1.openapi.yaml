@@ -6436,6 +6436,14 @@ paths:
       x-synth-idempotency: domain_key
       x-synth-idempotency-key: true
       summary: Read an exact-source byte window (metered).
+      description: Every window, first read and Idempotency-Key replay alike, is reviewed by the OpenMonitor delivery review (policy
+        index-delivery-review-2026-12-02) before it is returned or charged; unreviewed bytes are never returned. Passed answers 200 and
+        is charged $0.001 once; its receipt records monitor passed, the policy, the reviewed sha256 and the review id. 403
+        index_result_withheld when the review withheld the window (charged $0, charge_reason monitor_withheld). 503
+        index_result_review_unavailable when the review could not decide (no reviewer, broker outage, uncertain verdict, or a verdict
+        on other bytes); upstream_service openmonitor_broker with the broker's upstream_code when it answered; charged $0
+        (monitor_unavailable); retryable when the broker allows a resend, and a replay re-reads and re-reviews. A replay keeps the
+        first recorded answer's charge.
       x-synth-status: implemented
       x-synth-owner: dec2-index
       x-synth-source: core/internal/public/indexsearch/http.go
@@ -17965,6 +17973,10 @@ components:
       properties:
         record_id:
           type: string
+        response_id:
+          type: string
+          pattern: '^resp_[0-9a-f]{32}$'
+          description: Shoal Responses API ID for a settled inference response. Omitted when the record has no public response ID.
         run_id:
           oneOf:
           - $ref: '#/components/schemas/RunId'
