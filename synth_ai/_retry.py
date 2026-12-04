@@ -1,12 +1,16 @@
 """Bounded retry policy shared by operations and run observation."""
 
+from __future__ import annotations
+
 import math
 import random
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from typing import TYPE_CHECKING
 
-from ._generated.models import Problem
+if TYPE_CHECKING:
+    from ._generated.models import Problem
 
 # Servers that predate contract 1.4.0's typed `retryable` Problem member still mark an event
 # owner handoff (for example during a deploy) only by this code and status.
@@ -45,9 +49,8 @@ class RetryPolicy:
         if server_delay is None:
             return None
         backoff = min(self.backoff_max_seconds, self.backoff_seconds * float(2**attempt))
-        return max(server_delay if value is not None else 0, backoff) + random.uniform(
-            0, self.jitter_seconds
-        )
+        jitter = random.uniform(0, self.jitter_seconds)  # noqa: S311 -- non-cryptographic backoff jitter
+        return max(server_delay if value is not None else 0, backoff) + jitter
 
 
 def retry_delay(value: str | None, attempt: int) -> float | None:
@@ -61,6 +64,41 @@ def retry_delay(value: str | None, attempt: int) -> float | None:
         except (ValueError, TypeError, OverflowError):
             return None
     return max(0, seconds) if math.isfinite(seconds) else None
+
+
+def retry_after_seconds(value: str | None) -> int | None:
+    """Preserve delta-seconds or an HTTP date without rounding the server delay down."""
+    if value is None:
+        return None
+    delay = retry_delay(value, 0)
+    return math.ceil(delay) if delay is not None else None
+
+
+def server_retry_after(header: str | None, problem: Problem | None) -> str | None:
+    """The server's retry advice as a Retry-After value.
+
+    A Problem's `retry_after_ms` (contract-bounded 1 ms..1 h) is the precise advice and
+    wins; otherwise the `Retry-After` header, which Core rounds up to whole seconds.
+    """
+    if problem is not None and problem.retry_after_ms is not None:
+        return retry_after_ms_value(problem.retry_after_ms)
+    return header
+
+
+# Orchestra is still settling the run's replay history; Core refused the read before reading.
+SETTLEMENT_PENDING_CODE = "run_replay_settlement_pending"
+
+
+def retry_after_ms_value(milliseconds: int | None) -> str | None:
+    """Core's millisecond retry advice as a Retry-After value (None keeps local backoff)."""
+    return None if milliseconds is None else str(milliseconds / 1000)
+
+
+def refusal_advice(retry_after_seconds: int | None, problem: Problem) -> str | None:
+    """A raised refusal's retry advice: body `retry_after_ms`, else its Retry-After seconds."""
+    return server_retry_after(
+        None if retry_after_seconds is None else str(retry_after_seconds), problem
+    )
 
 
 def stream_refusal_retryable(problem: Problem) -> bool:

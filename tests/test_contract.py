@@ -7,9 +7,11 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from synth_ai._generated.models import MODELS
+from synth_ai._generated.models import MODELS, UsageKeyBucket
 from synth_ai._generated.operations import OPERATIONS
 from synth_ai._transport import Transport
+from synth_ai.mcp.index_tools import INDEX_TOOLS
+from synth_ai.mcp.server import CONTRACT_TOOLS
 from synth_ai.mcp.tools import TOOLS
 
 ROOT = Path(__file__).parents[1]
@@ -25,13 +27,13 @@ def resolve(doc, value):
 
 
 def test_generated_drift():
-    for script in ["gen_contract.py", "gen_sync.py"]:
+    for script in ["gen_contract.py", "gen_catalog.py", "gen_sync.py", "gen_file_limits.py"]:
         subprocess.run([sys.executable, str(ROOT / "scripts" / script), "--check"], check=True)
 
 
 def test_every_request_has_a_runtime_validator():
     assert {
-        op["request_model"] for op in OPERATIONS.values() if op["request_model"]
+        op["request_model"] for op in OPERATIONS.values() if op["request_model"] is not None
     } <= MODELS.keys()
 
 
@@ -56,15 +58,27 @@ def test_mcp_inventory(contract):
         for op in item.values()
         if isinstance(op, dict) and "x-synth-mcp-name" in op
     }
+    # The Index ops are implemented, so the generated (hosted) catalog lists them; the
+    # stdio server serves its SDK-backed Index tools under the same contract names instead
+    # of the generated entries. waitIndexSearch is a client-side composite with no contract op.
+    index = {
+        tool["operationId"]: tool["name"]
+        for tool in INDEX_TOOLS
+        if tool["operationId"] != "waitIndexSearch"
+    }
     assert {tool["operationId"]: tool["name"] for tool in TOOLS} == declared
-    assert TOOLS == json.loads((ROOT / "contracts/mcp-tools.json").read_text())["tools"]
+    assert index.items() <= declared.items()
+    assert not {tool["name"] for tool in INDEX_TOOLS} & {tool["name"] for tool in CONTRACT_TOOLS}
+    assert json.loads((ROOT / "contracts/mcp-tools.json").read_text())["tools"] == TOOLS
 
 
 @pytest.mark.parametrize("oid", OPERATIONS)
 async def test_every_operation_on_wire(contract, oid):
     op = OPERATIONS[oid]
     source = contract["paths"][op["path"]][op["method"].lower()]
-    code, response = next(
+    # The lowest 2xx is the delivered success: getIndexSearchResult also declares
+    # 202 (review pending), which the SDK surfaces as a retryable refusal.
+    code, response = min(
         (int(code), resolve(contract, response))
         for code, response in source["responses"].items()
         if code.startswith("2")
@@ -85,7 +99,7 @@ async def test_every_operation_on_wire(contract, oid):
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
         transport = Transport("https://example.test", "fixture", client=client)
         result = await transport.invoke(
-            oid, path={name: "fixture" for name in op["path_params"]}, idempotency_key="stable-key"
+            oid, path=dict.fromkeys(op["path_params"], "fixture"), idempotency_key="stable-key"
         )
         if expected is not None:
             assert isinstance(result, BaseModel)
@@ -99,7 +113,9 @@ async def test_every_operation_on_wire(contract, oid):
 def test_generated_mcp_name_scope_and_argument_parity():
     hosted = json.loads((ROOT / "contracts/mcp-tools.json").read_text())
     by_name = {tool["name"]: tool for tool in TOOLS}
-    assert len(by_name) == len(hosted["tools"]) == 66  # 1.40.0 adds account_oauth_grant_revoke
+    assert (
+        len(by_name) == len(hosted["tools"]) == 124
+    )  # 1.47.0 + sandbox primitives (113) + run services & trial comparisons (2) + Index (9)
     assert {
         "swarms_run_pause",
         "swarms_run_resume",
@@ -110,6 +126,8 @@ def test_generated_mcp_name_scope_and_argument_parity():
         "swarms_run_message_send",
         "swarms_run_messages",
         "swarms_run_message",
+        "swarms_run_services_list",
+        "swarms_run_trial_comparisons_list",
     } <= set(by_name)
     for tool in hosted["tools"]:
         local = by_name.pop(tool["name"])
@@ -126,7 +144,9 @@ def test_a_nullable_constrained_field_accepts_null():
         "output_tokens": 0,
         "records": 0,
     }
-    assert MODELS["UsageKeyBucket"].model_validate({**bucket, "key_id": None}).key_id is None
+    parsed = MODELS["UsageKeyBucket"].model_validate({**bucket, "key_id": None})
+    assert isinstance(parsed, UsageKeyBucket)
+    assert parsed.key_id is None
 
 
 def test_generated_models_never_constrain_null():

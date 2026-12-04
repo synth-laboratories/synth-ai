@@ -1,0 +1,14 @@
+{
+  "body": {
+    "code": "index_scope_missing",
+    "detail": "This credential does not grant index:read. Mint a key or re-consent with it.",
+    "instance": "urn:request:ID",
+    "outcome": "not_accepted",
+    "service": "synth-backend",
+    "stage": "public_index_search",
+    "status": 403,
+    "title": "Forbidden",
+    "type": "https://docs.usesynth.ai/errors/index_scope_missing"
+  },
+  "status_code": 403
+}

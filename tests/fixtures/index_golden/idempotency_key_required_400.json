@@ -1,0 +1,14 @@
+{
+  "body": {
+    "code": "idempotency_key_required",
+    "detail": "Bad Request",
+    "instance": "urn:request:ID",
+    "outcome": "not_accepted",
+    "service": "synth-backend",
+    "stage": "public_index_search",
+    "status": 400,
+    "title": "Bad Request",
+    "type": "https://docs.usesynth.ai/errors/idempotency_key_required"
+  },
+  "status_code": 400
+}

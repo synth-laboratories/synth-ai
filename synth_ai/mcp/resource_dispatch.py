@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel, JsonValue
 
-from .._generated.models import (
+from synth_ai._generated.models import (
     AutoReloadRequest,
     CheckoutRequest,
     MintApiKeyRequest,
@@ -16,9 +16,10 @@ from .._generated.models import (
     UploadCreateRequest,
     UsageExportRequest,
 )
-from ..aclient import AsyncSynthClient
-from ..errors import ResponseContractError, local_problem
+from synth_ai.aclient import AsyncSynthClient
+
 from ._arguments import optional, page_limit, required
+from .research_dispatch import dispatch_research
 
 __all__ = ["dispatch_resource"]
 
@@ -27,6 +28,8 @@ async def dispatch_resource(
     client: AsyncSynthClient, operation: str, arguments: Mapping[str, JsonValue]
 ) -> BaseModel | None:
     match operation:
+        case "getVersion":
+            return await client.version()
         case "acceptTerms":
             terms = required(arguments, "body", TermsAcceptanceRequest)
             return await client.account.accept_terms(
@@ -190,6 +193,4 @@ async def dispatch_resource(
                 idempotency_key=optional(arguments, "idempotency_key", str),
             )
         case _:
-            raise ResponseContractError(
-                local_problem("mcp_operation_unbound", "mcp_dispatch", detail=operation)
-            )
+            return await dispatch_research(client, operation, arguments)

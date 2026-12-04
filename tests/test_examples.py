@@ -51,6 +51,7 @@ async def test_documented_workflows_execute_against_wire_fixtures(contract, tmp_
                             "name": "General",
                             "description": "General",
                             "requires_research_task": False,
+                            "supports_guidance": True,
                             "default": True,
                             "available": True,
                         }

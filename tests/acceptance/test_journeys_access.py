@@ -66,8 +66,9 @@ def test_member_is_refused_billing_admin_change(contract, tmp_path, surface, bin
 @pytest.mark.parametrize(
     ("denial_status", "denial_code", "verdict"),
     [
-        (401, "api_key_invalid", Verdict.PASS),
-        (403, "api_key_invalid", Verdict.FAIL),
+        (401, "api_key_revoked", Verdict.PASS),
+        (401, "api_key_invalid", Verdict.FAIL),
+        (403, "api_key_revoked", Verdict.FAIL),
         (401, "authentication_required", Verdict.FAIL),
     ],
 )

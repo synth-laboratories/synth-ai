@@ -13,24 +13,46 @@ from __future__ import annotations
 import errno
 import hashlib
 import json
-import os
 import subprocess
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
-from typing import Optional, Protocol, cast
+from typing import TYPE_CHECKING, Optional, Protocol, cast
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
-from synth_ai import SynthClient
-from synth_ai._generated.models import CheckoutRequestPackId, MintApiKeyRequestPurpose, Scope
+from synth_ai import ArtifactoryHypothesis, SynthClient
+from synth_ai._generated.models import (
+    CreateRegistryCredentialRequest,
+    CreateSandboxVolumeRequest,
+    CreateSandboxVolumeSnapshotRequest,
+    RunApprovalCreateRequest,
+    RunApprovalDecisionRequest,
+    RunQuestionCancelRequest,
+    RunQuestionReplyRequest,
+    SandboxVolumeKind,
+)
 from synth_ai.errors import SwarmsAPIError, SynthError
+from synth_ai.mcp.index_tools import INDEX_TOOLS
 from synth_ai.models import MessageKind, Money, OptimizerRequest, RunLimitUpdate
 
+from ._surface_cli import (
+    CLI_ARGV,
+    body_file,
+    continuation_parent,
+    launch_argv,
+    limits_argv,
+    obj,
+    run_id,
+    text,
+    text_file,
+)
 from .mcp_driver import HostedFailure, ToolCaller
+
+if TYPE_CHECKING:
+    from synth_ai._generated.models import CheckoutRequestPackId, MintApiKeyRequestPurpose, Scope
 
 __all__ = [
     "CLI_ARGV",
@@ -43,6 +65,10 @@ __all__ = [
     "SDKSurface",
     "Surface",
     "SurfaceName",
+    "body_file",
+    "launch_argv",
+    "limits_argv",
+    "text_file",
 ]
 
 ROOT = Path(__file__).parents[2]
@@ -113,18 +139,9 @@ def comparable(problem: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
     return {key: value for key, value in problem.items() if key not in PER_REQUEST}
 
 
-def text(body: Mapping[str, JsonValue], name: str) -> Optional[str]:
-    value = body.get(name)
-    return value if isinstance(value, str) else None
-
-
 def integer(body: Mapping[str, JsonValue], name: str) -> Optional[int]:
     value = body.get(name)
     return value if isinstance(value, int) else None
-
-
-def obj(value: JsonValue) -> dict[str, JsonValue]:
-    return value if isinstance(value, dict) else {}
 
 
 def accepted(operation: str, value: object) -> Outcome:
@@ -160,19 +177,6 @@ class Surface(Protocol):
     def call(self, call: Call) -> Outcome: ...
 
 
-def run_id(call: Call) -> str:
-    return call.path["run_id"]
-
-
-def continuation_parent(call: Call) -> Optional[str]:
-    if call.body is None or "continue_from" not in call.body:
-        return None
-    parent = call.body["continue_from"]
-    if not isinstance(parent, str):
-        raise ValueError("continue_from_invalid")
-    return parent
-
-
 def launch(client: SynthClient, call: Call) -> object:
     # The public keyword launch, as a customer writes it. Contract-invalid input
     # reaches the SDK's own validation exactly as a customer's would.
@@ -180,7 +184,7 @@ def launch(client: SynthClient, call: Call) -> object:
     limits = obj(body.get("limits"))
     charge = obj(limits.get("maximum_charge"))
     # Unvalidated on purpose: the SDK's own launch validation must judge it.
-    optimizer = cast(Optional[OptimizerRequest], body.get("optimizer"))
+    optimizer = cast("Optional[OptimizerRequest]", body.get("optimizer"))
     return client.swarms.launch(
         str(body.get("message")),
         budget=str(charge.get("amount")),
@@ -204,7 +208,7 @@ def checkout(client: SynthClient, call: Call) -> object:
     credit = body.get("credit")
     return client.billing.checkout(
         plan_id=text(body, "plan_id"),
-        pack_id=cast(Optional[CheckoutRequestPackId], text(body, "pack_id")),
+        pack_id=cast("Optional[CheckoutRequestPackId]", text(body, "pack_id")),
         credit=None if credit is None else Money.model_validate(credit),
         idempotency_key=call.idempotency_key,
     )
@@ -213,9 +217,9 @@ def checkout(client: SynthClient, call: Call) -> object:
 def mint(client: SynthClient, call: Call) -> object:
     body = dict(call.body or {})
     return client.account.api_keys.mint(
-        purpose=cast(Optional[MintApiKeyRequestPurpose], text(body, "purpose")),
+        purpose=cast("Optional[MintApiKeyRequestPurpose]", text(body, "purpose")),
         name=text(body, "name"),
-        scopes=cast(Optional[list[Scope]], body.get("scopes")),
+        scopes=cast("Optional[list[Scope]]", body.get("scopes")),
         expires_at=text(body, "expires_at"),
         request_id=text(body, "request_id"),
         idempotency_key=call.idempotency_key,
@@ -263,8 +267,8 @@ def update_key(client: SynthClient, call: Call) -> object:
     body = dict(call.body or {})
     return client.account.api_keys.update_grants(
         call.path["key_id"],
-        scopes=cast(list[Scope], body["scopes"]),
-        expected_version=cast(int, body["expected_version"]),
+        scopes=cast("list[Scope]", body["scopes"]),
+        expected_version=cast("int", body["expected_version"]),
     )
 
 
@@ -272,8 +276,8 @@ def update_labels(client: SynthClient, call: Call) -> object:
     body = dict(call.body or {})
     return client.swarms.update_labels(
         run_id(call),
-        labels=cast(dict[str, str], body["labels"]),
-        expected_revision=cast(int, body["expected_revision"]),
+        labels=cast("dict[str, str]", body["labels"]),
+        expected_revision=cast("int", body["expected_revision"]),
     )
 
 
@@ -281,10 +285,66 @@ def output_content(client: SynthClient, call: Call) -> str:
     content = client.swarms.output_content(
         run_id(call),
         call.path["output_id"],
-        revision_id=cast(str, call.query["revision_id"]),
-        digest_sha256=cast(str, call.query["digest_sha256"]),
+        revision_id=cast("str", call.query["revision_id"]),
+        digest_sha256=cast("str", call.query["digest_sha256"]),
     )
     return hashlib.sha256(content).hexdigest()
+
+
+def _create_registry_credential(client: SynthClient, call: Call) -> object:
+    body = CreateRegistryCredentialRequest.model_validate(
+        call.body
+        or {
+            "name": "probe-cred",
+            "purpose": "registry_pull",
+            "auth_scheme": "oci_basic",
+            "secret_payload": {"REGISTRY_USERNAME": "probe", "REGISTRY_PASSWORD": "secret"},
+        }
+    )
+    return client.registry_credentials.create(
+        body.name,
+        body.purpose,
+        body.auth_scheme,
+        body.secret_payload,
+        allowed_hosts=body.allowed_hosts,
+        allowed_repo_prefix=body.allowed_repo_prefix,
+        operation_id=body.operation_id,
+        idempotency_key=call.idempotency_key,
+    )
+
+
+def _create_sandbox_volume(client: SynthClient, call: Call) -> object:
+    body = CreateSandboxVolumeRequest.model_validate(call.body or {"name": "probe-volume"})
+    return client.volumes.create(
+        body.name,
+        kind=body.kind if body.kind is not None else SandboxVolumeKind.PERSISTENT,
+        run_id=body.run_id,
+        quota_bytes=body.quota_bytes,
+        lifecycle_class=body.lifecycle_class,
+        authorized_writers=body.authorized_writers,
+        bucket_name=body.bucket_name,
+        bucket_endpoint_url=body.bucket_endpoint_url,
+        bucket_key_prefix=body.bucket_key_prefix,
+        bucket_credential_id=body.bucket_credential_id,
+        oidc_auth_role_arn=body.oidc_auth_role_arn,
+        expires_at=body.expires_at,
+        operation_id=body.operation_id,
+        idempotency_key=call.idempotency_key,
+    )
+
+
+def _create_sandbox_volume_snapshot(client: SynthClient, call: Call) -> object:
+    body = CreateSandboxVolumeSnapshotRequest.model_validate(call.body or {})
+    return client.volumes.snapshot(
+        call.path["volume_id"],
+        name=body.name,
+        expected_revision=body.expected_revision,
+        require_digest=body.require_digest,
+        share_scope=body.share_scope,
+        files=body.files,
+        operation_id=body.operation_id,
+        idempotency_key=call.idempotency_key,
+    )
 
 
 # Public SDK methods only. An operation absent here is uncovered for the SDK.
@@ -293,10 +353,10 @@ SDK_CALLS: Mapping[str, SdkCall] = {
     "getBalance": lambda c, a: c.billing.balance(),
     "listStatements": lambda c, a: c.billing.statements(),
     "listBillingHistory": lambda c, a: c.billing.history(
-        cursor=cast(Optional[str], a.query.get("cursor")),
-        limit=cast(int, a.query.get("limit", 20)),
-        since=cast(Optional[str], a.query.get("since")),
-        until=cast(Optional[str], a.query.get("until")),
+        cursor=cast("Optional[str]", a.query.get("cursor")),
+        limit=cast("int", a.query.get("limit", 20)),
+        since=cast("Optional[str]", a.query.get("since")),
+        until=cast("Optional[str]", a.query.get("until")),
     ),
     "createCheckout": checkout,
     "getCheckout": lambda c, a: c.billing.checkout_status(a.path["id"]),
@@ -322,9 +382,66 @@ SDK_CALLS: Mapping[str, SdkCall] = {
         a.path["upload_id"], idempotency_key=a.idempotency_key
     ),
     "getRunAllocation": lambda c, a: c.swarms.allocation(run_id(a)),
+    "listRunObjectives": lambda c, a: c.swarms.list_objectives(run_id(a)),
+    "getRunObjective": lambda c, a: c.swarms.get_objective(run_id(a), a.path["objective_id"]),
+    "listRunApprovals": lambda c, a: c.swarms.approvals(
+        run_id(a),
+        status=cast("Optional[str]", a.query.get("status")),
+        cursor=cast("Optional[str]", a.query.get("cursor")),
+        limit=cast("int", a.query.get("limit", 20)),
+    ),
+    "createRunApproval": lambda c, a: c.swarms.interactions.create_approval(
+        run_id(a),
+        RunApprovalCreateRequest.model_validate(
+            a.body
+            or {
+                "approval_id": "apr_probe_1",
+                "action_kind": "tool_call",
+                "summary": "probe",
+                "timeout_ms": 60000,
+            }
+        ),
+        idempotency_key=a.idempotency_key,
+    ),
+    "decideRunApproval": lambda c, a: c.swarms.decide_approval(
+        run_id(a),
+        a.path["approval_id"],
+        RunApprovalDecisionRequest.model_validate(a.body or {"decision": "reject"}),
+        idempotency_key=a.idempotency_key,
+    ),
+    "listRunQuestions": lambda c, a: c.swarms.interactions.questions(
+        run_id(a),
+        status=cast("Optional[str]", a.query.get("status")),
+        cursor=cast("Optional[str]", a.query.get("cursor")),
+        limit=cast("int", a.query.get("limit", 20)),
+    ),
+    "replyRunQuestion": lambda c, a: c.swarms.interactions.reply_question(
+        run_id(a),
+        a.path["question_id"],
+        RunQuestionReplyRequest.model_validate(a.body or {"text": "probe"}),
+        idempotency_key=a.idempotency_key,
+    ),
+    "cancelRunQuestion": lambda c, a: c.swarms.interactions.cancel_question(
+        run_id(a),
+        a.path["question_id"],
+        RunQuestionCancelRequest.model_validate(a.body or {"cause": "probe"}),
+        idempotency_key=a.idempotency_key,
+    ),
     "getRunConfiguration": lambda c, a: c.swarms.configuration(run_id(a)),
     "getRunProgram": lambda c, a: c.swarms.program(run_id(a)),
-    "getRunSandboxes": lambda c, a: c.swarms.sandboxes(run_id(a)),
+    "getRunSandboxes": lambda c, a: c.swarms.sandboxes(
+        run_id(a), resource_after=cast("Optional[str]", a.query.get("resource_after"))
+    ),
+    "listRunServices": lambda c, a: c.swarms.services(
+        run_id(a),
+        resource_after=cast("Optional[str]", a.query.get("resource_after")),
+        limit=cast("int", a.query.get("limit", 20)),
+    ),
+    "listRunTrialComparisons": lambda c, a: c.swarms.trial_comparisons(
+        run_id(a),
+        resource_after=cast("Optional[str]", a.query.get("resource_after")),
+        limit=cast("int", a.query.get("limit", 20)),
+    ),
     "listRunTasks": lambda c, a: c.swarms.tasks(run_id(a)),
     "listRunEvents": event_page,
     "sendRunMessage": send_message,
@@ -340,6 +457,139 @@ SDK_CALLS: Mapping[str, SdkCall] = {
         a.path["key_id"], idempotency_key=a.idempotency_key
     ),
     "revokeApiKey": lambda c, a: c.account.api_keys.revoke(a.path["key_id"]),
+    "getRunReview": lambda c, a: c.swarms.review(run_id(a)),
+    "getArtifact": lambda c, a: c.artifacts.get_artifact(a.path["artifact_id"]),
+    "diffArtifact": lambda c, a: c.artifacts.diff_artifact(
+        a.path["artifact_id"],
+        from_revision=cast("Optional[int]", a.query.get("from_revision")),
+        to_revision=cast("Optional[int]", a.query.get("to_revision")),
+    ),
+    "updateArtifact": lambda c, a: c.artifacts.update_artifact(
+        a.path["artifact_id"],
+        str((a.body or {}).get("content", "")),
+        str((a.body or {}).get("summary", "")),
+        idempotency_key=a.idempotency_key,
+    ),
+    "getArtifactContent": lambda c, a: c.artifacts.get_artifact_content(
+        a.path["artifact_id"],
+        revision_id=cast("Optional[str]", a.query.get("revision_id")),
+        digest_sha256=cast("Optional[str]", a.query.get("digest_sha256")),
+    ),
+    "shareArtifact": lambda c, a: c.artifacts.share_artifact(
+        a.path["artifact_id"],
+        scope=str((a.body or {}).get("scope", "org")),
+        idempotency_key=a.idempotency_key,
+    ),
+    "revokeArtifactShare": lambda c, a: c.artifacts.revoke_artifact_share(a.path["artifact_id"]),
+    "listNotebookArtifacts": lambda c, a: c.artifacts.list_artifacts(
+        a.path["notebook_id"], run_id=cast("Optional[str]", a.query.get("run_id"))
+    ),
+    "createExperiment": lambda c, a: c.experiments.create_experiment(
+        a.path["notebook_id"],
+        str((a.body or {}).get("run_id", "")),
+        str((a.body or {}).get("title", "")),
+        str((a.body or {}).get("specification", "")),
+        cast("Sequence[str]", (a.body or {}).get("arms") or ["baseline"]),
+        idempotency_key=a.idempotency_key,
+    ),
+    "listNotebookExperiments": lambda c, a: c.experiments.list_experiments(
+        a.path["notebook_id"], run_id=cast("Optional[str]", a.query.get("run_id"))
+    ),
+    "getExperiment": lambda c, a: c.experiments.get_experiment(a.path["experiment_id"]),
+    "reviseExperiment": lambda c, a: c.experiments.revise_experiment(
+        a.path["experiment_id"],
+        title=cast("Optional[str]", (a.body or {}).get("title")),
+        specification=cast("Optional[str]", (a.body or {}).get("specification")),
+        hypothesis=cast("Optional[str]", (a.body or {}).get("hypothesis")),
+        stopping_criteria=cast("Optional[str]", (a.body or {}).get("stopping_criteria")),
+        idempotency_key=a.idempotency_key,
+    ),
+    "initResearchLog": lambda c, a: c.research_logs.create_log(
+        a.path["notebook_id"],
+        title=str((a.body or {}).get("title", "")),
+        summary=cast("Optional[str]", (a.body or {}).get("summary")),
+        idempotency_key=a.idempotency_key,
+    ),
+    "appendResearchLogEntry": lambda c, a: c.research_logs.append_entry(
+        a.path["notebook_id"],
+        str((a.body or {}).get("category", "observation")),
+        str((a.body or {}).get("text", "")),
+        run_id=cast("Optional[str]", (a.body or {}).get("run_id")),
+        idempotency_key=a.idempotency_key,
+    ),
+    "searchResearchLog": lambda c, a: c.research_logs.search_entries(
+        a.path["notebook_id"],
+        query=cast("Optional[str]", a.query.get("query")),
+        category=cast("Optional[str]", a.query.get("category")),
+        run_id=cast("Optional[str]", a.query.get("run_id")),
+    ),
+    "correctResearchLogEntry": lambda c, a: c.research_logs.correct_entry(
+        a.path["notebook_id"],
+        a.path["entry_id"],
+        str((a.body or {}).get("text", "")),
+        idempotency_key=a.idempotency_key,
+    ),
+    "listNotebooks": lambda c, a: c.notebooks.list_notebooks(
+        cursor=cast("Optional[str]", a.query.get("cursor"))
+    ),
+    "createArtifactoryRecord": lambda c, a: c.artifactory.create_record(
+        a.path["notebook_id"],
+        str((a.body or {}).get("title", "probe")),
+        ArtifactoryHypothesis.model_validate(
+            (a.body or {}).get("hypothesis") or {"statement": "Tenant-isolation probe."}
+        ),
+        idempotency_key=a.idempotency_key,
+    ),
+    "listArtifactoryRecords": lambda c, a: c.artifactory.list_records(
+        a.path["notebook_id"], run_id=cast("Optional[str]", a.query.get("run_id"))
+    ),
+    "resolveEffectivePreference": lambda c, a: c.artifactory.resolve_preference(
+        a.path["notebook_id"], run_id=cast("Optional[str]", a.query.get("run_id"))
+    ),
+    "getArtifactoryRecord": lambda c, a: c.artifactory.get_record(a.path["record_id"]),
+    "reviseArtifactoryRecord": lambda c, a: c.artifactory.revise_record(
+        a.path["record_id"],
+        summary=str((a.body or {}).get("summary", "Tenant-isolation probe.")),
+        idempotency_key=a.idempotency_key,
+    ),
+    "exportResearchLog": lambda c, a: c.research_logs.export_log(
+        a.path["notebook_id"],
+        run_id=cast("Optional[str]", a.query.get("run_id")),
+        fmt=str(a.query.get("format") or "markdown"),
+    ),
+    "createRegistryCredential": lambda c, a: _create_registry_credential(c, a),
+    "listRegistryCredentials": lambda c, a: c.registry_credentials.list(
+        purpose=cast("Optional[str]", a.query.get("purpose")),
+        limit=cast("int", a.query.get("limit", 20)),
+        cursor=cast("Optional[str]", a.query.get("cursor")),
+    ),
+    "revokeRegistryCredential": lambda c, a: c.registry_credentials.delete(a.path["credential_id"]),
+    "createSandboxImage": lambda c, a: c.images.create_raw(
+        dict(a.body or {}), idempotency_key=a.idempotency_key
+    ),
+    "listSandboxImages": lambda c, a: c.images.list(
+        status=cast("Optional[str]", a.query.get("status")),
+        limit=cast("int", a.query.get("limit", 20)),
+        cursor=cast("Optional[str]", a.query.get("cursor")),
+    ),
+    "getSandboxImage": lambda c, a: c.images.get(a.path["image_id"]),
+    "deleteSandboxImage": lambda c, a: c.images.delete(a.path["image_id"]),
+    "createSandboxVolume": lambda c, a: _create_sandbox_volume(c, a),
+    "listSandboxVolumes": lambda c, a: c.volumes.list(
+        kind=cast("Optional[str]", a.query.get("kind")),
+        limit=cast("int", a.query.get("limit", 20)),
+        cursor=cast("Optional[str]", a.query.get("cursor")),
+    ),
+    "getSandboxVolume": lambda c, a: c.volumes.get(a.path["volume_id"]),
+    "deleteSandboxVolume": lambda c, a: c.volumes.delete(a.path["volume_id"]),
+    "createSandboxVolumeSnapshot": lambda c, a: _create_sandbox_volume_snapshot(c, a),
+    "getIndexSearch": lambda c, a: c.index.get(a.path["search_id"]),
+    "getIndexSearchByReceipt": lambda c, a: c.index.get_by_receipt(a.path["receipt_id"]),
+    "getIndexSearchByRequest": lambda c, a: c.index.get_by_request(a.path["request_id"]),
+    "getIndexSearchResult": lambda c, a: c.index.result(a.path["search_id"]),
+    "cancelIndexSearch": lambda c, a: c.index.cancel(
+        a.path["search_id"], idempotency_key=a.idempotency_key
+    ),
 }
 
 
@@ -374,222 +624,6 @@ class SDKSurface:
             )
 
 
-def body_file(directory: Path, body: Mapping[str, JsonValue]) -> str:
-    descriptor, name = tempfile.mkstemp(suffix=".json", dir=directory)
-    with os.fdopen(descriptor, "w") as output:
-        json.dump(body, output)
-    return name
-
-
-ArgvBuilder = Callable[[Call, Path], Sequence[str]]
-
-
-def launch_argv(call: Call, directory: Path) -> Sequence[str]:
-    body = dict(call.body or {})
-    charge = obj(obj(body.get("limits")).get("maximum_charge"))
-    message = str(body.get("message"))
-    # A private file exercises the CLI boundary without the OS argv-size ceiling.
-    descriptor, name = tempfile.mkstemp(suffix=".txt", dir=directory)
-    with os.fdopen(descriptor, "w") as output:
-        output.write(message)
-    argv = ["run", "--task-file", name, "--budget", str(charge.get("amount"))]
-    if call.idempotency_key is not None:
-        argv += ["--idempotency-key", call.idempotency_key]
-    optimizer = body.get("optimizer")
-    if isinstance(optimizer, dict):
-        argv += ["--optimizer", f"{optimizer['topology']}@{optimizer['version']}"]
-    elif optimizer is not None:
-        argv += ["--optimizer", str(optimizer)]
-    if body.get("profile") is not None:
-        argv += ["--profile", str(body["profile"])]
-    parent = continuation_parent(call)
-    if parent is not None:
-        argv += ["--continue-from", parent]
-    return argv
-
-
-def limits_argv(call: Call, directory: Path) -> Sequence[str]:
-    body = dict(call.body or {})
-    changes = obj(body.get("limits"))
-    argv: list[str] = [
-        "limits",
-        "set",
-        run_id(call),
-        "--expected-revision",
-        str(body.get("expected_revision")),
-    ]
-    charge = changes.get("maximum_charge")
-    if isinstance(charge, dict):
-        argv += ["--budget", str(Decimal(str(charge["amount"])))]
-    for name, flag in (
-        ("wall_time_seconds", "--wall"),
-        ("maximum_tokens", "--tokens"),
-        ("pause_retention_seconds", "--pause-retention"),
-    ):
-        if changes.get(name) is not None:
-            argv += [flag, str(changes[name])]
-    if body.get("resume") is True:
-        argv.append("--resume")
-    reason = text(body, "reason")
-    if reason is not None:
-        argv += ["--reason", reason]
-    return argv
-
-
-def run_verb(verb: str) -> ArgvBuilder:
-    return lambda a, d: [verb, run_id(a)]
-
-
-def keyed_run_verb(verb: str) -> ArgvBuilder:
-    return lambda a, d: [verb, run_id(a), "--idempotency-key", str(a.idempotency_key)]
-
-
-def inspect_view(view: str) -> ArgvBuilder:
-    return lambda a, d: ["inspect", run_id(a), "--view", view]
-
-
-def event_page_argv(call: Call, _directory: Path) -> Sequence[str]:
-    argv = ["logs", run_id(call), "--limit", str(call.query.get("limit", 20))]
-    cursor = call.query.get("cursor")
-    if isinstance(cursor, str):
-        argv += ["--cursor", cursor]
-    return argv
-
-
-def message_argv(call: Call, _directory: Path) -> Sequence[str]:
-    body = call.body
-    kind = text(body, "kind") if body is not None else None
-    message_text = text(body, "text") if body is not None else None
-    if kind is None or message_text is None or call.idempotency_key is None:
-        raise ValueError("message_request_invalid")
-    return [
-        "message",
-        run_id(call),
-        message_text,
-        "--kind",
-        kind,
-        "--idempotency-key",
-        call.idempotency_key,
-    ]
-
-
-def history_page_argv(call: Call, _directory: Path) -> Sequence[str]:
-    argv = ["billing", "history", "--limit", str(call.query.get("limit", 20))]
-    for name in ("since", "until", "cursor"):
-        value = call.query.get(name)
-        if isinstance(value, str):
-            argv += ["--" + name, value]
-    return argv
-
-
-def message_page_argv(call: Call, _directory: Path) -> Sequence[str]:
-    argv = ["messages", run_id(call), "--limit", str(call.query.get("limit", 20))]
-    cursor = call.query.get("cursor")
-    if isinstance(cursor, str):
-        argv += ["--cursor", cursor]
-    return argv
-
-
-# Real `synth` commands. An operation absent here is uncovered for the CLI.
-CLI_ARGV: Mapping[str, ArgvBuilder] = {
-    "getAccount": lambda a, d: ["organization", "get"],
-    "getBalance": lambda a, d: ["billing", "balance"],
-    "listStatements": lambda a, d: ["billing", "statements"],
-    "listBillingHistory": history_page_argv,
-    "createCheckout": lambda a, d: [
-        "billing",
-        "checkout",
-        "--body",
-        body_file(d, a.body or {}),
-        "--idempotency-key",
-        str(a.idempotency_key),
-    ],
-    "getCheckout": lambda a, d: ["billing", "checkout-status", a.path["id"]],
-    "cancelSubscription": lambda a, d: [
-        "billing",
-        "cancel-subscription",
-        "--idempotency-key",
-        str(a.idempotency_key),
-    ],
-    "createRun": launch_argv,
-    "getRun": run_verb("status"),
-    "listRunEvents": event_page_argv,
-    "sendRunMessage": message_argv,
-    "listRunMessages": message_page_argv,
-    "getRunMessage": lambda a, d: ["messages", run_id(a), "--message", a.path["message_id"]],
-    "getRunLimits": run_verb("limits"),
-    "updateRunLimits": lambda a, d: [
-        *limits_argv(a, d),
-        "--idempotency-key",
-        str(a.idempotency_key),
-    ],
-    "pauseRun": keyed_run_verb("pause"),
-    "resumeRun": keyed_run_verb("resume"),
-    "cancelRun": keyed_run_verb("cancel"),
-    "getRunReport": run_verb("report"),
-    "getRunResult": run_verb("result"),
-    "getRunAllocation": run_verb("allocation"),
-    "listRunTasks": run_verb("tasks"),
-    "getRunProgram": inspect_view("program"),
-    "listRunOutputs": run_verb("outputs"),
-    "getRunOutput": lambda a, d: [
-        *inspect_view("output")(a, d),
-        "--output-id",
-        a.path["output_id"],
-    ],
-    "getRunOutputContent": lambda a, d: [
-        "content",
-        run_id(a),
-        a.path["output_id"],
-        "--revision",
-        str(a.query["revision_id"]),
-        "--sha256",
-        str(a.query["digest_sha256"]),
-        "--out",
-        str(d / "isolation-content"),
-    ],
-    "waitRun": lambda a, d: [*inspect_view("wait-update")(a, d), "--timeout-seconds", "1"],
-    "updateRunLabels": lambda a, d: ["labels", run_id(a), "--body", body_file(d, a.body or {})],
-    "getUpload": lambda a, d: ["uploads", "get", a.path["upload_id"]],
-    "finalizeUpload": lambda a, d: [
-        "uploads",
-        "finalize",
-        a.path["upload_id"],
-        "--idempotency-key",
-        str(a.idempotency_key),
-    ],
-    "withdrawPlanRequest": lambda a, d: ["plan", "withdraw", a.path["request_id"]],
-    "revokeOAuthGrant": lambda a, d: ["grants", "revoke", a.path["grant_id"]],
-    "updateApiKey": lambda a, d: [
-        "keys",
-        "update",
-        a.path["key_id"],
-        "--body",
-        body_file(d, a.body or {}),
-    ],
-    "getRunConfiguration": inspect_view("configuration"),
-    "getRunSandboxes": inspect_view("sandboxes"),
-    "getFile": lambda a, d: ["files", "get", a.path["file_id"]],
-    "getUsageExport": lambda a, d: ["organization", "usage-export-status", a.path["export_id"]],
-    "createApiKey": lambda a, d: [
-        "keys",
-        "mint",
-        "--body",
-        body_file(d, a.body or {}),
-        "--idempotency-key",
-        str(a.idempotency_key),
-    ],
-    "rotateApiKey": lambda a, d: [
-        "keys",
-        "rotate",
-        a.path["key_id"],
-        "--idempotency-key",
-        str(a.idempotency_key),
-    ],
-    "revokeApiKey": lambda a, d: ["keys", "revoke", a.path["key_id"]],
-}
-
-
 def cli_problem(text: str) -> Optional[dict[str, JsonValue]]:
     for line in reversed(text.strip().splitlines()):
         try:
@@ -597,7 +631,7 @@ def cli_problem(text: str) -> Optional[dict[str, JsonValue]]:
         except ValueError:
             continue
         if isinstance(document, dict) and isinstance(document.get("code"), str):
-            return cast(dict[str, JsonValue], document)
+            return cast("dict[str, JsonValue]", document)
     return None
 
 
@@ -669,8 +703,25 @@ class CLISurface:
         return self.run(call.operation, builder(call, self.work_directory))
 
 
+# Exposure-gated Index tools the stdio server lists beside the generated catalog. Only
+# the ID-addressed ones: their flat schemas take the matrix call's path IDs.
+INDEX_MATRIX_OPERATIONS = frozenset(
+    {
+        "getIndexSearch",
+        "getIndexSearchByReceipt",
+        "getIndexSearchByRequest",
+        "getIndexSearchResult",
+        "cancelIndexSearch",
+    }
+)
+
+
 def catalog() -> dict[str, dict[str, JsonValue]]:
     tools = json.loads((ROOT / "contracts/mcp-tools.json").read_text())["tools"]
+    # The Index definitions take the catalog's JSON shape, like the vendored tools.
+    tools += json.loads(
+        json.dumps([tool for tool in INDEX_TOOLS if tool["operationId"] in INDEX_MATRIX_OPERATIONS])
+    )
     return {tool["operationId"]: tool for tool in tools if tool.get("operationId")}
 
 

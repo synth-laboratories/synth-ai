@@ -12,7 +12,7 @@ For the 0.31 grouped commands, see the [0.31 to 0.32 migration](cli-migration-0.
 | Discover | `synth profiles [--research-task T]` | `RunProfileCatalog` |
 | | `synth choices [--profile P] [--domicile D] [--parallel-workers N] [--wall SECONDS] [--budget 2.00]` | `LaunchChoices` |
 | Inputs | `synth upload PATH...` | array of `File` |
-| Launch | `synth run "goal" --budget 2.00 [--profile P] [--research-task T] [--file PATH ...] [--wall SECONDS (1..3600)] [--parallel-workers N (1..10)] [--label k=v ...] [--assign ACTOR.inference\|sandbox\|option=ID ... --menu-revision R] [--planner-decides ACTOR.inference\|sandbox ...] [--idempotency-key KEY] [--wait [--timeout S]]` | `RunSnapshot` (final snapshot with `--wait`; human output ends with the answer text when there is one, then the charge line) |
+| Launch | `synth run "goal" --budget 2.00 [--profile P] [--research-task T] [--file PATH ...] [--wall SECONDS (1..86400)] [--parallel-workers N (1..32)] [--label k=v ...] [--assign ACTOR.inference\|sandbox\|option=ID ... --menu-revision R] [--planner-decides ACTOR.inference\|sandbox ...] [--idempotency-key KEY] [--wait [--timeout S]]` | `RunSnapshot` (final snapshot with `--wait`; human output ends with the answer text when there is one, then the charge line) |
 | Watch | `synth status RUN` | `RunSnapshot` |
 | | `synth wait RUN [--timeout S]` | `RunSnapshot` |
 | | `synth logs RUN [-f] [--limit N] [--cursor C]` | `EventPage`; with `-f`, one `RunEvent` per line |
@@ -30,9 +30,10 @@ For the 0.31 grouped commands, see the [0.31 to 0.32 migration](cli-migration-0.
 | | `synth billing` | `Balance` |
 | | `synth limits` | `LimitList` |
 
-`synth run` requires either a positional goal or `--task-file PATH`; the UTF-8
-file contents become the launch message. File input avoids operating-system
-argument limits and receives the same bounded message validation. `--file` uploads
+`synth run` requires a positional goal, `--goal-file PATH` (alias `--task-file PATH`,
+or `-` for stdin), or piped stdin; the UTF-8 contents become the launch message.
+File and stdin input avoid operating-system argument (`E2BIG`) limits and receive
+the same bounded message validation. `--file` uploads
 each file (prepare, transfer, finalize in one step) and attaches its reference.
 The default `--timeout` for `wait` and `run --wait` is 3600 seconds.
 
@@ -85,11 +86,24 @@ subject to the server's scopes and signed-in-session requirements.
 | Upload grants | `synth uploads prepare --body PATH`, `get UPLOAD`, `finalize UPLOAD` |
 | Keys | `synth keys list`, `mint --body PATH`, `update KEY --body PATH`, `rotate KEY`, `revoke KEY` |
 | Organization | `synth organization get`, `usage-summary`, `usage-records`, `usage-export --since TIME --until TIME`, `usage-export-status EXPORT`, `limits`, `accept-terms --version VERSION --accepted-at TIME` |
-| Billing | `synth billing balance`, `plans`, `history`, `statements`, `checkout --body PATH`, `checkout-status CHECKOUT`, `subscription`, `cancel-subscription`, `resume-subscription`, `preview-plan PLAN`, `change-plan --body PATH`, `payment-method`, `auto-reload`, `set-auto-reload --body PATH`, `spend-alerts`, `set-spend-alerts --body PATH` |
+| Billing | `synth billing balance`, `overview`, `plans`, `history`, `statements`, `checkout --body PATH`, `checkout-status CHECKOUT`, `subscription`, `cancel-subscription`, `resume-subscription`, `preview-plan PLAN`, `change-plan --body PATH`, `payment-method`, `auto-reload`, `set-auto-reload --body PATH`, `spend-alerts`, `set-spend-alerts --body PATH` |
 | Plan requests | `synth plan request --use-case TEXT [--link URL ...]`, `synth plan requests`, `synth plan withdraw REQUEST`. The use case is sent to Synth for owner review and is never printed or logged; a denial cooldown refuses with `plan_request_cooldown` and prints the wait in seconds (`retry_after_seconds` in the `--json` error document) |
-| Run details | `synth inspect RUN --view program\|configuration\|sandboxes\|output\|wait-update`, `synth families` |
+| Run details | `synth inspect RUN --view program\|configuration\|sandboxes\|output\|wait-update\|review`, `synth families` |
+| Objectives | `synth objectives RUN [OBJECTIVE] [--answer]` (supports `--json`; `synth status RUN` and `synth watch RUN` also render objective progress without coercing missing metrics to zero) |
 | Run labels | `synth labels RUN --body PATH` |
 | Pinned bytes | `synth content RUN OUTPUT --out PATH --revision REVISION --sha256 DIGEST` |
+| Artifacts | `synth artifacts create\|get\|update\|content\|list\|share\|revoke-share` |
+| Experiments | `synth experiments create\|list\|get\|revise` |
+| Research logs | `synth research-log init\|append\|search\|correct\|export` |
+| Notebooks | `synth notebooks list [--limit N] [--cursor CURSOR]` |
+| Human Artifactory | `synth artifactory list --notebook-id NB [--category C] [--origin O] [--run-id RUN] [--pinned]`, `get RECORD`, `preference --notebook-id NB [--run-id RUN]`, `create --notebook-id NB --title T --category C --origin human\|agent --file PATH`, `revise RECORD [--category C --file PATH] [--pin\|--unpin] [--expected-revision N]` |
+
+`notebooks` and `artifactory` print readable tables unless `--json` is given.
+`artifactory create` and `revise` read the preference, hypothesis or finding
+JSON from `--file` and validate it against the `--category` schema before
+sending; a bad file is `artifactory_payload_invalid`. `--origin human` needs a
+Console session or a personal API key; other credentials are refused with
+`artifactory_origin_requires_human_credential`.
 
 `--body` reads a JSON file validated against the generated request type. Resource
 commands print the canonical response JSON; a nullable response prints `null`.
@@ -114,6 +128,7 @@ problem JSON under `--json`.
 | 2 | `wait` (or `run --wait`) reached its timeout; the run is still running |
 | 3 | The run finished `failed` or `cancelled` (`wait`, `run --wait`) |
 | 4 | Server refusal (typed problem from the API) |
+| 5 | The run paused (`wait`, `run --wait`) |
 
 The constants are `EXIT_*` in `synth_ai/cli.py`.
 

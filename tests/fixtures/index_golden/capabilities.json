@@ -1,0 +1,136 @@
+{
+  "body": {
+    "content_retention_seconds": 604800,
+    "contract_version": "synth-index-search-v1",
+    "currency": "USD",
+    "deep_profile": "gateway:luna-medium",
+    "fast_profile": "index:ranked",
+    "modes": [
+      "fast",
+      "deep"
+    ],
+    "observed_at": "TIME",
+    "prices": {
+      "deep_default_maximum_charge": {
+        "amount": "0.50",
+        "currency": "USD"
+      },
+      "deep_maximum_charge": {
+        "amount": "5.00",
+        "currency": "USD"
+      },
+      "deep_minimum": {
+        "amount": "0.05",
+        "currency": "USD"
+      },
+      "deep_minimum_maximum_charge": {
+        "amount": "0.25",
+        "currency": "USD"
+      },
+      "deep_supplier_multiplier": "1.5",
+      "fast_search": {
+        "amount": "0.004",
+        "currency": "USD"
+      },
+      "source_read": {
+        "amount": "0.001",
+        "currency": "USD"
+      }
+    },
+    "rate_limits": {
+      "deep": {
+        "day": 1000,
+        "hour": 100,
+        "minute": 2
+      },
+      "fast": {
+        "day": 1000,
+        "hour": 100,
+        "minute": 2
+      },
+      "source": {
+        "day": 1000,
+        "hour": 100,
+        "minute": 2
+      }
+    },
+    "rate_usage": {
+      "deep": {
+        "day": {
+          "limit": 1000,
+          "remaining": 1000,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "hour": {
+          "limit": 100,
+          "remaining": 100,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "minute": {
+          "limit": 2,
+          "remaining": 2,
+          "reset_at": "TIME",
+          "used": 0
+        }
+      },
+      "fast": {
+        "day": {
+          "limit": 1000,
+          "remaining": 1000,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "hour": {
+          "limit": 100,
+          "remaining": 100,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "minute": {
+          "limit": 2,
+          "remaining": 2,
+          "reset_at": "TIME",
+          "used": 0
+        }
+      },
+      "source": {
+        "day": {
+          "limit": 1000,
+          "remaining": 1000,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "hour": {
+          "limit": 100,
+          "remaining": 100,
+          "reset_at": "TIME",
+          "used": 0
+        },
+        "minute": {
+          "limit": 2,
+          "remaining": 2,
+          "reset_at": "TIME",
+          "used": 0
+        }
+      }
+    },
+    "rate_windows": "fixed_utc",
+    "request_limits": {
+      "deep_deadline_seconds": {
+        "default": 180,
+        "max": 600,
+        "min": 150
+      },
+      "max_body_bytes": 16384,
+      "max_collections": 8,
+      "max_idempotency_key_bytes": 255,
+      "max_query_bytes": 2048,
+      "max_result_count": 20,
+      "max_source_bytes": 16384
+    },
+    "tariff_id": "index-tariff-2026-12-02"
+  },
+  "status_code": 200
+}

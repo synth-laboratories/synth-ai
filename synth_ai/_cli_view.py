@@ -2,29 +2,41 @@
 
 from __future__ import annotations
 
-import json
-import os
-import re
-import tempfile
-from collections.abc import Sequence
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
-from ._auth_models import AuthStatus
+from ._cli_checkpoint import checkpoint_path as checkpoint_path
+from ._cli_checkpoint import load_checkpoint as load_checkpoint
+from ._cli_checkpoint import save_checkpoint as save_checkpoint
+from ._cli_checkpoint import state_dir as state_dir
+from ._cli_objectives import status_objectives_block as _status_objectives_block
+from ._cli_table import facts as facts
+from ._cli_table import money as money
+from ._cli_table import table as table
+from ._cli_table import with_next_cursor as _with_next_cursor
+from ._cli_watch import milestones_from_snapshot as milestones_from_snapshot
+from ._cli_watch import watch_item as watch_item
+from ._generated.billing_plans import PAYG_DAILY_SPEND_USD, PAYG_WEEKLY_SPEND_USD
 from ._generated.models import (
     Account,
+    ApiVersionInfo,
+    AutoReload,
     Balance,
+    BillingHistoryPage,
+    BillingStatementPage,
     EventPage,
+    FamilyList,
     File,
     LaunchChoices,
     LimitList,
     LimitMeter,
-    Money,
     OAuthGrantRevoked,
     OutputPage,
+    PlanCatalog,
     PlanRequest,
     PlanRequestList,
+    PromoRedemption,
     RunAllocation,
     RunAllocationChoice,
     RunCharge,
@@ -40,41 +52,30 @@ from ._generated.models import (
     RunResult,
     RunSnapshot,
     RunTaskPage,
+    SpendAlerts,
+    Subscription,
     UsageRecordPage,
     UsageSummary,
 )
-from ._stream import StreamCheckpoint, StreamCheckpointData
+from ._version import __version__
+from .topologies import topology_name
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from ._auth_models import AuthStatus
 
 
 class SavedOutput(BaseModel):
     """One downloaded run output and where it was written."""
 
-    model_config = ConfigDict(strict=True, frozen=True, extra="forbid")
+    model_config = ConfigDict(strict=True, frozen=True, extra="forbid", hide_input_in_errors=True)
 
     output: RunOutput
     path: str
 
 
-def money(value: Money | None) -> str:
-    return "-" if value is None else value.amount + " " + value.currency
-
-
-def facts(rows: Sequence[tuple[str, object]]) -> str:
-    width = max(len(label) for label, _ in rows)
-    return "\n".join(
-        label.ljust(width) + "  " + ("-" if value is None else str(value)) for label, value in rows
-    )
-
-
-def table(header: Sequence[str], rows: Sequence[Sequence[object]]) -> str:
-    cells = [list(header), *[["-" if c is None else str(c) for c in row] for row in rows]]
-    widths = [max(len(row[i]) for row in cells) for i in range(len(header))]
-    return "\n".join(
-        "  ".join(cell.ljust(widths[i]) for i, cell in enumerate(row)).rstrip() for row in cells
-    )
-
-
-def snapshot(value: RunSnapshot) -> str:
+def snapshot(value: RunSnapshot, candidates: Sequence[str] = ()) -> str:
     rows: list[tuple[str, object]] = [
         ("run", value.run_id),
         ("state", value.state),
@@ -91,7 +92,9 @@ def snapshot(value: RunSnapshot) -> str:
             ("starts", value.queue.estimated_start_at),
             ("expires", value.queue.expires_at),
         ]
-    return facts(rows)
+    base = facts(rows)
+    obj_block = _status_objectives_block(value, candidates)
+    return f"{base}\n\n{obj_block}" if obj_block is not None else base
 
 
 def receipt(value: RunControlReceipt) -> str:
@@ -115,30 +118,51 @@ def message(value: RunMessage) -> str:
 def messages(value: RunMessagePage) -> str:
     if value.availability.kind == "unavailable":
         return value.availability.reason
-    return "\n".join(message(item) for item in value.items)
+    return _with_next_cursor(
+        "\n".join(message(item) for item in value.items),
+        has_more=value.has_more,
+        next_cursor=value.next_cursor,
+    )
 
 
 def events(value: EventPage) -> str:
-    return "\n".join(event(item) for item in value.items)
+    return _with_next_cursor(
+        "\n".join(event(item) for item in value.items),
+        has_more=value.has_more,
+        next_cursor=value.next_cursor,
+    )
 
 
 def runs(value: RunPage) -> str:
-    return table(
-        ["RUN", "STATE", "PROFILE", "CREATED"],
-        [
-            [r.run_id, r.state, r.profile.id if r.profile is not None else None, r.created_at]
-            for r in value.items
-        ],
+    return _with_next_cursor(
+        table(
+            ["RUN", "STATE", "PROFILE", "CREATED"],
+            [
+                [r.run_id, r.state, r.profile.id if r.profile is not None else None, r.created_at]
+                for r in value.items
+            ],
+        ),
+        has_more=value.has_more,
+        next_cursor=value.next_cursor,
     )
 
 
 def tasks(value: RunTaskPage) -> str:
-    return table(["TASK", "STATE"], [[t.task_id, t.state] for t in value.items])
+    return _with_next_cursor(
+        table(["TASK", "STATE"], [[t.task_id, t.state] for t in value.items]),
+        has_more=value.has_more,
+        next_cursor=value.next_cursor,
+    )
 
 
 def outputs(value: OutputPage) -> str:
-    return table(
-        ["OUTPUT", "STATE", "FILENAME"], [[o.output_id, o.state, o.filename] for o in value.items]
+    return _with_next_cursor(
+        table(
+            ["OUTPUT", "STATE", "FILENAME"],
+            [[o.output_id, o.state, o.filename] for o in value.items],
+        ),
+        has_more=value.has_more,
+        next_cursor=value.next_cursor,
     )
 
 
@@ -156,6 +180,61 @@ def profiles(value: RunProfileCatalog) -> str:
             for p in value.profiles
         ],
     )
+
+
+def families(value: FamilyList) -> str:
+    parts: list[str] = []
+    if value.topologies is not None and len(value.topologies) > 0:
+        parts.append(
+            table(
+                ["TOPOLOGY", "ID", "AVAILABILITY"],
+                [
+                    [
+                        topology_name(entry),
+                        f"{entry.topology}@{entry.version}",
+                        entry.availability.value,
+                    ]
+                    for entry in value.topologies
+                ],
+            )
+        )
+    if value.families:
+        parts.append(
+            table(
+                ["FAMILY", "VERSION", "BINDING", "ACTORS", "SUMMARY"],
+                [
+                    [
+                        family.id,
+                        family.version,
+                        family.research_binding,
+                        ", ".join(family.required_actor_types) or "-",
+                        family.summary,
+                    ]
+                    for family in value.families
+                ],
+            )
+        )
+    return "\n\n".join(parts) if parts else facts([("families", "none")])
+
+
+def promo_redemption(value: PromoRedemption) -> str:
+    rows: list[tuple[str, object]] = [
+        ("redemption", value.redemption_id),
+        ("campaign", value.campaign_id),
+        ("redeemed", value.redeemed_at),
+        ("replayed", "yes" if value.replayed else "no"),
+        ("grants", ", ".join(value.grant_ids) or "-"),
+    ]
+    if value.override_ids:
+        rows.append(("overrides", ", ".join(value.override_ids)))
+    if value.trial is not None:
+        rows.append(
+            (
+                "trial",
+                f"{value.trial.plan_id!s} ({value.trial.trial_id}, ends {value.trial.ends_at})",
+            )
+        )
+    return facts(rows)
 
 
 def files(value: Sequence[File]) -> str:
@@ -202,19 +281,51 @@ def launch_choices(value: LaunchChoices) -> str:
             for p in value.inference_profiles
         ],
     )
-    text += "\n\n" + table(
-        ["SANDBOX", "SIZE", "DOMICILE", "HOURLY", "OPTIONS"],
-        [
+    has_gpu = any(s.gpu_kind is not None or s.gpu_count is not None for s in value.sandbox_profiles)
+    sandbox_header = [
+        "SANDBOX",
+        "SIZE",
+        "DOMICILE",
+        *(["GPU"] if has_gpu else []),
+        "HOURLY",
+        "OPTIONS",
+    ]
+    sandbox_rows: list[list[object]] = []
+    for s in value.sandbox_profiles:
+        row: list[object] = [s.profile_id, s.size_id, s.domicile.value]
+        if has_gpu:
+            if s.gpu_kind is not None and s.gpu_count is not None:
+                gpu_spec: str | None = f"{s.gpu_count}x {s.gpu_kind}"
+            elif s.gpu_kind is not None:
+                gpu_spec = s.gpu_kind
+            elif s.gpu_count is not None:
+                gpu_spec = f"{s.gpu_count}x"
+            else:
+                gpu_spec = None
+            row.append(gpu_spec)
+        row.extend(
             [
-                s.profile_id,
-                s.size_id,
-                s.domicile.value,
                 money(s.hourly_price),
                 ("choose one of " if s.option_required else "") + str(len(s.options)),
             ]
-            for s in value.sandbox_profiles
-        ],
-    )
+        )
+        sandbox_rows.append(row)
+    text += "\n\n" + table(sandbox_header, sandbox_rows)
+    option_rows = [
+        [
+            s.profile_id,
+            opt.option_id,
+            money(opt.hourly_price),
+            "yes" if s.option_required else "no",
+        ]
+        for s in value.sandbox_profiles
+        for opt in s.options
+    ]
+    if option_rows:
+        text += "\n\n" + table(
+            ["SANDBOX", "OPTION", "HOURLY", "REQUIRED"],
+            option_rows,
+        )
     if value.exclusions:
         text += "\n\n" + table(
             ["EXCLUDED", "KIND", "OPTION", "CAUSE"],
@@ -338,45 +449,219 @@ def result_json(value: RunResult) -> str:
 
 
 def usage_summary(value: UsageSummary) -> str:
-    return facts(
+    rows: list[tuple[str, object]] = [
+        ("since", value.since),
+        ("until", value.until),
+    ]
+    if value.data_through is not None:
+        rows.append(("data through", value.data_through))
+    rows.extend(
         [
-            ("since", value.since),
-            ("until", value.until),
             ("charge", money(value.total.charge)),
+            ("pending", f"{money(value.pending.amount)} ({value.pending.count})"),
+        ]
+    )
+    settling = getattr(value, "settling", None)
+    if settling is not None:
+        rows.append(("settling", f"{money(settling.amount)} ({settling.count})"))
+    rows.extend(
+        [
             ("input tokens", value.total.input_tokens),
             ("output tokens", value.total.output_tokens),
             ("records", value.total.records),
         ]
     )
+    funding = getattr(value, "funding", None)
+    if funding is not None:
+        rows.extend(
+            [
+                ("plan", funding.plan),
+                ("available", money(funding.available)),
+                ("purchased credits", money(funding.purchased_credits)),
+                ("held", money(funding.held)),
+            ]
+        )
+        if funding.included_allowance is not None:
+            ia = funding.included_allowance
+            rows.append(
+                (
+                    "weekly allowance",
+                    f"{money(ia.remaining)} / {money(ia.limit)} remaining (resets {ia.reset_at})",
+                )
+            )
+    return facts(rows)
 
 
 def usage_records(value: UsageRecordPage) -> str:
-    return table(
-        ["RECORD", "KIND", "MODEL", "INPUT", "OUTPUT", "CHARGE"],
-        [
-            [r.record_id, r.kind.value, r.preset, r.input_tokens, r.output_tokens, money(r.charge)]
-            for r in value.items
-        ],
+    return _with_next_cursor(
+        table(
+            ["RECORD", "KIND", "MODEL", "INPUT", "OUTPUT", "CHARGE"],
+            [
+                [
+                    r.record_id,
+                    r.kind.value,
+                    r.preset,
+                    r.input_tokens,
+                    r.output_tokens,
+                    money(r.charge),
+                ]
+                for r in value.items
+            ],
+        ),
+        has_more=value.has_more,
+        next_cursor=value.next_cursor,
     )
 
 
 def balance(value: Balance) -> str:
+    rows: list[tuple[str, object]] = [
+        ("plan", value.plan),
+        ("available", money(value.available)),
+        ("purchased credits", money(value.purchased_credits)),
+        ("promotional credits", money(value.promotional_credits)),
+        ("operator credits", money(value.operator_credits)),
+        ("debt", money(value.debt)),
+        ("held", money(value.held)),
+        ("headroom", money(value.headroom)),
+        ("ledger", money(value.ledger)),
+    ]
+    if value.payg_credits_active:
+        rows.insert(
+            1,
+            (
+                "spend tier",
+                f"payg_credits (${PAYG_DAILY_SPEND_USD}/day, ${PAYG_WEEKLY_SPEND_USD}/week)",
+            ),
+        )
+    if value.included_allowance is not None:
+        ia = value.included_allowance
+        rows.append(
+            (
+                "weekly allowance",
+                f"{money(ia.remaining)} / {money(ia.limit)} remaining (resets {ia.reset_at})",
+            )
+        )
+    return facts(rows)
+
+
+def plans(value: PlanCatalog) -> str:
+    plan_table = table(
+        ["PLAN", "NAME", "KIND", "PRICE", "WEEKLY INCLUDED", "CHECKOUT"],
+        [
+            [
+                p.plan_id,
+                p.name,
+                p.kind.value,
+                money(p.price),
+                money(p.weekly_included),
+                "ready" if p.checkout_available else p.price_state.value,
+            ]
+            for p in value.plans
+        ],
+    )
+    pack_rows = [
+        [pack.pack_id, pack.name, money(pack.price), "ready" if pack.checkout_available else "off"]
+        for pack in value.credit_packs
+    ]
+    parts = [plan_table]
+    if pack_rows:
+        parts.append(table(["PACK", "NAME", "PRICE", "CHECKOUT"], pack_rows))
+    parts.append(
+        facts(
+            [
+                ("custom credit min", money(value.custom_credit.min)),
+                ("custom credit max", money(value.custom_credit.max)),
+                ("switchable plans", ", ".join(value.switchable_plans) or "-"),
+            ]
+        )
+    )
+    return "\n\n".join(parts)
+
+
+def billing_history(value: BillingHistoryPage) -> str:
+    return _with_next_cursor(
+        table(
+            ["ENTRY", "CAUSE", "FUNDING", "DELTA", "HELD DELTA", "CREATED"],
+            [
+                [
+                    e.entry_id,
+                    e.cause.value if hasattr(e.cause, "value") else e.cause,
+                    e.funding_class or "-",
+                    money(e.delta),
+                    money(e.held_delta),
+                    e.created_at,
+                ]
+                for e in value.items
+            ],
+        ),
+        has_more=value.has_more,
+        next_cursor=value.next_cursor,
+    )
+
+
+def billing_statements(value: BillingStatementPage) -> str:
+    return _with_next_cursor(
+        table(
+            ["MONTH", "OPENING", "PURCHASES", "ALLOWANCE", "CHARGES", "CLOSING"],
+            [
+                [
+                    s.month,
+                    money(s.opening_ledger),
+                    money(s.purchases),
+                    money(s.allowance),
+                    money(s.charges),
+                    money(s.closing_ledger),
+                ]
+                for s in value.items
+            ],
+        ),
+        has_more=value.has_more,
+        next_cursor=value.next_cursor,
+    )
+
+
+def subscription(value: Subscription | None) -> str:
+    if value is None:
+        return facts([("subscription", "none")])
     return facts(
         [
-            ("available", money(value.available)),
-            ("ledger", money(value.ledger)),
-            ("held", money(value.held)),
-            ("headroom", money(value.headroom)),
+            ("plan", value.plan_id),
+            ("status", value.status.value if hasattr(value.status, "value") else value.status),
+            ("period end", value.current_period_end),
+            ("cancel at period end", value.cancel_at_period_end),
+            ("cancel at", value.cancel_at),
+        ]
+    )
+
+
+def auto_reload(value: AutoReload) -> str:
+    return facts(
+        [
+            ("enabled", value.enabled),
+            ("threshold", money(value.threshold)),
+            ("amount", money(value.amount)),
+        ]
+    )
+
+
+def spend_alerts(value: SpendAlerts) -> str:
+    return facts(
+        [
+            ("monthly amount", money(value.monthly_amount)),
+            ("last notified", value.last_notified),
         ]
     )
 
 
 def limits(value: LimitList) -> str:
-    return facts([("plan", value.plan)]) + (
+    header: list[tuple[str, object]] = [("plan", value.plan)]
+    if value.payg_credits_active:
+        header.append(("spend tier", "payg_credits"))
+    return facts(header) + (
         "\n\n"
         + table(
-            ["RESOURCE", "METRIC", "WINDOW", "CURRENT", "CAP"],
-            [[i.resource, i.metric, i.window, i.current, i.cap] for i in value.items],
+            ["RESOURCE", "METRIC", "WINDOW", "CURRENT", "CAP", "RESET AT"],
+            [[i.resource, i.metric, i.window, i.current, i.cap, i.reset_at] for i in value.items],
         )
         if value.items
         else ""
@@ -410,15 +695,38 @@ def plan_requests(value: PlanRequestList) -> str:
 
 
 def account(value: Account) -> str:
-    return facts(
-        [
-            ("org", value.org.name),
-            ("org id", value.org.id),
-            ("plan", value.org.plan),
-            ("user", value.principal.user_id),
-            ("credential", value.principal.credential_kind.value),
-        ]
-    )
+    rows: list[tuple[str, object]] = [
+        ("org", value.org.name),
+        ("org id", value.org.id),
+        ("plan", value.org.plan),
+        ("access tier", value.org.access_tier),
+        ("user", value.principal.user_id),
+        ("credential", value.principal.credential_kind.value),
+    ]
+    if value.billing_attention is not None:
+        rows.append(("billing attention", value.billing_attention.kind))
+    if value.promotional_grants is not None and len(value.promotional_grants) > 0:
+        rows.append(("promotional grants", len(value.promotional_grants)))
+    return facts(rows)
+
+
+def render_billing(action: str, value: BaseModel | None) -> str | None:
+    """Format a billing resource response for human output, or return None to fall back to JSON."""
+    if action == "balance" and isinstance(value, Balance):
+        return balance(value)
+    if action == "plans" and isinstance(value, PlanCatalog):
+        return plans(value)
+    if action == "history" and isinstance(value, BillingHistoryPage):
+        return billing_history(value)
+    if action == "statements" and isinstance(value, BillingStatementPage):
+        return billing_statements(value)
+    if action == "subscription" and (value is None or isinstance(value, Subscription)):
+        return subscription(value)
+    if action == "auto-reload" and isinstance(value, AutoReload):
+        return auto_reload(value)
+    if action == "spend-alerts" and isinstance(value, SpendAlerts):
+        return spend_alerts(value)
+    return None
 
 
 def auth_status(value: AuthStatus) -> str:
@@ -429,54 +737,6 @@ def auth_status(value: AuthStatus) -> str:
             ("source", value.source.value),
         ]
     )
-
-
-_SAFE_RUN_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
-
-
-def state_dir() -> Path:
-    configured = os.getenv("SYNTH_STATE_DIR")
-    return (
-        Path(configured).expanduser()
-        if configured is not None and configured != ""
-        else Path.home() / ".config" / "synth"
-    )
-
-
-def checkpoint_path(run_id: str) -> Path:
-    if not _SAFE_RUN_ID.fullmatch(run_id):
-        raise ValueError("run id cannot name a checkpoint file")
-    return state_dir() / "streams" / (run_id + ".json")
-
-
-def load_checkpoint(run_id: str) -> StreamCheckpoint:
-    path = checkpoint_path(run_id)
-    if not path.exists():
-        return StreamCheckpoint(run_id=run_id)
-    if path.stat().st_mode & 0o077:
-        raise ValueError("checkpoint file must have permissions 0600")
-    checkpoint = StreamCheckpoint.from_data(
-        StreamCheckpointData.model_validate_json(path.read_bytes())
-    )
-    checkpoint.bind(run_id)
-    return checkpoint
-
-
-def save_checkpoint(checkpoint: StreamCheckpoint) -> None:
-    if checkpoint.run_id is None:
-        raise ValueError("checkpoint is not bound to a run")
-    path = checkpoint_path(checkpoint.run_id)
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    descriptor, name = tempfile.mkstemp(prefix=".checkpoint-", dir=path.parent)
-    try:
-        with os.fdopen(descriptor, "w") as stream:
-            json.dump(checkpoint.to_dict(), stream)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(name, path)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
 
 
 def run_limits(value: RunLimitsProgress) -> str:
@@ -512,3 +772,24 @@ def run_limits(value: RunLimitsProgress) -> str:
     for actor in value.actors:
         rows(f"{actor.assignment}  {actor.state or 'unknown'}", actor.limits)
     return "\n".join(lines)
+
+
+def server_version(value: ApiVersionInfo) -> str:
+    return facts(
+        [
+            ("client", __version__),
+            (
+                "server",
+                f"{value.server.version} ({value.server.channel}, {value.server.environment})",
+            ),
+            ("api", f"{value.api.version} (major {value.api.major})"),
+            ("swarms api", value.api.swarms_api_version),
+            (
+                "client floor",
+                f"min {value.client_compatibility.minimum_synth_ai_version}, "
+                f"recommended {value.client_compatibility.recommended_synth_ai_version}",
+            ),
+            ("commit", value.build.commit),
+            ("image", value.build.image_digest),
+        ]
+    )

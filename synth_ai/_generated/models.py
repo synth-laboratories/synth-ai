@@ -22,6 +22,7 @@ from synth_ai._validation import (
     event_payload,
     message_text,
     no_nul,
+    open_enum_value,
     strict_int,
     unique_items,
     utf8_max_bytes,
@@ -32,6 +33,57 @@ from synth_ai._wire import WireModel
 class ApiKeyPurpose(StrEnum):
     PERSONAL = "personal"
     AUTOMATION = "automation"
+
+
+class ApiServerInfoChannel(StrEnum):
+    STABLE = "stable"
+    NIGHTLY = "nightly"
+    DEV = "dev"
+
+
+class AppendResearchLogEntryRequestAuthorKind(StrEnum):
+    HUMAN = "human"
+    LOCAL_AGENT = "local_agent"
+    SWARM_ACTOR = "swarm_actor"
+
+
+class AppendResearchLogEntryRequestCategory(StrEnum):
+    HYPOTHESIS = "hypothesis"
+    ATTEMPT = "attempt"
+    OBSERVATION = "observation"
+    FAILURE = "failure"
+    DECISION = "decision"
+    CORRECTION = "correction"
+    PREFERENCE = "preference"
+    RATIONALE = "rationale"
+
+
+class ArtifactoryPreferenceAggregationMode(StrEnum):
+    WEIGHTED_SUM = "weighted_sum"
+    CONSTRAINED_ARGMAX = "constrained_argmax"
+    LEXICOGRAPHIC = "lexicographic"
+
+
+class ArtifactoryPreferenceObjectivesItemDirection(StrEnum):
+    MAXIMIZE = "maximize"
+    MINIMIZE = "minimize"
+
+
+class ArtifactoryRecordCategory(StrEnum):
+    PREFERENCE = "preference"
+    HYPOTHESIS = "hypothesis"
+    FINDING = "finding"
+
+
+class ArtifactoryRecordOrigin(StrEnum):
+    HUMAN = "human"
+    AGENT = "agent"
+
+
+class ArtifactoryRevisionAuthorKind(StrEnum):
+    HUMAN = "human"
+    LOCAL_AGENT = "local_agent"
+    SWARM_ACTOR = "swarm_actor"
 
 
 class BillingHistoryEntryCause(StrEnum):
@@ -70,6 +122,247 @@ class CheckoutRequestPackId(StrEnum):
     CREDITS_10 = "credits.10"
     CREDITS_25 = "credits.25"
     CREDITS_100 = "credits.100"
+
+
+class ChildTrialTerminalState(StrEnum):
+    IMPROVED = "improved"
+    NO_IMPROVEMENT = "no_improvement"
+    FAILED = "failed"
+    TIMED_OUT = "timed_out"
+    CANCELED = "canceled"
+    UNKNOWN_CHARGE = "unknown_charge"
+
+
+class CreateArtifactoryRecordRequestAuthorKind(StrEnum):
+    HUMAN = "human"
+    LOCAL_AGENT = "local_agent"
+    SWARM_ACTOR = "swarm_actor"
+
+
+class CreateArtifactoryRecordRequestCategory(StrEnum):
+    PREFERENCE = "preference"
+    HYPOTHESIS = "hypothesis"
+    FINDING = "finding"
+
+
+class CreateArtifactoryRecordRequestOrigin(StrEnum):
+    HUMAN = "human"
+    AGENT = "agent"
+
+
+class CreateHostedArtifactRequestKind(StrEnum):
+    HTML = "html"
+    REACT = "react"
+    SVG = "svg"
+    MERMAID = "mermaid"
+    MARKDOWN = "markdown"
+    CHART = "chart"
+
+
+class CreateHostedArtifactRequestOrigin(StrEnum):
+    AGENT = "agent"
+    HUMAN = "human"
+
+
+class CredentialPurpose(StrEnum):
+    REGISTRY_PULL = "registry_pull"
+    BUCKET_MOUNT = "bucket_mount"
+    SANDBOX_ENV = "sandbox_env"
+    OUTBOUND_HEADER = "outbound_header"
+
+
+class CredentialStatus(StrEnum):
+    ACTIVE = "active"
+    REVOKED = "revoked"
+
+
+class DirectSandboxPhase(StrEnum):
+    CREATING = "creating"
+    READY = "ready"
+    SETTLING = "settling"
+    DELETING = "deleting"
+    DESTROYED = "destroyed"
+    CREATE_REFUSED = "create_refused"
+    UNKNOWN = "unknown"
+
+
+class DirectSandboxProvider(StrEnum):
+    BOAT = "boat"
+    MODAL = "modal"
+
+
+class DirectSandboxScope(StrEnum):
+    ACTOR = "actor"
+    RUN = "run"
+
+
+class GuidanceCoverageItemPriority(StrEnum):
+    MUST = "must"
+    SHOULD = "should"
+    NICE = "nice"
+
+
+class GuidanceCoverageItemState(StrEnum):
+    COVERED = "covered"
+    DECLINED = "declined"
+
+
+class HostedArtifactDiffEntryStatus(StrEnum):
+    ADDED = "added"
+    MODIFIED = "modified"
+    REMOVED = "removed"
+    UNCHANGED = "unchanged"
+
+
+class HostedArtifactKind(StrEnum):
+    HTML = "html"
+    REACT = "react"
+    SVG = "svg"
+    MERMAID = "mermaid"
+    MARKDOWN = "markdown"
+    CHART = "chart"
+
+
+class HostedArtifactOrigin(StrEnum):
+    AGENT = "agent"
+    HUMAN = "human"
+
+
+class HostedArtifactRevisionAuthorKind(StrEnum):
+    HUMAN = "human"
+    LOCAL_AGENT = "local_agent"
+    SWARM_ACTOR = "swarm_actor"
+
+
+class HostedArtifactRevisionByteState(StrEnum):
+    AVAILABLE = "available"
+    MISSING_BYTES = "missing_bytes"
+    ACCESS_DENIED = "access_denied"
+    PAYLOAD_TOO_LARGE = "payload_too_large"
+
+
+class HostedArtifactShareGrantScope(StrEnum):
+    ORG = "org"
+    LINK = "link"
+
+
+class ImageDefinitionKind(StrEnum):
+    LAYERS = "layers"
+    DOCKERFILE_ARTIFACT = "dockerfile_artifact"
+    REGISTRY_REF = "registry_ref"
+
+
+class ImageLayerKind(StrEnum):
+    APT_INSTALL = "apt_install"
+    PIP_INSTALL = "pip_install"
+    UV_INSTALL = "uv_install"
+    ADD_BUNDLE = "add_bundle"
+    RUN_COMMANDS = "run_commands"
+    ENV = "env"
+
+
+class ImagePlatform(StrEnum):
+    LINUX_AMD64 = "linux/amd64"
+    LINUX_ARM64 = "linux/arm64"
+
+
+class ImageVisibility(StrEnum):
+    PRIVATE = "private"
+
+
+class IndexFastSearchResultFailureUpstreamService(StrEnum):
+    SYNTH_INDEX = "synth_index"
+    AGENTS = "agents"
+
+
+class IndexFastSearchResultMode(StrEnum):
+    FAST = "fast"
+
+
+class IndexFastSearchResultOutcome(StrEnum):
+    MATCHED = "matched"
+    NO_MATCH = "no_match"
+
+
+class IndexFastSearchResultReviewState(StrEnum):
+    NOT_REQUIRED = "not_required"
+    AVAILABLE = "available"
+
+
+class IndexHighlightExtent(StrEnum):
+    WHOLE_CHUNK = "whole_chunk"
+    WINDOW = "window"
+    UNRECORDED = "unrecorded"
+
+
+class IndexReceiptHoldState(StrEnum):
+    NONE = "none"
+    HELD = "held"
+    RELEASED = "released"
+    SETTLED = "settled"
+
+
+class IndexReceiptState(StrEnum):
+    PENDING = "pending"
+    HELD = "held"
+    SETTLED = "settled"
+
+
+class IndexSearchResultFailureUpstreamService(StrEnum):
+    SYNTH_INDEX = "synth_index"
+    AGENTS = "agents"
+
+
+class IndexSearchResultMode(StrEnum):
+    FAST = "fast"
+    DEEP = "deep"
+
+
+class IndexSearchResultOutcome(StrEnum):
+    MATCHED = "matched"
+    NO_MATCH = "no_match"
+    ANSWERED = "answered"
+    INSUFFICIENT_EVIDENCE = "insufficient_evidence"
+
+
+class IndexSearchResultReviewState(StrEnum):
+    NOT_REQUIRED = "not_required"
+    AVAILABLE = "available"
+
+
+class IndexSearchStatusFailureUpstreamService(StrEnum):
+    SYNTH_INDEX = "synth_index"
+    AGENTS = "agents"
+
+
+class IndexSearchStatusMode(StrEnum):
+    FAST = "fast"
+    DEEP = "deep"
+
+
+class IndexSearchStatusResultState(StrEnum):
+    PENDING = "pending"
+    AVAILABLE = "available"
+    UNAVAILABLE = "unavailable"
+    EXPIRED = "expired"
+    NONE = "none"
+
+
+class IndexSearchStatusReviewState(StrEnum):
+    NOT_REQUIRED = "not_required"
+    REVIEW_PENDING = "review_pending"
+    AVAILABLE = "available"
+    WITHHELD = "withheld"
+    REVIEW_UNAVAILABLE = "review_unavailable"
+
+
+class IndexSearchStatusStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    CANCELLING = "cancelling"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
 
 
 class LaunchChoiceExclusionCause(StrEnum):
@@ -176,6 +469,35 @@ class OAuthGrantRevokedOutcome(StrEnum):
     ALREADY_REVOKED = "already_revoked"
 
 
+class ObjectiveAnswerEventPayloadExportState(StrEnum):
+    PENDING = "pending"
+    AVAILABLE = "available"
+    SUPERSEDED = "superseded"
+
+
+class ObjectiveAnswerRecordExportState(StrEnum):
+    PENDING = "pending"
+    AVAILABLE = "available"
+    SUPERSEDED = "superseded"
+
+
+class ObjectiveCreatedPayloadKind(StrEnum):
+    OEQ = "oeq"
+    DEO = "deo"
+
+
+class ObjectiveProgressPayloadMeasurementState(StrEnum):
+    MEASURED = "measured"
+    UNSAMPLED = "unsampled"
+    UNAVAILABLE = "unavailable"
+
+
+class ObjectiveVerdictEventPayloadDecision(StrEnum):
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+    PARTIAL = "partial"
+
+
 class OptimizerPinTopology(StrEnum):
     SWARMS_V2 = "swarms_v2"
     FORK_FLUSH = "fork_flush"
@@ -246,13 +568,87 @@ class PrincipalOrgRole(StrEnum):
     MEMBER = "member"
 
 
+class PrivateServiceAccountingState(StrEnum):
+    UNREPORTED = "unreported"
+    PENDING = "pending"
+    FINAL = "final"
+    IN_DOUBT = "in_doubt"
+    UNKNOWN_CHARGE = "unknown_charge"
+
+
+class PrivateServiceCustodyPhase(StrEnum):
+    CREATING = "creating"
+    VERIFYING = "verifying"
+    READY = "ready"
+    SETTLING = "settling"
+    DELETING = "deleting"
+    DESTROYED = "destroyed"
+    CREATE_REFUSED = "create_refused"
+    UNKNOWN = "unknown"
+
+
+class PrivateServiceInvocationState(StrEnum):
+    COMPLETED = "completed"
+    IN_DOUBT = "in_doubt"
+    REFUSED = "refused"
+
+
+class PrivateServiceProbeHealth(StrEnum):
+    UNPROBED = "unprobed"
+    HEALTHY = "healthy"
+    DEGRADED = "degraded"
+    UNHEALTHY = "unhealthy"
+    UNVERIFIED = "unverified"
+    UNAVAILABLE = "unavailable"
+    REFUSED = "refused"
+    STALE = "stale"
+
+
+class PrivateServiceProviderAbsence(StrEnum):
+    UNCONFIRMED = "unconfirmed"
+    PRESENT = "present"
+    CONFIRMED_ABSENT = "confirmed_absent"
+    IN_DOUBT = "in_doubt"
+    REFUSED = "refused"
+
+
+class PrivateServiceTeardownState(StrEnum):
+    UNREPORTED = "unreported"
+    ACTIVE = "active"
+    REVOKED = "revoked"
+    TEARING_DOWN = "tearing_down"
+    TORNDOWN = "torndown"
+    COMPLETE = "complete"
+    FAILED = "failed"
+    REFUSED = "refused"
+
+
+class ProblemOperationClass(StrEnum):
+    FAST = "fast"
+    DEEP = "deep"
+    SOURCE = "source"
+
+
 class ProblemOutcome(StrEnum):
     NOT_ACCEPTED = "not_accepted"
     UNKNOWN = "unknown"
 
 
+class ProblemRateWindow(StrEnum):
+    MINUTE = "minute"
+    HOUR = "hour"
+    DAY = "day"
+
+
 class ProblemUnit(StrEnum):
     MICROCENTS = "microcents"
+
+
+class ProblemUpstreamService(StrEnum):
+    SYNTH_INDEX = "synth_index"
+    AGENTS = "agents"
+    OPENMONITOR_BROKER = "openmonitor_broker"
+    ORCHESTRA = "orchestra"
 
 
 class ProblemWindow(StrEnum):
@@ -265,11 +661,107 @@ class PromoTrialGrantPlanId(StrEnum):
     MAX_MONTHLY = "max.monthly"
 
 
+class PublicPrivateServiceProvider(StrEnum):
+    BOAT = "boat"
+    MODAL = "modal"
+
+
+class PublicPrivateServicePublicationStatus(StrEnum):
+    PUBLISHED = "published"
+    REVOKED = "revoked"
+    EXPIRED = "expired"
+
+
 class RefundDetailRefundCause(StrEnum):
     RUN_CANCELED = "run_canceled"
     RUN_FAILED = "run_failed"
     RUN_EXPIRED = "run_expired"
     LAUNCH_FAILED = "launch_failed"
+
+
+class RegistryAuthScheme(StrEnum):
+    OCI_BASIC = "oci_basic"
+    AWS_ECR_IAM = "aws_ecr_iam"
+    AWS_ECR_OIDC = "aws_ecr_oidc"
+    GCP_ARTIFACT_SA = "gcp_artifact_sa"
+    S3_STATIC = "s3_static"
+    S3_OIDC = "s3_oidc"
+    GCS_HMAC = "gcs_hmac"
+    ENV_MAP = "env_map"
+    HTTP_HEADERS = "http_headers"
+
+
+class ResearchArtifactEventPayloadAuthorKind(StrEnum):
+    HUMAN = "human"
+    LOCAL_AGENT = "local_agent"
+    SWARM_ACTOR = "swarm_actor"
+
+
+class ResearchArtifactEventPayloadKind(StrEnum):
+    HTML = "html"
+    REACT = "react"
+    SVG = "svg"
+    MERMAID = "mermaid"
+    MARKDOWN = "markdown"
+    CHART = "chart"
+
+
+class ResearchArtifactEventPayloadOrigin(StrEnum):
+    AGENT = "agent"
+    HUMAN = "human"
+
+
+class ResearchExactReferenceSource(StrEnum):
+    RESEARCH = "research"
+    ARTIFACT = "artifact"
+    RUN = "run"
+
+
+class ResearchLogEntryAuthorKind(StrEnum):
+    HUMAN = "human"
+    LOCAL_AGENT = "local_agent"
+    SWARM_ACTOR = "swarm_actor"
+
+
+class ResearchLogEntryCategory(StrEnum):
+    HYPOTHESIS = "hypothesis"
+    ATTEMPT = "attempt"
+    OBSERVATION = "observation"
+    FAILURE = "failure"
+    DECISION = "decision"
+    CORRECTION = "correction"
+    PREFERENCE = "preference"
+    RATIONALE = "rationale"
+
+
+class ResearchLogEntrySyncState(StrEnum):
+    SYNCED = "synced"
+    LOCAL_PENDING = "local_pending"
+    MISSING_EVIDENCE = "missing_evidence"
+
+
+class ResearchLogEventPayloadAuthorKind(StrEnum):
+    HUMAN = "human"
+    LOCAL_AGENT = "local_agent"
+    SWARM_ACTOR = "swarm_actor"
+
+
+class ResearchLogEventPayloadCategory(StrEnum):
+    HYPOTHESIS = "hypothesis"
+    ATTEMPT = "attempt"
+    OBSERVATION = "observation"
+    FAILURE = "failure"
+    DECISION = "decision"
+    CORRECTION = "correction"
+    PREFERENCE = "preference"
+    RATIONALE = "rationale"
+
+
+class ResearchLogEventPayloadSyncState(StrEnum):
+    SYNCED = "synced"
+    PENDING = "pending"
+    FAILED = "failed"
+    MISSING_EVIDENCE = "missing_evidence"
 
 
 class ResolvedOptimizerReason(StrEnum):
@@ -280,6 +772,69 @@ class ResolvedOptimizerReason(StrEnum):
 class ResolvedOptimizerTopology(StrEnum):
     SWARMS_V2 = "swarms_v2"
     FORK_FLUSH = "fork_flush"
+
+
+class ReviseArtifactoryRecordRequestAuthorKind(StrEnum):
+    HUMAN = "human"
+    LOCAL_AGENT = "local_agent"
+    SWARM_ACTOR = "swarm_actor"
+
+
+class RolloutProgressPayloadAllowanceAvailability(StrEnum):
+    KNOWN = "known"
+    UNAVAILABLE = "unavailable"
+    STALE = "stale"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class RolloutProgressPayloadAllowanceDimensionsItemAvailability(StrEnum):
+    KNOWN = "known"
+    UNAVAILABLE = "unavailable"
+    STALE = "stale"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class RolloutProgressPayloadAllowanceDimensionsItemState(StrEnum):
+    OK = "ok"
+    WARNING = "warning"
+    REACHED = "reached"
+    UNAVAILABLE = "unavailable"
+
+
+class RolloutProgressPayloadLivenessAvailability(StrEnum):
+    KNOWN = "known"
+    UNAVAILABLE = "unavailable"
+    STALE = "stale"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class RolloutProgressPayloadLivenessStatus(StrEnum):
+    ACTIVE = "active"
+    WAITING = "waiting"
+    STALLED = "stalled"
+    DRAINING = "draining"
+    CLOSED = "closed"
+    IN_DOUBT = "in_doubt"
+
+
+class RolloutProgressPayloadObjectiveMetricAuthority(StrEnum):
+    SETTLED = "settled"
+    PROVISIONAL = "provisional"
+    AGENT_REPORTED = "agent_reported"
+
+
+class RolloutProgressPayloadObjectiveMetricAvailability(StrEnum):
+    KNOWN = "known"
+    UNAVAILABLE = "unavailable"
+    STALE = "stale"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class RolloutProgressPayloadWorkCoverageAvailability(StrEnum):
+    KNOWN = "known"
+    UNAVAILABLE = "unavailable"
+    STALE = "stale"
+    NOT_APPLICABLE = "not_applicable"
 
 
 class RunAllocationActorComputeMetering(StrEnum):
@@ -296,6 +851,91 @@ class RunAllocationChoiceSource(StrEnum):
 class RunAllocationChoiceState(StrEnum):
     ASSIGNED = "assigned"
     PLANNER_DECIDES = "planner_decides"
+
+
+class RunAllocationInferenceAssignmentState(StrEnum):
+    UNASSIGNED = "unassigned"
+    ASSIGNED = "assigned"
+    LOCKED = "locked"
+
+
+class RunAllocationInferenceStatusState(StrEnum):
+    OBSERVED = "observed"
+    ADMISSION_PENDING = "admission_pending"
+    NOT_DECLARED = "not_declared"
+    UNAVAILABLE = "unavailable"
+
+
+class RunAllocationUsageIntervalTokenScope(StrEnum):
+    INPUT_INCLUDES_CACHED_OUTPUT_INCLUDES_REASONING = (
+        "input_includes_cached_output_includes_reasoning"
+    )
+
+
+class RunApprovalDecidedPayloadDecision(StrEnum):
+    APPROVE = "approve"
+    REJECT = "reject"
+
+
+class RunApprovalDecidedPayloadStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+
+
+class RunApprovalDecisionReceiptDecision(StrEnum):
+    APPROVE = "approve"
+    REJECT = "reject"
+
+
+class RunApprovalDecisionReceiptState(StrEnum):
+    ACCEPTED = "accepted"
+    APPLIED = "applied"
+
+
+class RunApprovalDecisionReceiptStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+
+
+class RunApprovalDecisionRecordDecision(StrEnum):
+    APPROVE = "approve"
+    REJECT = "reject"
+    EXPIRE = "expire"
+
+
+class RunApprovalDecisionRequestDecision(StrEnum):
+    APPROVE = "approve"
+    REJECT = "reject"
+
+
+class RunApprovalRequestReceiptState(StrEnum):
+    ACCEPTED = "accepted"
+    APPLIED = "applied"
+
+
+class RunApprovalRequestReceiptStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+
+
+class RunApprovalRequestedPayloadStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+
+
+class RunApprovalStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
 
 
 class RunAttemptReviewDecision(StrEnum):
@@ -362,10 +1002,19 @@ class RunGuidancePriority(StrEnum):
     NICE = "nice"
 
 
+class RunHorizonPacingPhase(StrEnum):
+    EXPLORE = "explore"
+    EXPLOIT = "exploit"
+    WIND_DOWN = "wind_down"
+    CLOSED = "closed"
+
+
 class RunInheritedArtifactKind(StrEnum):
     BEST_OUTPUT = "best_output"
     ATTEMPT_SUMMARIES = "attempt_summaries"
     MANAGER_QUEUE = "manager_queue"
+    OBJECTIVE_ANSWER = "objective_answer"
+    OBJECTIVE_DELIVERABLE = "objective_deliverable"
 
 
 class RunLimitWarningPayloadScope(StrEnum):
@@ -378,6 +1027,21 @@ class RunMilestoneMilestone(StrEnum):
     CLEANUP_COMPLETE = "cleanup_complete"
 
 
+class RunObjectiveDetailHistoryAvailability(StrEnum):
+    AVAILABLE = "available"
+    EMPTY = "empty"
+    UNAVAILABLE = "unavailable"
+
+
+class RunObjectiveRecordState(StrEnum):
+    OPEN = "open"
+    CLAIMED = "claimed"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+    PARTIAL = "partial"
+    NOT_APPLICABLE = "not_applicable"
+
+
 class RunObjectiveState(StrEnum):
     OPEN = "open"
     CLAIMED = "claimed"
@@ -387,10 +1051,36 @@ class RunObjectiveState(StrEnum):
     NOT_APPLICABLE = "not_applicable"
 
 
+class RunObjectivesListAvailability(StrEnum):
+    AVAILABLE = "available"
+    EMPTY = "empty"
+
+
+class RunParentObjectiveLineageKind(StrEnum):
+    OEQ = "oeq"
+    DEO = "deo"
+
+
+class RunParentObjectiveLineageState(StrEnum):
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+    PARTIAL = "partial"
+    CLAIMED = "claimed"
+    OPEN = "open"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class RunParentObjectiveLineageVerdictDecision(StrEnum):
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+    PARTIAL = "partial"
+
+
 class RunPauseCause(StrEnum):
     CUSTOMER = "customer"
     LIMIT = "limit"
     PLATFORM = "platform"
+    PLANNER_GIVE_UP = "planner_give_up"
 
 
 class RunPauseLimitScope(StrEnum):
@@ -403,15 +1093,61 @@ class RunPauseMode(StrEnum):
     WARM = "warm"
 
 
+class RunPreflightCheckStatus(StrEnum):
+    PASS = "pass"
+    FAIL = "fail"
+    SKIPPED = "skipped"
+
+
 class RunProblemSeverity(StrEnum):
     WARNING = "warning"
     ERROR = "error"
+
+
+class RunProblemState(StrEnum):
+    ACTIVE = "active"
+    RECOVERED = "recovered"
+    RESOLVED = "resolved"
 
 
 class RunProblemUpstreamStatusBasis(StrEnum):
     REPORTED = "reported"
     NOT_RETAINED = "not_retained"
     NOT_APPLICABLE = "not_applicable"
+
+
+class RunQuestionCancelReceiptState(StrEnum):
+    ACCEPTED = "accepted"
+    APPLIED = "applied"
+
+
+class RunQuestionCancelReceiptStatus(StrEnum):
+    OPEN = "open"
+    ANSWERED = "answered"
+    EXPIRED = "expired"
+    CANCELLED = "cancelled"
+    REVOKED = "revoked"
+
+
+class RunQuestionReplyReceiptState(StrEnum):
+    ACCEPTED = "accepted"
+    APPLIED = "applied"
+
+
+class RunQuestionReplyReceiptStatus(StrEnum):
+    OPEN = "open"
+    ANSWERED = "answered"
+    EXPIRED = "expired"
+    CANCELLED = "cancelled"
+    REVOKED = "revoked"
+
+
+class RunQuestionStatus(StrEnum):
+    OPEN = "open"
+    ANSWERED = "answered"
+    EXPIRED = "expired"
+    CANCELLED = "cancelled"
+    REVOKED = "revoked"
 
 
 class RunRecordReferenceSource(StrEnum):
@@ -577,6 +1313,11 @@ class RunSelectionStatus(StrEnum):
     UNAVAILABLE = "unavailable"
 
 
+class RunServicesPageStatus(StrEnum):
+    AVAILABLE = "available"
+    STALE = "stale"
+
+
 class RunSettlementSummaryStatus(StrEnum):
     PENDING = "pending"
     SETTLED = "settled"
@@ -586,6 +1327,8 @@ class RunSettlementSummaryStatus(StrEnum):
 class RunSnapshotObjectivesRead(StrEnum):
     OK = "ok"
     UNAVAILABLE = "unavailable"
+    PENDING = "pending"
+    UNSETTLED = "unsettled"
 
 
 class RunState(StrEnum):
@@ -600,6 +1343,11 @@ class RunState(StrEnum):
     CANCELLED = "cancelled"
 
 
+class RunTrialComparisonsPageStatus(StrEnum):
+    AVAILABLE = "available"
+    STALE = "stale"
+
+
 class RunTrialState(StrEnum):
     REGISTERED = "registered"
     RUNNING = "running"
@@ -609,10 +1357,31 @@ class RunTrialState(StrEnum):
     REJECTED = "rejected"
 
 
+class RunUsageAuthority(StrEnum):
+    SETTLED = "settled"
+    PROVISIONAL_INGESTED = "provisional_ingested"
+    UNKNOWN = "unknown"
+
+
+class RunUsageCoverage(StrEnum):
+    KNOWN = "known"
+    LAGGING_IN_FLIGHT = "lagging_in_flight"
+    PARTIAL = "partial"
+    UNKNOWN = "unknown"
+
+
 class RunWaitOutcome(StrEnum):
     TERMINAL = "terminal"
     TIMEOUT = "timeout"
     PAUSED = "paused"
+
+
+class SandboxEnvironmentImageStatus(StrEnum):
+    PENDING = "pending"
+    BUILDING = "building"
+    READY = "ready"
+    FAILED = "failed"
+    DELETED = "deleted"
 
 
 class SandboxImageStatus(StrEnum):
@@ -647,6 +1416,25 @@ class SandboxProfileGpuKind(StrEnum):
     L4 = "l4"
 
 
+class SandboxServiceInvokedPayloadState(StrEnum):
+    COMPLETED = "completed"
+    REFUSED = "refused"
+
+
+class SandboxVolumeKind(StrEnum):
+    PERSISTENT = "persistent"
+    BUNDLE_CACHE = "bundle_cache"
+    BYO_BUCKET = "byo_bucket"
+
+
+class SandboxVolumeStatus(StrEnum):
+    CREATING = "creating"
+    READY = "ready"
+    COMMITTING = "committing"
+    DELETING = "deleting"
+    DELETED = "deleted"
+
+
 class Scope(StrEnum):
     ACCOUNT_BILLING_READ = "account:billing:read"
     ACCOUNT_READ = "account:read"
@@ -658,11 +1446,27 @@ class Scope(StrEnum):
     ACCOUNT_WRITE = "account:write"
     ACCOUNT_BILLING_WRITE = "account:billing:write"
     ACCOUNT_LIMITS_READ = "account:limits:read"
+    INDEX_READ = "index:read"
+    INDEX_SEARCH = "index:search"
 
 
 class SelectionCandidateState(StrEnum):
     SCORED = "scored"
     FAILED = "failed"
+
+
+class ShareHostedArtifactRequestScope(StrEnum):
+    ORG = "org"
+    LINK = "link"
+
+
+class SharedArtifactAssetKind(StrEnum):
+    HTML = "html"
+    REACT = "react"
+    SVG = "svg"
+    MERMAID = "mermaid"
+    MARKDOWN = "markdown"
+    CHART = "chart"
 
 
 class SubscriptionChangeRequestPlanId(StrEnum):
@@ -685,6 +1489,27 @@ class TopologyCatalogEntryTopology(StrEnum):
     FORK_FLUSH = "fork_flush"
 
 
+class TrialChildReadyPayloadArm(StrEnum):
+    BASELINE = "baseline"
+    CANDIDATE = "candidate"
+
+
+class TrialChildRefusedPayloadArm(StrEnum):
+    BASELINE = "baseline"
+    CANDIDATE = "candidate"
+
+
+class TrialObjectiveDirection(StrEnum):
+    MAXIMIZE = "maximize"
+    MINIMIZE = "minimize"
+
+
+class UpdateHostedArtifactRequestAuthorKind(StrEnum):
+    HUMAN = "human"
+    LOCAL_AGENT = "local_agent"
+    SWARM_ACTOR = "swarm_actor"
+
+
 class UploadState(StrEnum):
     PENDING = "pending"
     COMMITTED = "committed"
@@ -695,6 +1520,12 @@ class UsageExportState(StrEnum):
     RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"
+
+
+class UsageIndexClass(StrEnum):
+    FAST = "fast"
+    DEEP = "deep"
+    SOURCE_READ = "source_read"
 
 
 class UsageRecordKind(StrEnum):
@@ -709,9 +1540,25 @@ class UsageRecordSessionKind(StrEnum):
     UNKNOWN = "unknown"
 
 
+class VolumeLifecycleClass(StrEnum):
+    PREPARATION = "preparation"
+    SANDBOX = "sandbox"
+    RETAINED_ARTIFACT = "retained_artifact"
+
+
+class VolumeShareScope(StrEnum):
+    ORG = "org"
+    LINK = "link"
+
+
 class AccountTerms(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     version: str
     accepted_at: str
@@ -719,7 +1566,12 @@ class AccountTerms(WireModel):
 
 class ActorParkedPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     actor_id: str
     assignment: str | None
@@ -729,16 +1581,191 @@ class ActorParkedPayload(WireModel):
 
 class ActorUnparkedPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     actor_id: str
     assignment: str | None
     at_ms: int
 
 
+class ApiBuildInfo(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    version: str
+    channel: str
+    build_time: str
+    commit: str
+    revision: str
+    source_sha256: str
+    build_revision: str
+    image_digest: str
+
+
+class ApiClientCompatibility(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    minimum_synth_ai_version: str
+    recommended_synth_ai_version: str
+
+
+class ApiContractInfo(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    name: str
+    major: Annotated[int, Field(ge=1)]
+    version: str
+    supported_majors: list[Annotated[int, Field(ge=1)]]
+    supported_versions: list[str]
+    swarms_api_version: str
+
+
+class ApiNegotiationInfo(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    version_header: str
+    major_header: str
+    server_version_header: str
+    client_header: str
+    discovery_path: str
+
+
+class ApiServerInfo(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    name: str
+    version: str
+    channel: Annotated[ApiServerInfoChannel, BeforeValidator(enum_value(ApiServerInfoChannel))]
+    environment: str
+
+
+class ArtifactoryPreferenceBudgets(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    hard_spend_cap_micros: int | None = None
+    soft_spend_warn_micros: int | None = None
+    per_intervention_cap_micros: int | None = None
+    gpu_spend_cap_micros: int | None = None
+    hard_wall_clock_ms: int | None = None
+    max_concurrent_interventions: int | None = None
+
+
+class ArtifactoryPreferenceHardConstraintsItem(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    constraint_id: str
+    sensor_id: str
+    comparator: str
+    threshold: float
+    missing_policy: str
+
+
+class ArtifactoryPreferenceObjectivesItem(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    sensor_id: str
+    direction: Annotated[
+        ArtifactoryPreferenceObjectivesItemDirection,
+        BeforeValidator(enum_value(ArtifactoryPreferenceObjectivesItemDirection)),
+    ]
+    weight: float
+    scale_normalization: float
+    priority_rank: int
+
+
+class ArtifactoryPreferenceRiskTolerance(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    risk_aversion_lambda: float | None = None
+    cvar_alpha: float | None = None
+    max_infeasibility_prob: float | None = None
+    commit_confidence: float | None = None
+    min_commit_delta: float | None = None
+    allow_unverified_gpu_escalation: bool | None = None
+
+
+class ArtifactoryReference(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    source: str
+    kind: str
+    record_id: str
+    revision: str
+    digest_sha256: str
+
+
 class AutoReloadCard(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     brand: str
     last4: str
@@ -746,7 +1773,12 @@ class AutoReloadCard(WireModel):
 
 class BillingAttention(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: str
     since: str
@@ -754,7 +1786,12 @@ class BillingAttention(WireModel):
 
 class BodyAvailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: Literal["available"]
     text: Annotated[str, Field(min_length=1, max_length=8192), AfterValidator(utf8_max_bytes(8192))]
@@ -762,7 +1799,12 @@ class BodyAvailable(WireModel):
 
 class BodyUnavailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: Literal["unavailable"]
     reason: Literal["retention"]
@@ -770,7 +1812,12 @@ class BodyUnavailable(WireModel):
 
 class BudgetFloor(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     planner_spend_cap_micros: Annotated[int, Field(ge=0)]
     planner_call_bound_micros: Annotated[int, Field(ge=0)]
@@ -786,7 +1833,12 @@ class BudgetFloor(WireModel):
 
 class ChargeUsageUnits(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     input_tokens: Annotated[int, Field(ge=0)] | None = None
     cached_input_tokens: Annotated[int, Field(ge=0)] | None = None
@@ -800,13 +1852,96 @@ class ChargeUsageUnits(WireModel):
 CheckoutId: TypeAlias = Annotated[str, Field(pattern="^chk_[A-Za-z0-9_-]{22}$")]
 
 
+class ColdScorerReadyPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    deployment_id: Annotated[str, Field(min_length=1)]
+    pool_id: Annotated[str, Field(min_length=1)]
+    task_id: Annotated[str, Field(min_length=1)]
+    deployment_revision: Annotated[str, Field(min_length=1)]
+    build_digest: Annotated[str, Field(min_length=1)]
+    package_digest: Annotated[str, Field(min_length=1)]
+    scoring_option_id: Annotated[str, Field(min_length=1)] | None = None
+    ready_at: str
+    unlocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+
+
+class ColdScorerRefusedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    deployment_id: Annotated[str, Field(min_length=1)] | None = None
+    pool_id: Annotated[str, Field(min_length=1)]
+    task_id: Annotated[str, Field(min_length=1)]
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_.:-]{1,128}$")]
+    stage: Annotated[str, Field(min_length=1)]
+    cause: str | None = None
+    blocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+    refused_at: str
+
+
 class ControlRef(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     operation_id: str
     command: str
     state: str
+
+
+class CreateResearchExperimentRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    notebook_id: str | None = None
+    run_id: str
+    title: str
+    specification: str
+    hypothesis: str | None = None
+    arms: list[str]
+    pinned_inputs: list[str] | None = None
+    stopping_criteria: str | None = None
+
+
+class DirectSandbox(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")]
+    provider: Annotated[DirectSandboxProvider, BeforeValidator(enum_value(DirectSandboxProvider))]
+    owner_actor_id: str
+    scope: Annotated[DirectSandboxScope, BeforeValidator(enum_value(DirectSandboxScope))]
+    phase: Annotated[DirectSandboxPhase, BeforeValidator(enum_value(DirectSandboxPhase))]
+    offer_id: str
+    created_at: str | None = None
+    expires_at: str | None = None
+    refusal: str | None = None
 
 
 EvtId: TypeAlias = Annotated[str, Field(pattern="^evt_[A-Za-z0-9_-]{22}$")]
@@ -814,7 +1949,12 @@ EvtId: TypeAlias = Annotated[str, Field(pattern="^evt_[A-Za-z0-9_-]{22}$")]
 
 class Exclude(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     exclude: Annotated[
         list[Annotated[str, Field(min_length=1, max_length=128)]],
@@ -825,7 +1965,12 @@ class Exclude(WireModel):
 
 class Family(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     id: str
     version: str
@@ -836,7 +1981,12 @@ class Family(WireModel):
 
 class File(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     file_id: str
     revision_id: str
@@ -847,9 +1997,302 @@ class File(WireModel):
     created_at: str
 
 
+class GuidanceCoverageItem(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    guidance_id: str
+    state: Annotated[
+        GuidanceCoverageItemState, BeforeValidator(enum_value(GuidanceCoverageItemState))
+    ]
+    objective_ids: list[str]
+    reason: str | None = None
+    by: str
+    priority: (
+        Annotated[
+            GuidanceCoverageItemPriority, BeforeValidator(enum_value(GuidanceCoverageItemPriority))
+        ]
+        | None
+    ) = None
+    waiver_status: Literal["pending", "approved", None]
+    waiver_approved_by: str | None
+    waiver_reason: str | None
+
+
+class HostedArtifactBundleFile(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    path: Annotated[str, Field(min_length=1, max_length=256)]
+    media_type: Annotated[str, Field(min_length=1, max_length=128)]
+    content_b64: str
+
+
+class HostedArtifactDiffEntry(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    path: str
+    status: Annotated[
+        HostedArtifactDiffEntryStatus, BeforeValidator(enum_value(HostedArtifactDiffEntryStatus))
+    ]
+    media_type: str
+    from_digest: str | None = None
+    to_digest: str | None = None
+    from_bytes: Annotated[int, Field(ge=0)] | None = None
+    to_bytes: Annotated[int, Field(ge=0)] | None = None
+    patch: str | None = None
+    truncated: bool | None = None
+
+
+class HostedArtifactShareGrant(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    share_id: str
+    scope: Annotated[
+        HostedArtifactShareGrantScope, BeforeValidator(enum_value(HostedArtifactShareGrantScope))
+    ]
+    url: str
+    revoked: bool
+    created_at: str
+
+
+class IndexCapabilitiesRequestLimitsDeepDeadlineSeconds(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    min: int
+    max: int
+    default: int
+
+
+class IndexContentsRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
+    revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
+    asset_id: Annotated[str, Field(min_length=1)] | None = None
+    start_byte: Annotated[int, Field(ge=0)] | None = None
+    max_bytes: Annotated[int, Field(ge=1, le=16384)] | None = None
+
+
+class IndexCorpus(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    generation: str
+    projection_version: str
+
+
+class IndexExcerpt(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
+    revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
+    revision_digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    asset_id: str | None
+    chunk_id: str | None
+    start_byte: Annotated[int, Field(ge=0)]
+    end_byte: Annotated[int, Field(ge=0)]
+    text: str
+    superseded: bool | None = None
+
+
+class IndexHighlight(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
+    revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
+    revision_digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    asset_id: str | None
+    chunk_id: str | None
+    start_byte: Annotated[int, Field(ge=0)]
+    end_byte: Annotated[int, Field(ge=0)]
+    text: str
+    superseded: bool | None = None
+    extent: Annotated[IndexHighlightExtent, BeforeValidator(enum_value(IndexHighlightExtent))]
+
+
+class IndexReference(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
+    revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
+    revision_digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    superseded: bool | None = None
+
+
+class IndexSearchRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    query: Annotated[str, Field(min_length=1, max_length=2048)]
+    collections: (
+        Annotated[
+            list[Annotated[str, Field(min_length=1, max_length=128)]],
+            Field(max_length=8),
+            AfterValidator(unique_items),
+        ]
+        | None
+    ) = None
+    result_count: Annotated[int, Field(ge=1, le=20)] | None = None
+
+
+class IndexSearchReviewPending(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    code: Literal["index_result_review_pending"]
+    review_state: Literal["review_pending"]
+
+
+class IndexWindowLimits(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    minute: Annotated[int, Field(ge=0)]
+    hour: Annotated[int, Field(ge=0)]
+    day: Annotated[int, Field(ge=0)]
+
+
+class IndexWindowState(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    limit: Annotated[int, Field(ge=0)]
+    used: Annotated[int, Field(ge=0)]
+    remaining: Annotated[int, Field(ge=0)]
+    reset_at: str
+
+
+class InitResearchLogRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    notebook_id: str | None = None
+    title: str
+    summary: str | None = None
+
+
+class InputEventSummaryPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    actor_id: str | None = None
+    attempt_id: str | None = None
+    command_kind: str | None = None
+    tool: str | None = None
+    owner: str | None = None
+    observation_kind: str | None = None
+    availability: str | None = None
+    operation_id: str | None = None
+    dimension: str | None = None
+    quantity: int | None = None
+    outcome: str | None = None
+    deployment_id: str | None = None
+    pool_id: str | None = None
+    rollout_id: str | None = None
+    status: str | None = None
+    plugin: str | None = None
+    role: str | None = None
+    wait_id: str | None = None
+    action: str | None = None
+    cause: str | None = None
+
+
 class InputFile(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     file_id: str
     revision_id: str
@@ -861,7 +2304,12 @@ KeyId: TypeAlias = Annotated[str, Field(pattern="^key_[A-Za-z0-9_-]{22}$")]
 
 class LaunchBudget(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     amount: Annotated[
         str, Field(pattern="^(0|[1-9][0-9]*)(\\.[0-9]{1,8})?$"), AfterValidator(budget_amount)
@@ -871,7 +2319,12 @@ class LaunchBudget(WireModel):
 
 class LaunchChoiceExclusion(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: Annotated[
         LaunchChoiceExclusionKind, BeforeValidator(enum_value(LaunchChoiceExclusionKind))
@@ -886,7 +2339,12 @@ class LaunchChoiceExclusion(WireModel):
 
 class LaunchChoiceRole(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     actor_id: str
     role: Annotated[LaunchChoiceRoleRole, BeforeValidator(enum_value(LaunchChoiceRoleRole))]
@@ -897,17 +2355,28 @@ class LaunchChoiceRole(WireModel):
 
 class Limit(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     resource: str
     metric: str
     window: str
     cap: float
+    unit: str | None = None
 
 
 class LimitMeter(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     dimension: str
     unit: str | None = None
@@ -928,7 +2397,12 @@ class LimitMeter(WireModel):
 
 class LimitRowOverride(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     override_id: str
     reason: Annotated[LimitRowOverrideReason, BeforeValidator(enum_value(LimitRowOverrideReason))]
@@ -937,7 +2411,12 @@ class LimitRowOverride(WireModel):
 
 class McpOutputContent(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     media_type: str
     byte_size: Annotated[int, Field(ge=0, le=262144)]
@@ -950,14 +2429,24 @@ class McpOutputContent(WireModel):
 
 class MessageHistoryAvailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: Literal["available"]
 
 
 class MessageHistoryUnavailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: Literal["unavailable"]
     reason: Literal["messaging_unavailable"]
@@ -968,15 +2457,43 @@ MessageId: TypeAlias = Annotated[str, Field(pattern="^msg_[A-Za-z0-9_-]{22}$")]
 
 class Money(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     amount: Annotated[str, Field(pattern="^-?(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$")]
     currency: Literal["USD"]
 
 
+class NotebookSummary(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    notebook_id: str
+    artifact_count: int
+    experiment_count: int
+    log_entry_count: int
+    artifactory_count: int
+    has_research_log: bool
+    updated_at: str
+
+
 class OAuthGrantRevoked(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     grant_id: str
     status: Literal["revoked"]
@@ -987,7 +2504,12 @@ class OAuthGrantRevoked(WireModel):
 
 class ObjectiveAnswerAnswer(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     text: str
     by: str | None = None
@@ -995,20 +2517,112 @@ class ObjectiveAnswerAnswer(WireModel):
     sources: list[dict[str, JsonValue]] | None = None
 
 
+class ObjectiveAnswerEventPayload(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    objective_id: str
+    objective_revision: Annotated[int, Field(ge=1)]
+    answer_revision: Annotated[int, Field(ge=1)]
+    ledger_revision: Annotated[int, Field(ge=1)] | None = None
+    export_state: Annotated[
+        ObjectiveAnswerEventPayloadExportState,
+        BeforeValidator(enum_value(ObjectiveAnswerEventPayloadExportState)),
+    ]
+    by: str | None = None
+    artifact_id: str | None = None
+    output_id: str | None = None
+    digest_sha256: str | None = None
+    source_count: Annotated[int, Field(ge=0)] | None = None
+
+
+class ObjectiveAnswerExport(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    artifact_id: str
+    output_id: str | None
+    digest_sha256: str
+    definition_revision: Annotated[int, Field(ge=1)]
+    answer_revision: Annotated[int, Field(ge=1)]
+
+
 class ObjectiveClaimedPayload(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     objective_id: str
     claim_id: str
     percent_complete: int
     kind: str
     summary: str
+    objective_revision: Annotated[int, Field(ge=1)] | None = None
+    ledger_revision: Annotated[int, Field(ge=1)] | None = None
+    by: str | None = None
+    evidence_count: Annotated[int, Field(ge=0)] | None = None
+
+
+class ObjectiveCreatedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    objective_id: str
+    objective_revision: Annotated[int, Field(ge=1)]
+    ledger_revision: Annotated[int, Field(ge=1)] | None = None
+    kind: Annotated[
+        ObjectiveCreatedPayloadKind, BeforeValidator(enum_value(ObjectiveCreatedPayloadKind))
+    ]
+    title: str
+    required: bool
+    origin: str | None = None
+    derived_from: list[str] | None = None
+    by: str | None = None
+
+
+class ObjectiveHistoryEvent(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    revision: Annotated[int, Field(ge=1)]
+    event_kind: str
+    objective_id: str | None
+    actor_id: str
+    observed_at: str | None
 
 
 class ObjectiveMetric(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     name: str
     direction: str
@@ -1016,9 +2630,30 @@ class ObjectiveMetric(WireModel):
     source: str
 
 
+class ObjectiveNotApplicablePayload(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    objective_id: str
+    objective_revision: Annotated[int, Field(ge=1)]
+    ledger_revision: Annotated[int, Field(ge=1)] | None = None
+    reason: str
+    by: str | None = None
+
+
 class ObjectiveProgressPayload(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     objective_id: str
     name: str
@@ -1031,11 +2666,25 @@ class ObjectiveProgressPayload(WireModel):
     samples: Annotated[int, Field(ge=0)]
     rollout_id: str
     receipt_digest: str
+    objective_revision: Annotated[int, Field(ge=1)] | None = None
+    ledger_revision: Annotated[int, Field(ge=1)] | None = None
+    measurement_state: (
+        Annotated[
+            ObjectiveProgressPayloadMeasurementState,
+            BeforeValidator(enum_value(ObjectiveProgressPayloadMeasurementState)),
+        ]
+        | None
+    ) = None
 
 
 class ObjectiveReceipt(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     authority: str
     kind: str
@@ -1044,19 +2693,74 @@ class ObjectiveReceipt(WireModel):
     digest_sha256: str
 
 
-class ObjectiveVerdict(WireModel):
+class ObjectiveRevisedPayload(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
-    decision: str
-    by: str
-    score: int | None
+    objective_id: str
+    objective_revision: Annotated[int, Field(ge=1)]
+    previous_revision: Annotated[int, Field(ge=1)] | None = None
+    ledger_revision: Annotated[int, Field(ge=1)] | None = None
+    kind: str | None = None
+    title: str | None = None
+    required: bool | None = None
+    approved: bool
+    reason: str | None = None
+    by: str | None = None
+
+
+class ObjectiveSetReview(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    accepted: bool
     reason: str
+    revision: Annotated[int, Field(ge=0)]
+    by: str
+
+
+class ObjectiveVerdictEventPayload(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    objective_id: str
+    objective_revision: Annotated[int, Field(ge=1)]
+    ledger_revision: Annotated[int, Field(ge=1)] | None = None
+    verdict_id: str | None = None
+    decision: Annotated[
+        ObjectiveVerdictEventPayloadDecision,
+        BeforeValidator(enum_value(ObjectiveVerdictEventPayloadDecision)),
+    ]
+    by: str
+    score: Annotated[int, Field(ge=0, le=10000)] | None = None
+    reason: str
+    claim_ids: list[str] | None = None
+    evidence_count: Annotated[int, Field(ge=0)] | None = None
 
 
 class Only(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     only: Annotated[
         list[Annotated[str, Field(min_length=1, max_length=128)]],
@@ -1067,15 +2771,28 @@ class Only(WireModel):
 
 class OptimizerParams(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     max_tasks: Annotated[int, Field(ge=1, le=4096)] | None = None
     max_repairs_per_task: Annotated[int, Field(ge=0, le=32)] | None = None
+    branches: Annotated[int, Field(ge=2, le=32)] | None = None
+    rounds: Annotated[int, Field(ge=1, le=64)] | None = None
+    exploit_bps: Annotated[int, Field(ge=1000, le=6000)] | None = None
 
 
 class Org(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     id: str
     clerk_org_id: str | None = None
@@ -1091,7 +2808,12 @@ OutId: TypeAlias = Annotated[str, Field(pattern="^out_[A-Za-z0-9_-]{22}$")]
 
 class Overload(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     code: Annotated[OverloadCode, BeforeValidator(enum_value(OverloadCode))]
     service: Annotated[str, Field(min_length=1)]
@@ -1105,14 +2827,24 @@ OwnerResourceLimits: TypeAlias = dict[str, Annotated[int, Field(ge=0, le=9223372
 
 class PaymentMethodSession(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     url: str
 
 
 class PlanRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     request_id: str
     state: Annotated[PlanRequestState, BeforeValidator(enum_value(PlanRequestState))]
@@ -1127,7 +2859,12 @@ class PlanRequest(WireModel):
 
 class PoolSelection(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     pool_ids: (
         Annotated[
@@ -1141,7 +2878,12 @@ class PoolSelection(WireModel):
 
 class Principal(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     org_id: str
     user_id: str | None = None
@@ -1160,28 +2902,61 @@ class Principal(WireModel):
         None
     )
     access_tier: str
+    can_manage_billing: bool | None = None
+
+
+class ProfileChoice(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    preset: str | None = None
+    upstream_model: str | None = None
+    canonical_model: str | None = None
+    effort: str | None = None
 
 
 class PromoRedeemRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     code: Annotated[str, Field(min_length=1, max_length=200)]
 
 
 class PromoTrialGrant(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     trial_id: str
-    plan_id: Annotated[PromoTrialGrantPlanId, BeforeValidator(enum_value(PromoTrialGrantPlanId))]
+    plan_id: Annotated[
+        PromoTrialGrantPlanId | str, BeforeValidator(open_enum_value(PromoTrialGrantPlanId))
+    ]
     starts_at: str
     ends_at: str
 
 
 class RefundDetailRunUsage1(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     input_tokens: int | None = None
     cached_input_tokens: int | None = None
@@ -1190,9 +2965,224 @@ class RefundDetailRunUsage1(WireModel):
     compute: dict[str, dict[str, JsonValue]] | None = None
 
 
+RegistryCredentialId: TypeAlias = Annotated[str, Field(pattern="^sec_[a-z0-9]{20,48}$")]
+
+
+class ResearchArtifactEventPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    artifact_id: Annotated[str, Field(min_length=1)]
+    notebook_id: Annotated[str, Field(min_length=1)]
+    title: Annotated[str, Field(min_length=1)]
+    kind: Annotated[
+        ResearchArtifactEventPayloadKind,
+        BeforeValidator(enum_value(ResearchArtifactEventPayloadKind)),
+    ]
+    origin: Annotated[
+        ResearchArtifactEventPayloadOrigin,
+        BeforeValidator(enum_value(ResearchArtifactEventPayloadOrigin)),
+    ]
+    revision: Annotated[int, Field(ge=1)]
+    revision_id: Annotated[str, Field(min_length=1)]
+    digest_sha256: Annotated[str, Field(min_length=1)]
+    author_kind: Annotated[
+        ResearchArtifactEventPayloadAuthorKind,
+        BeforeValidator(enum_value(ResearchArtifactEventPayloadAuthorKind)),
+    ]
+    summary: str
+
+
+class ResearchExactReference(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    source: Annotated[
+        ResearchExactReferenceSource, BeforeValidator(enum_value(ResearchExactReferenceSource))
+    ]
+    kind: str
+    record_id: str
+    revision: str
+    digest_sha256: str
+
+
+class ResearchExperimentEventPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    experiment_id: Annotated[str, Field(min_length=1)]
+    notebook_id: Annotated[str, Field(min_length=1)]
+    title: Annotated[str, Field(min_length=1)]
+    revision: Annotated[int, Field(ge=1)]
+    arms: list[str]
+    hypothesis: str | None
+
+
+class ResearchLogEventPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    entry_id: Annotated[str, Field(min_length=1)]
+    notebook_id: Annotated[str, Field(min_length=1)]
+    category: Annotated[
+        ResearchLogEventPayloadCategory,
+        BeforeValidator(enum_value(ResearchLogEventPayloadCategory)),
+    ]
+    author_kind: Annotated[
+        ResearchLogEventPayloadAuthorKind,
+        BeforeValidator(enum_value(ResearchLogEventPayloadAuthorKind)),
+    ]
+    author_label: Annotated[str, Field(min_length=1)]
+    sync_state: Annotated[
+        ResearchLogEventPayloadSyncState,
+        BeforeValidator(enum_value(ResearchLogEventPayloadSyncState)),
+    ]
+    correction_of: str | None
+    artifact_ids: list[str]
+
+
+class ResearchLogExport(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    notebook_id: str
+    run_id: str | None
+    format: str
+    content: str
+    entry_count: Annotated[int, Field(ge=0)]
+
+
+class ResearchLogSummary(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    notebook_id: str
+    title: str
+    summary: str | None
+    entry_count: Annotated[int, Field(ge=0)]
+    created_at: str
+
+
+class ResearchTrialEventPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    experiment_id: Annotated[str, Field(min_length=1)]
+    trial_id: Annotated[str, Field(min_length=1)]
+    arm: Annotated[str, Field(min_length=1)]
+    state: Annotated[str, Field(min_length=1)]
+    depth: Annotated[int, Field(ge=0)]
+
+
+class ResearchTrialMeasurement(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    name: str
+    value: float | None
+    unit: str
+    uncertainty: float | None
+
+
+class ResolveArtifactShareRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    share_id: Annotated[str, Field(pattern="^shr_[0-9a-f]{32}$")]
+    asset_path: Annotated[str, Field(max_length=256)] | None = None
+
+
+class ResolvedActor(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    provider_preset: str | None = None
+    provider_source: str | None = None
+    actor_id: str
+    actor_type: str
+    base_profile_digest: str
+    profile_digest: str
+    canonical_model: str
+    effort: str
+    model_source: str
+    effort_source: str
+    evaluated: bool
+
+
+class ReviseResearchExperimentRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    title: str | None = None
+    specification: str | None = None
+    hypothesis: str | None = None
+    arms: list[str] | None = None
+    stopping_criteria: str | None = None
+
+
 class RoleAssignment(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     inference_profile: (
         Annotated[str, Field(pattern="^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")] | None
@@ -1211,9 +3201,109 @@ class RoleAssignment(WireModel):
     ) = None
 
 
+class RolloutProgressPayloadAllowanceDimensionsItem(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    dimension: Annotated[str, Field(min_length=1, max_length=64)]
+    unit: Annotated[str, Field(min_length=1, max_length=40)]
+    used: Annotated[float, Field(ge=0)] | None
+    reserved: Annotated[float, Field(ge=0)] | None = None
+    cap: Annotated[float, Field(ge=0)] | None
+    remaining: Annotated[float, Field(ge=0)] | None = None
+    state: Annotated[
+        RolloutProgressPayloadAllowanceDimensionsItemState,
+        BeforeValidator(enum_value(RolloutProgressPayloadAllowanceDimensionsItemState)),
+    ]
+    availability: Annotated[
+        RolloutProgressPayloadAllowanceDimensionsItemAvailability,
+        BeforeValidator(enum_value(RolloutProgressPayloadAllowanceDimensionsItemAvailability)),
+    ]
+    reason_code: Annotated[str, Field(min_length=1, max_length=64)] | None = None
+
+
+class RolloutProgressPayloadLiveness(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    status: Annotated[
+        RolloutProgressPayloadLivenessStatus,
+        BeforeValidator(enum_value(RolloutProgressPayloadLivenessStatus)),
+    ]
+    active_workers: Annotated[int, Field(ge=0)]
+    last_heartbeat_at: str | None
+    heartbeat_age_ms: Annotated[int, Field(ge=0)] | None
+    phase: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    availability: Annotated[
+        RolloutProgressPayloadLivenessAvailability,
+        BeforeValidator(enum_value(RolloutProgressPayloadLivenessAvailability)),
+    ]
+
+
+class RolloutProgressPayloadObjectiveMetric(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    objective_id: Annotated[str, Field(min_length=1, max_length=160)] | None
+    split: Literal["train", "public", "validation", "sealed", "heldout", None]
+    current: float | None
+    best: float | None
+    samples: Annotated[int, Field(ge=0)]
+    unit: Annotated[str, Field(max_length=40)] | None = None
+    authority: Annotated[
+        RolloutProgressPayloadObjectiveMetricAuthority,
+        BeforeValidator(enum_value(RolloutProgressPayloadObjectiveMetricAuthority)),
+    ]
+    availability: Annotated[
+        RolloutProgressPayloadObjectiveMetricAvailability,
+        BeforeValidator(enum_value(RolloutProgressPayloadObjectiveMetricAvailability)),
+    ]
+
+
+class RolloutProgressPayloadWorkCoverage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    unit: Annotated[str, Field(min_length=1, max_length=40)]
+    completed: Annotated[int, Field(ge=0)]
+    planned: Annotated[int, Field(ge=0)] | None
+    in_flight: Annotated[int, Field(ge=0)]
+    failed: Annotated[int, Field(ge=0)]
+    split: Literal["train", "public", "validation", "sealed", "heldout", None] | None = None
+    availability: Annotated[
+        RolloutProgressPayloadWorkCoverageAvailability,
+        BeforeValidator(enum_value(RolloutProgressPayloadWorkCoverageAvailability)),
+    ]
+
+
 class RoutingActor(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     actor_id: str
     role: str
@@ -1223,18 +3313,29 @@ class RoutingActor(WireModel):
     providers: list[str]
 
 
-class RoutingCatalogRoute(WireModel):
+class RoutingModelCapability(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
-    preset: str
     model: str
-    providers: list[str]
+    efforts: list[str]
+    context_window: Annotated[int, Field(ge=1)]
+    maximum_output_tokens: Annotated[int, Field(ge=1)]
 
 
 class RunAllocationActorPlacementsItem(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     assignment_generation: Annotated[int, Field(ge=0)]
     profile_id: str
@@ -1244,7 +3345,12 @@ class RunAllocationActorPlacementsItem(WireModel):
 
 class RunAllocationChoice(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     state: Annotated[
         RunAllocationChoiceState, BeforeValidator(enum_value(RunAllocationChoiceState))
@@ -1256,9 +3362,117 @@ class RunAllocationChoice(WireModel):
     option_id: str | None = None
 
 
+class RunAllocationInferenceAssignment(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    state: Annotated[
+        RunAllocationInferenceAssignmentState,
+        BeforeValidator(enum_value(RunAllocationInferenceAssignmentState)),
+    ]
+    revision: Annotated[int, Field(ge=0)]
+    profile_id: str | None = None
+    profile_digest: str | None = None
+    model: str | None = None
+    effort: str | None = None
+
+
+class RunAllocationInferenceStatus(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    state: Annotated[
+        RunAllocationInferenceStatusState,
+        BeforeValidator(enum_value(RunAllocationInferenceStatusState)),
+    ]
+    sequence: Annotated[int, Field(ge=0)] | None = None
+    refusal_code: str | None = None
+
+
+class RunAllocationUsageInterval(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    first_observed_at: str | None = None
+    last_observed_at: str | None = None
+    model_time_ms: Annotated[int, Field(ge=0)]
+    token_scope: Annotated[
+        RunAllocationUsageIntervalTokenScope,
+        BeforeValidator(enum_value(RunAllocationUsageIntervalTokenScope)),
+    ]
+
+
+class RunApprovalActor(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    actor_id: Annotated[str, Field(min_length=1)]
+    actor_kind: Annotated[str, Field(min_length=1)]
+    source_id: str | None = None
+
+
+class RunApprovalCreateRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    approval_id: Annotated[str, Field(min_length=1, max_length=128, pattern="^[a-zA-Z0-9._:-]+$")]
+    action_kind: Annotated[str, Field(min_length=1, max_length=128, pattern="^[a-zA-Z0-9._:-]+$")]
+    summary: Annotated[str, Field(min_length=1, max_length=1024)]
+    payload: JsonValue | None = None
+    timeout_ms: Annotated[int, Field(ge=1000, le=86400000)]
+    expires_at_ms: Annotated[int, Field(ge=1)] | None = None
+
+
+class RunApprovalDecisionRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    decision: Annotated[
+        RunApprovalDecisionRequestDecision,
+        BeforeValidator(enum_value(RunApprovalDecisionRequestDecision)),
+    ]
+    reason: Annotated[str, Field(max_length=1024)] | None = None
+    expected_revision: Annotated[int, Field(ge=1)] | None = None
+
+
 class RunBlocker(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: Annotated[RunBlockerKind, BeforeValidator(enum_value(RunBlockerKind))]
     id: Annotated[str, Field(max_length=256)]
@@ -1267,7 +3481,12 @@ class RunBlocker(WireModel):
 
 class RunComputeMeter(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: str
     unit: str
@@ -1276,7 +3495,12 @@ class RunComputeMeter(WireModel):
 
 class RunControlReceipt(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     operation_id: str
     resource_id: str
@@ -1290,7 +3514,12 @@ class RunControlReceipt(WireModel):
 
 class RunEvaluation(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     evaluation_id: str
     status: Annotated[RunEvaluationStatus, BeforeValidator(enum_value(RunEvaluationStatus))]
@@ -1303,7 +3532,12 @@ class RunEvaluation(WireModel):
 
 class RunGuidanceMetric(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     name: Annotated[
         str,
@@ -1321,21 +3555,61 @@ class RunGuidanceMetric(WireModel):
     source: Annotated[RunGuidanceMetricSource, BeforeValidator(enum_value(RunGuidanceMetricSource))]
 
 
+class RunHorizonPacing(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    phase: Annotated[RunHorizonPacingPhase, BeforeValidator(enum_value(RunHorizonPacingPhase))]
+    elapsed_seconds: int
+    wall_time_seconds: int
+    budget_spent_usd: str
+    budget_limit_usd: str
+
+
 RunId: TypeAlias = Annotated[str, Field(pattern="^run_[A-Za-z0-9_-]{22}$")]
 
 
 class RunInheritedArtifact(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: Annotated[RunInheritedArtifactKind, BeforeValidator(enum_value(RunInheritedArtifactKind))]
     artifact_id: str
     digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
 
 
+class RunInheritedRecord(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    record_id: str
+    revision: Annotated[int, Field(ge=1)]
+    digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+
+
 class RunLabels(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     labels: dict[str, str]
     revision: Annotated[int, Field(ge=0)]
@@ -1343,7 +3617,12 @@ class RunLabels(WireModel):
 
 class RunLabelsRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     labels: dict[str, str]
     expected_revision: Annotated[int, Field(ge=1)]
@@ -1351,7 +3630,12 @@ class RunLabelsRequest(WireModel):
 
 class RunLimitWarningPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     revision: Annotated[int, Field(ge=0)]
     at_ms: int
@@ -1367,16 +3651,42 @@ class RunLimitWarningPayload(WireModel):
 
 class RunLimitsProgressFunding(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     held: str
     settled: str
     currency: Literal["USD"]
 
 
+class RunLineageExactReference(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    authority: Annotated[str, Field(min_length=1, max_length=128)]
+    kind: Annotated[str, Field(min_length=1, max_length=128)]
+    record_id: Annotated[str, Field(min_length=1, max_length=128)]
+    revision: Annotated[str, Field(min_length=1, max_length=128)]
+    digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+
+
 class RunMilestone(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     milestone: Annotated[RunMilestoneMilestone, BeforeValidator(enum_value(RunMilestoneMilestone))]
     run_id: str
@@ -1391,7 +3701,12 @@ class RunMilestone(WireModel):
 
 class RunPauseLimit(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     scope: Annotated[RunPauseLimitScope, BeforeValidator(enum_value(RunPauseLimitScope))]
     assignment: str | None
@@ -1405,9 +3720,44 @@ class RunPauseLimit(WireModel):
     reason: str | None = None
 
 
+class RunPreflightCheck(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    name: str
+    status: Annotated[RunPreflightCheckStatus, BeforeValidator(enum_value(RunPreflightCheckStatus))]
+    code: str | None = None
+    detail: str | None = None
+
+
+class RunPreflightRefusal(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    check: str
+    code: str
+    status: int | None = None
+    detail: str | None = None
+
+
 class RunProblem(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     id: str | None = None
     code: str
@@ -1438,11 +3788,20 @@ class RunProblem(WireModel):
     task_id: str | None = None
     since: str | None = None
     last_seen: str | None = None
+    state: Annotated[RunProblemState, BeforeValidator(enum_value(RunProblemState))] | None = None
+    recovered: bool | None = None
+    resolved_at: str | None = None
+    recovered_by_operation_id: str | None = None
 
 
 class RunProfilePin(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     id: str
     revision: str
@@ -1455,15 +3814,49 @@ class RunProfilePin(WireModel):
 
 class RunProgramProgram(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     id: str
     version: str
 
 
+class RunQuestionCancelRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    cause: Annotated[str, Field(min_length=1, max_length=256)]
+
+
+class RunQuestionReplyRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    text: Annotated[str, Field(min_length=1, max_length=8192)]
+
+
 class RunQueueStanding(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     position: Annotated[int, Field(ge=1)]
     ahead: Annotated[int, Field(ge=0)]
@@ -1473,7 +3866,12 @@ class RunQueueStanding(WireModel):
 
 class RunRecordReference(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     source: Annotated[
         RunRecordReferenceSource, BeforeValidator(enum_value(RunRecordReferenceSource))
@@ -1507,7 +3905,12 @@ class RunRecordReference(WireModel):
 
 class RunResultFileReference(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     revision_id: Annotated[str, Field(min_length=1)]
     digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
@@ -1517,7 +3920,12 @@ class RunResultFileReference(WireModel):
 
 class RunScoreMeasurement(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     name: Annotated[str, Field(pattern="^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")]
     value: float | None
@@ -1525,17 +3933,44 @@ class RunScoreMeasurement(WireModel):
     uncertainty: Annotated[float, Field(ge=0)] | None
 
 
+class RunStopReason(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    by: str
+    code: Annotated[str, Field(max_length=240)]
+    text: Annotated[str, Field(max_length=240)]
+
+
 class RunTask(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     task_id: str
     state: str
 
 
+SandboxEnvironmentImageId: TypeAlias = Annotated[str, Field(pattern="^img_[a-z0-9]{20,48}$")]
+
+
 class SandboxImage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     status: Annotated[SandboxImageStatus, BeforeValidator(enum_value(SandboxImageStatus))]
     digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
@@ -1543,7 +3978,12 @@ class SandboxImage(WireModel):
 
 class SandboxMoment(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     status: Annotated[SandboxMomentStatus, BeforeValidator(enum_value(SandboxMomentStatus))]
     at: str | None = None
@@ -1551,7 +3991,12 @@ class SandboxMoment(WireModel):
 
 class SandboxPerformance(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     size_id: str
     sample_count: Annotated[int, Field(ge=0)]
@@ -1564,7 +4009,12 @@ class SandboxPerformance(WireModel):
 
 class SandboxProfile(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     actor_id: str
     profile_id: Annotated[str, Field(pattern="^[a-z0-9]+(-[a-z0-9]+)*$")]
@@ -1572,14 +4022,121 @@ class SandboxProfile(WireModel):
     size_id: str
     domicile: Annotated[SandboxProfileDomicile, BeforeValidator(enum_value(SandboxProfileDomicile))]
     gpu_kind: (
-        Annotated[SandboxProfileGpuKind, BeforeValidator(enum_value(SandboxProfileGpuKind))] | None
+        Annotated[
+            SandboxProfileGpuKind | str, BeforeValidator(open_enum_value(SandboxProfileGpuKind))
+        ]
+        | None
     ) = None
     gpu_count: Annotated[int, Field(ge=1)] | None = None
 
 
+class SandboxServiceInvokedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    invocation_id: Annotated[str, Field(pattern="^svci_[0-9a-f]{64}$")]
+    caller_actor_id: Annotated[str, Field(min_length=1)]
+    state: Annotated[
+        SandboxServiceInvokedPayloadState,
+        BeforeValidator(enum_value(SandboxServiceInvokedPayloadState)),
+    ]
+    result_ref: Annotated[str, Field(pattern="^svrr_[0-9a-f]{64}$")] | None = None
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_.:-]{1,128}$")] | None = None
+    admitted_at: str
+    finished_at: str
+
+
+class SandboxServiceReadyPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")]
+    provider: Annotated[str, Field(min_length=1)]
+    owner_actor_id: Annotated[str, Field(min_length=1)]
+    service_name: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,62}$")]
+    port: Annotated[int, Field(ge=1, le=65535)]
+    created_at: str
+    expires_at: str
+    unlocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+
+
+class SandboxServiceRefusedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation: Annotated[str, Field(min_length=1)]
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")] | None = None
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")] | None = None
+    invocation_id: Annotated[str, Field(pattern="^svci_[0-9a-f]{64}$")] | None = None
+    actor_id: Annotated[str, Field(min_length=1)]
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_.:-]{1,128}$")]
+    blocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+    refused_at: str
+
+
+class SandboxServiceRevokedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")]
+    owner_actor_id: Annotated[str, Field(min_length=1)]
+    service_name: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,62}$")]
+    revoked_at: str
+
+
+class SandboxServiceTornDownPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")]
+    owner_actor_id: Annotated[str, Field(min_length=1)]
+    service_name: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,62}$")]
+    provider: Annotated[str, Field(min_length=1)]
+    provider_absent: bool
+    settled: bool
+    torn_down_at: str
+
+
+SandboxVolumeId: TypeAlias = Annotated[str, Field(pattern="^vol_[a-z0-9]{20,64}$")]
+
+
 class SelectionFile(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     path: str
     sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
@@ -1587,15 +4144,60 @@ class SelectionFile(WireModel):
 
 class SelectionScore(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     numerator: Annotated[int, Field(ge=0)]
     denominator: Annotated[int, Field(ge=1)]
 
 
+class ShareHostedArtifactRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    scope: Annotated[
+        ShareHostedArtifactRequestScope,
+        BeforeValidator(enum_value(ShareHostedArtifactRequestScope)),
+    ]
+
+
+class SharedArtifactAsset(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    artifact_id: str
+    title: str
+    kind: Annotated[SharedArtifactAssetKind, BeforeValidator(enum_value(SharedArtifactAssetKind))]
+    revision: Annotated[int, Field(ge=1)]
+    revision_id: str
+    asset_path: str
+    media_type: str
+    digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    content_b64: str
+
+
 class SpecialFreeRequestInput(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     use_case: Annotated[str, Field(min_length=1)]
     links: list[str] | None = None
@@ -1603,7 +4205,12 @@ class SpecialFreeRequestInput(WireModel):
 
 class SpendAlertsLastNotified0(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     threshold: int
     at: str
@@ -1611,7 +4218,12 @@ class SpendAlertsLastNotified0(WireModel):
 
 class Subscription(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     plan_id: str
     status: str
@@ -1622,25 +4234,69 @@ class Subscription(WireModel):
 
 class SubscriptionChangeRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     plan_id: Annotated[
-        SubscriptionChangeRequestPlanId,
-        BeforeValidator(enum_value(SubscriptionChangeRequestPlanId)),
+        SubscriptionChangeRequestPlanId | str,
+        BeforeValidator(open_enum_value(SubscriptionChangeRequestPlanId)),
     ]
 
 
 class SwarmsVariantVersion(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     id: Annotated[str, Field(min_length=1, max_length=128)]
     version: Annotated[str, Field(pattern="^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")]
 
 
+class TargetVisualPayloadArtifactRef1(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    artifact_id: Annotated[str, Field(min_length=1, max_length=160)]
+    revision_id: Annotated[str, Field(min_length=1, max_length=128)]
+    digest_sha256: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")]
+    media_type: Annotated[str, Field(min_length=1, max_length=128)]
+    size_bytes: Annotated[int, Field(ge=0)]
+
+
+class TargetVisualPayloadJoinKeyOrigin1Checkpoint(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    parent_rollout_id: Annotated[str, Field(min_length=1, max_length=128)]
+    policy_call_index: Annotated[int, Field(ge=0)]
+
+
 class TermsAcceptance(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     version: str
     accepted_at: str
@@ -1650,35 +4306,114 @@ class TermsAcceptance(WireModel):
 
 class TermsAcceptanceRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     version: Annotated[str, Field(min_length=1, max_length=64)]
     accepted_at: str
 
 
-class TopologyCatalogEntry(WireModel):
+class TopologyParamBounds(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
-    topology: Annotated[
-        TopologyCatalogEntryTopology, BeforeValidator(enum_value(TopologyCatalogEntryTopology))
+    min: int
+    max: int
+    default: int
+
+
+class TrialChildReadyPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    child_exec_id: Annotated[str, Field(pattern="^tce_[0-9a-f]{64}$")]
+    parent_trial_id: Annotated[str, Field(min_length=1)]
+    experiment_id: Annotated[str, Field(min_length=1)]
+    arm: Annotated[
+        TrialChildReadyPayloadArm, BeforeValidator(enum_value(TrialChildReadyPayloadArm))
     ]
-    version: Annotated[int, Field(ge=1)]
-    label: Annotated[
-        TopologyCatalogEntryLabel, BeforeValidator(enum_value(TopologyCatalogEntryLabel))
+    start_receipt_id: Annotated[str, Field(min_length=1)]
+    started_at: str
+    unlocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+
+
+class TrialChildRefusedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    child_exec_id: Annotated[str, Field(pattern="^tce_[0-9a-f]{64}$")]
+    parent_trial_id: Annotated[str, Field(min_length=1)]
+    experiment_id: Annotated[str, Field(min_length=1)]
+    arm: Annotated[
+        TrialChildRefusedPayloadArm, BeforeValidator(enum_value(TrialChildRefusedPayloadArm))
     ]
-    auto: bool
-    availability: Annotated[
-        TopologyCatalogEntryAvailability,
-        BeforeValidator(enum_value(TopologyCatalogEntryAvailability)),
-    ]
-    definition_digest: str | None = None
-    cause: str | None = None
+    terminal_state: Annotated[str, Field(min_length=1)]
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_.:-]{1,128}$")]
+    blocked_task_ids: list[Annotated[str, Field(min_length=1)]] | None = None
+    refused_at: str
+
+
+class TrialComparisonLimits(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    cost_used_usd: float | None = None
+    cost_usd_max: float | None = None
+    wall_seconds_used: float | None = None
+    wall_time_seconds_max: float | None = None
+    tokens_used: Annotated[int, Field(ge=0)] | None = None
+    tokens_max: Annotated[int, Field(ge=0)] | None = None
+    evaluations_used: Annotated[int, Field(ge=0)] | None = None
+    evaluations_max: Annotated[int, Field(ge=0)] | None = None
+
+
+class TrialEvidenceLink(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    kind: Annotated[str, Field(min_length=1, max_length=128)]
+    id: Annotated[str, Field(min_length=1, max_length=256)]
+    ref: Annotated[str, Field(max_length=512)] | None = None
+    digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
 
 
 class UploadCreateRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     name: Annotated[
         str,
@@ -1695,7 +4430,12 @@ class UploadCreateRequest(WireModel):
 
 class UploadFileRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     name: Annotated[
         str,
@@ -1711,7 +4451,12 @@ class UploadFileRequest(WireModel):
 
 class UploadGrant(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     url: str
     headers: dict[str, str]
@@ -1720,7 +4465,12 @@ class UploadGrant(WireModel):
 
 class UsageExport(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     export_id: str
     state: Annotated[UsageExportState, BeforeValidator(enum_value(UsageExportState))]
@@ -1730,16 +4480,94 @@ class UsageExport(WireModel):
 
 class UsageExportRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     since: str
     until: str
     format: Literal["csv"]
 
 
+class UsageIndex(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    class_: Annotated[UsageIndexClass, BeforeValidator(enum_value(UsageIndexClass))] = Field(
+        alias="class"
+    )
+    search_id: Annotated[str, Field(pattern="^isr_[A-Za-z0-9_-]{22}$")] | None
+    operation_id: Annotated[str, Field(pattern="^iop_[A-Za-z0-9_-]{22}$")] | None
+    hosted: bool
+
+
+class UsageMeter(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    kind: str
+    quantity: int
+    unit: str
+
+
+class UsageUpdatedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    dimension: Annotated[str, Field(min_length=1)]
+    milestone: Annotated[str, Field(min_length=1)]
+    used: Annotated[int, Field(ge=0)]
+    cap: Annotated[int, Field(ge=0)] | None = None
+    percent_of_cap: Annotated[int, Field(ge=0)] | None = None
+    spend_micros: Annotated[int, Field(ge=0)] | None = None
+    tokens: Annotated[int, Field(ge=0)] | None = None
+    input_tokens: Annotated[int, Field(ge=0)] | None = None
+    cached_input_tokens: Annotated[int, Field(ge=0)] | None = None
+    output_tokens: Annotated[int, Field(ge=0)] | None = None
+    calls: Annotated[int, Field(ge=0)] | None = None
+    observed_at_ms: Annotated[int, Field(ge=0)]
+
+
+class VolumeSnapshotFileInput(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    path: Annotated[str, Field(min_length=1, max_length=512)]
+    media_type: str | None = None
+    content_b64: str
+
+
 class ActorLimitsProgress(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     assignment: str
     actor_id: str | None
@@ -1750,7 +4578,12 @@ class ActorLimitsProgress(WireModel):
 
 class ApiKey(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     key_id: KeyId
     prefix: str
@@ -1768,9 +4601,121 @@ class ApiKey(WireModel):
     revoked_at: str | None = None
 
 
+class ApiVersionInfo(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_: Literal["synth.api-discovery.v1"] = Field(alias="schema")
+    service: str
+    server: ApiServerInfo
+    api: ApiContractInfo
+    client_compatibility: ApiClientCompatibility
+    negotiation: ApiNegotiationInfo
+    build: ApiBuildInfo
+
+
+class AppendResearchLogEntryRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    notebook_id: str | None = None
+    run_id: str | None = None
+    category: Annotated[
+        AppendResearchLogEntryRequestCategory,
+        BeforeValidator(enum_value(AppendResearchLogEntryRequestCategory)),
+    ]
+    author_kind: (
+        Annotated[
+            AppendResearchLogEntryRequestAuthorKind,
+            BeforeValidator(enum_value(AppendResearchLogEntryRequestAuthorKind)),
+        ]
+        | None
+    ) = None
+    author_label: str | None = None
+    text: str
+    correction_of: str | None = None
+    sources: list[ResearchExactReference] | None = None
+    artifact_ids: list[str] | None = None
+
+
+class ArtifactoryFinding(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_version: Literal["synth.decision.finding.v1"] | None = None
+    summary: str
+    dead_end: bool
+    obstruction_code: str | None = None
+    sources: Annotated[list[ArtifactoryReference], Field(min_length=1)]
+
+
+class ArtifactoryHypothesis(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_version: Literal["synth.decision.hypothesis.v1"] | None = None
+    statement: str
+    rationale: str | None = None
+    expected_effect: str | None = None
+    target_lever_ids: list[str] | None = None
+    target_sensor_ids: list[str] | None = None
+    depends_on: list[ArtifactoryReference] | None = None
+
+
+class ArtifactoryPreference(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_version: Literal["synth.decision.preference.v1"] | None = None
+    preference_id: str | None = None
+    revision: int | None = None
+    aggregation_mode: Annotated[
+        ArtifactoryPreferenceAggregationMode,
+        BeforeValidator(enum_value(ArtifactoryPreferenceAggregationMode)),
+    ]
+    objectives: list[ArtifactoryPreferenceObjectivesItem]
+    hard_constraints: list[ArtifactoryPreferenceHardConstraintsItem]
+    risk_tolerance: ArtifactoryPreferenceRiskTolerance
+    budgets: ArtifactoryPreferenceBudgets
+    artifactory_ref: ArtifactoryReference | None = None
+    author_kind: str | None = None
+    pinned: bool | None = None
+    supersedes_digest: str | None = None
+
+
 class AutoReloadLimits(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     max_amount: Money
     daily_count: Annotated[int, Field(ge=1)]
@@ -1779,7 +4724,12 @@ class AutoReloadLimits(WireModel):
 
 class AutoReloadRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     enabled: bool
     threshold: Money | None = None
@@ -1787,20 +4737,14 @@ class AutoReloadRequest(WireModel):
     disclosure_version: str | None = None
 
 
-class Balance(WireModel):
-    model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
-    )
-    org_id: str
-    ledger: Money
-    held: Money
-    headroom: Money
-    available: Money
-
-
 class BillingStatement(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     month: Annotated[str, Field(pattern="^[0-9]{4}-[0-9]{2}$")]
     period_start: str
@@ -1824,7 +4768,12 @@ class BillingStatement(WireModel):
 
 class ChargeUsage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     run_id: RunId
     kind: Annotated[ChargeUsageKind, BeforeValidator(enum_value(ChargeUsageKind))]
@@ -1835,7 +4784,12 @@ class ChargeUsage(WireModel):
 
 class CheckoutAttempt(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     checkout_id: CheckoutId
     state: Annotated[CheckoutAttemptState, BeforeValidator(enum_value(CheckoutAttemptState))]
@@ -1850,36 +4804,452 @@ class CheckoutAttempt(WireModel):
 
 class CheckoutRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     plan_id: str | None = None
     pack_id: (
-        Annotated[CheckoutRequestPackId, BeforeValidator(enum_value(CheckoutRequestPackId))] | None
+        Annotated[
+            CheckoutRequestPackId | str, BeforeValidator(open_enum_value(CheckoutRequestPackId))
+        ]
+        | None
     ) = None
     credit: Money | None = None
 
 
 class CheckoutSession(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     checkout_id: CheckoutId
     session_id: str
     url: str
 
 
+class CorrectResearchLogEntryRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    run_id: str | None = None
+    text: str
+    sources: list[ResearchExactReference] | None = None
+    artifact_ids: list[str] | None = None
+
+
+class CreateHostedArtifactRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    notebook_id: str
+    run_id: str | None = None
+    title: str
+    kind: Annotated[
+        CreateHostedArtifactRequestKind,
+        BeforeValidator(enum_value(CreateHostedArtifactRequestKind)),
+    ]
+    origin: (
+        Annotated[
+            CreateHostedArtifactRequestOrigin,
+            BeforeValidator(enum_value(CreateHostedArtifactRequestOrigin)),
+        ]
+        | None
+    ) = None
+    content: str
+    summary: str
+    files: Annotated[list[HostedArtifactBundleFile], Field(max_length=62)] | None = None
+
+
+class CreateRegistryCredentialRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    name: Annotated[str, Field(min_length=1, max_length=128)]
+    purpose: Annotated[CredentialPurpose, BeforeValidator(enum_value(CredentialPurpose))]
+    auth_scheme: Annotated[RegistryAuthScheme, BeforeValidator(enum_value(RegistryAuthScheme))]
+    allowed_hosts: Annotated[list[str], Field(max_length=32)] | None = None
+    allowed_repo_prefix: Annotated[str, Field(max_length=256)] | None = None
+    secret_payload: dict[str, str]
+
+
+class CreateSandboxVolumeRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    run_id: RunId | None = None
+    name: Annotated[str, Field(min_length=1, max_length=128)]
+    kind: Annotated[SandboxVolumeKind, BeforeValidator(enum_value(SandboxVolumeKind))] | None = None
+    quota_bytes: Annotated[int, Field(ge=1)] | None = None
+    lifecycle_class: (
+        Annotated[VolumeLifecycleClass, BeforeValidator(enum_value(VolumeLifecycleClass))] | None
+    ) = None
+    authorized_writers: list[str] | None = None
+    bucket_name: Annotated[str, Field(max_length=255)] | None = None
+    bucket_endpoint_url: Annotated[str, Field(max_length=512)] | None = None
+    bucket_key_prefix: Annotated[str, Field(max_length=512)] | None = None
+    bucket_credential_id: RegistryCredentialId | None = None
+    oidc_auth_role_arn: Annotated[str, Field(max_length=256)] | None = None
+    expires_at: str | None = None
+
+
+class CreateSandboxVolumeSnapshotRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    name: Annotated[str, Field(max_length=128)] | None = None
+    expected_revision: Annotated[int, Field(ge=0)] | None = None
+    require_digest: bool | None = None
+    share_scope: (
+        Annotated[VolumeShareScope, BeforeValidator(enum_value(VolumeShareScope))] | None
+    ) = None
+    files: list[VolumeSnapshotFileInput] | None = None
+
+
+class CreditPack(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    pack_id: str
+    name: str
+    price: Money
+    checkout_available: bool
+
+
+class CustomCreditBounds(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    min: Money
+    max: Money
+    checkout_available: bool
+
+
+class DirectSandboxPage(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: Annotated[list[DirectSandbox], Field(max_length=100)]
+    truncated: bool
+    next_after: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")] | None = None
+
+
 class FilePage(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     items: list[File]
     has_more: bool
     next_cursor: str | None = None
 
 
+class HostedArtifactDiff(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    artifact_id: str
+    from_revision: Annotated[int, Field(ge=1)]
+    to_revision: Annotated[int, Field(ge=1)]
+    added: Annotated[int, Field(ge=0)]
+    modified: Annotated[int, Field(ge=0)]
+    removed: Annotated[int, Field(ge=0)]
+    unchanged: Annotated[int, Field(ge=0)]
+    entries: list[HostedArtifactDiffEntry]
+
+
+class HostedArtifactRevision(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    revision: Annotated[int, Field(ge=1)]
+    revision_id: str
+    digest_sha256: str
+    byte_size: Annotated[int, Field(ge=0)]
+    media_type: str
+    created_at: str
+    author_kind: Annotated[
+        HostedArtifactRevisionAuthorKind,
+        BeforeValidator(enum_value(HostedArtifactRevisionAuthorKind)),
+    ]
+    summary: str
+    byte_state: Annotated[
+        HostedArtifactRevisionByteState,
+        BeforeValidator(enum_value(HostedArtifactRevisionByteState)),
+    ]
+    provenance: ResearchExactReference
+
+
+class ImageLayer(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    kind: Annotated[ImageLayerKind, BeforeValidator(enum_value(ImageLayerKind))]
+    packages: list[str] | None = None
+    artifact_id: str | None = None
+    revision_id: str | None = None
+    publication_id: str | None = None
+    manifest_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+    mount_path: str | None = None
+    commands: list[str] | None = None
+    vars: dict[str, str] | None = None
+
+
+class IncludedAllowance(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    limit: Money
+    used: Money
+    remaining: Money
+    reset_at: str
+
+
+class IndexCapabilitiesPrices(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    fast_search: Money
+    source_read: Money
+    deep_minimum: Money
+    deep_supplier_multiplier: Annotated[str, Field(pattern="^[0-9]+(\\.[0-9]+)?$")]
+    deep_default_maximum_charge: Money
+    deep_minimum_maximum_charge: Money
+    deep_maximum_charge: Money
+
+
+class IndexCapabilitiesRateLimits(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    fast: IndexWindowLimits
+    deep: IndexWindowLimits
+    source: IndexWindowLimits
+
+
+class IndexCapabilitiesRequestLimits(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    max_body_bytes: int
+    max_query_bytes: int
+    max_result_count: int
+    max_collections: int
+    max_source_bytes: int
+    max_idempotency_key_bytes: int
+    deep_deadline_seconds: IndexCapabilitiesRequestLimitsDeepDeadlineSeconds
+
+
+class IndexClaim(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    text: Annotated[str, Field(min_length=1)]
+    citations: Annotated[list[IndexExcerpt], Field(min_length=1)]
+
+
+class IndexClassWindowStates(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    minute: IndexWindowState
+    hour: IndexWindowState
+    day: IndexWindowState
+
+
+class IndexContents(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contribution_id: Annotated[str, Field(pattern="^ctr_[0-9a-f]{32}$")]
+    revision_id: Annotated[str, Field(pattern="^rev_[0-9a-f]{32}$")]
+    revision_digest_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    asset_id: str
+    text: str
+    start_byte: Annotated[int, Field(ge=0)]
+    end_byte: Annotated[int, Field(ge=0)]
+    next_start_byte: Annotated[int, Field(ge=0)] | None
+    generation: str
+    operation_id: Annotated[str, Field(pattern="^iop_[A-Za-z0-9_-]{22}$")]
+    receipt_id: Annotated[str, Field(pattern="^irc_[A-Za-z0-9_-]{22}$")]
+    customer_charge: Money
+
+
+class IndexDeepInsufficientEvidence(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    outcome: Literal["insufficient_evidence"]
+    answer: None
+    citations: Annotated[list[IndexExcerpt], Field(max_length=0)]
+    corpus: IndexCorpus
+
+
+class IndexDeepLimits(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    maximum_charge: Money | None = None
+    deadline_seconds: Annotated[int, Field(ge=150, le=600)] | None = None
+
+
+class IndexHit(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    rank: Annotated[int, Field(ge=1)]
+    reference: IndexReference
+    highlights: list[IndexHighlight]
+
+
+class IndexReceipt(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(pattern="^iop_[A-Za-z0-9_-]{22}$")]
+    receipt_id: Annotated[str, Field(pattern="^irc_[A-Za-z0-9_-]{22}$")]
+    version: Annotated[int, Field(ge=1)]
+    state: Annotated[IndexReceiptState, BeforeValidator(enum_value(IndexReceiptState))]
+    tariff_id: Literal["index-tariff-2026-12-02"]
+    maximum_charge: Money
+    customer_charge: Money | None
+    charge_reason: str | None
+    hold_state: Annotated[IndexReceiptHoldState, BeforeValidator(enum_value(IndexReceiptHoldState))]
+    rate_counted: bool
+
+
 class LaunchChoiceInference(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     profile_id: str
     model: str
@@ -1895,7 +5265,12 @@ class LaunchChoiceInference(WireModel):
 
 class LaunchChoiceSandboxOptionsItem(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     option_id: Annotated[str, Field(pattern="^sbo1_[0-9a-f]{16}_[0-9a-f]{64}$")]
     hourly_price: Money
@@ -1903,7 +5278,12 @@ class LaunchChoiceSandboxOptionsItem(WireModel):
 
 class LaunchChoicesAffordability(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     status: Annotated[
         LaunchChoicesAffordabilityStatus,
@@ -1915,13 +5295,19 @@ class LaunchChoicesAffordability(WireModel):
 
 class LimitRow(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     source: Annotated[LimitRowSource, BeforeValidator(enum_value(LimitRowSource))] | None = None
     override: LimitRowOverride | None = None
     resource: str
     metric: str
     window: str
+    unit: str | None = None
     cap: float | None
     current: float | None
     reset_at: str | None
@@ -1929,10 +5315,15 @@ class LimitRow(WireModel):
 
 class Limits(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     maximum_charge: LaunchBudget
-    parallel_workers: Annotated[int, Field(ge=1, le=10)] | None = None
+    parallel_workers: Annotated[int, Field(ge=1, le=32)] | None = None
     wall_time_seconds: Annotated[int, Field(ge=1, le=86400)] | None = None
     maximum_tokens: Annotated[int, Field(ge=1, le=9223372036854775807)] | None = None
     pause_retention_seconds: Annotated[int, Field(ge=1, le=86400)] | None = None
@@ -1940,7 +5331,12 @@ class Limits(WireModel):
 
 class MessageDispositionRecord(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: Annotated[MessageDisposition, BeforeValidator(enum_value(MessageDisposition))]
     reason_message_id: MessageId | None = None
@@ -1958,7 +5354,12 @@ class MessageDispositionRecord(WireModel):
 
 class MintApiKeyRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     purpose: (
         Annotated[MintApiKeyRequestPurpose, BeforeValidator(enum_value(MintApiKeyRequestPurpose))]
@@ -1979,7 +5380,12 @@ class MintApiKeyRequest(WireModel):
 
 class MintedApiKey(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     key_id: KeyId
     prefix: str
@@ -2000,7 +5406,12 @@ class MintedApiKey(WireModel):
 
 class ObjectiveAnswer(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     schema_version: Literal["synth.objective-answer.v1"]
     objective_id: str
@@ -2008,9 +5419,35 @@ class ObjectiveAnswer(WireModel):
     answer: ObjectiveAnswerAnswer
 
 
+class ObjectiveAnswerRecord(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    revision: Annotated[int, Field(ge=1)]
+    definition_revision: Annotated[int, Field(ge=1)]
+    text: str
+    by: str
+    sources: list[ObjectiveReceipt]
+    export_state: Annotated[
+        ObjectiveAnswerRecordExportState,
+        BeforeValidator(enum_value(ObjectiveAnswerRecordExportState)),
+    ]
+    export: ObjectiveAnswerExport | None
+
+
 class ObjectiveClaim(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     id: str
     kind: str
@@ -2023,7 +5460,12 @@ class ObjectiveClaim(WireModel):
 
 class ObjectiveMetricState(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     current: float | None
     best: float | None
@@ -2035,20 +5477,67 @@ class ObjectiveMetricState(WireModel):
     percent: int
 
 
+class ObjectiveVerdict(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    id: str | None = None
+    definition_revision: Annotated[int, Field(ge=1)] | None = None
+    decision: str
+    by: str
+    score: int | None
+    reason: str
+    claim_ids: list[str] | None = None
+    evidence: list[ObjectiveReceipt] | None = None
+
+
 class OptimizerPin(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
-    topology: Annotated[OptimizerPinTopology, BeforeValidator(enum_value(OptimizerPinTopology))]
+    topology: Annotated[
+        OptimizerPinTopology | str, BeforeValidator(open_enum_value(OptimizerPinTopology))
+    ]
     version: Annotated[int, Field(ge=1)]
     params: OptimizerParams | None = None
 
 
+class OverrideResolution(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_version: str
+    declaration_digest: str
+    request_digest: str
+    actors: list[ResolvedActor]
+    evaluated_system_changed: bool
+
+
 class OwnerResourceRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
-    plugin: Literal["pool"]
+    plugin: Literal["pool", "index", "boat", "modal"]
     version: Annotated[Literal[1], BeforeValidator(strict_int)] | None = None
     roles: Annotated[
         list[Literal["planner", "worker", "reviewer", "run_assessor"]],
@@ -2070,7 +5559,12 @@ class OwnerResourceRequest(WireModel):
 
 class Plan(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     plan_id: str
     name: str
@@ -2086,7 +5580,12 @@ class Plan(WireModel):
 
 class PlanRequestList(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     items: Annotated[list[PlanRequest], Field(max_length=100)]
     limit: Annotated[int, Field(ge=1, le=100)]
@@ -2094,7 +5593,12 @@ class PlanRequestList(WireModel):
 
 class Problem(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     overload: Overload | None = None
     type: str
@@ -2106,9 +5610,19 @@ class Problem(WireModel):
     service: str
     stage: str
     upstream_status: int | None = None
+    upstream_service: (
+        Annotated[ProblemUpstreamService, BeforeValidator(enum_value(ProblemUpstreamService))]
+        | None
+    ) = None
+    upstream_code: Annotated[str, Field(pattern="^[a-z0-9_.]{1,64}$")] | None = None
     cause: str | None = None
     outcome: Annotated[ProblemOutcome, BeforeValidator(enum_value(ProblemOutcome))]
     retryable: bool | None = None
+    retry_after_ms: Annotated[int, Field(ge=1, le=3600000)] | None = None
+    replay_epoch_candidates: (
+        Annotated[list[Annotated[str, Field(pattern="^[a-z0-9_]{1,64}$")]], Field(max_length=16)]
+        | None
+    ) = None
     last_event_id: Annotated[str, Field(pattern="^[0-9]+(\\.[1-3])?$")] | None = None
     current_revision: Annotated[int, Field(ge=0)] | None = None
     window: Annotated[ProblemWindow, BeforeValidator(enum_value(ProblemWindow))] | None = None
@@ -2122,11 +5636,41 @@ class Problem(WireModel):
     reason: str | None = None
     minimum_budget_micros: Annotated[int, Field(ge=1)] | None = None
     budget_floor: BudgetFloor | None = None
+    key_last4: str | None = None
+    credential_name: str | None = None
+    expired_at: str | None = None
+    next_action: str | None = None
+    search_id: Annotated[str, Field(pattern="^isr_[A-Za-z0-9_-]{22}$")] | None = None
+    successor: str | None = None
+    operation_class: (
+        Annotated[ProblemOperationClass, BeforeValidator(enum_value(ProblemOperationClass))] | None
+    ) = None
+    rate_window: (
+        Annotated[ProblemRateWindow, BeforeValidator(enum_value(ProblemRateWindow))] | None
+    ) = None
+
+
+class ProfileOverrides(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    launch: ProfileChoice | None = None
+    roles: dict[str, ProfileChoice] | None = None
 
 
 class PromoRedemption(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     redemption_id: str
     campaign_id: str
@@ -2140,7 +5684,12 @@ class PromoRedemption(WireModel):
 
 class PromotionalGrant(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     grant_id: str
     amount: Money
@@ -2148,9 +5697,38 @@ class PromotionalGrant(WireModel):
     expires_at: str
 
 
+class PublicServiceInvocation(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    invocation_id: Annotated[str, Field(pattern="^svci_[0-9a-f]{64}$")]
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    state: Annotated[
+        PrivateServiceInvocationState, BeforeValidator(enum_value(PrivateServiceInvocationState))
+    ]
+    result_ref: Annotated[str, Field(pattern="^svrr_[0-9a-f]{64}$")] | None = None
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_:-]{1,128}$")] | None = None
+    admitted_at: str
+    finished_at: str | None = None
+    accounting_final: bool | None
+    accounting_state: Annotated[
+        PrivateServiceAccountingState, BeforeValidator(enum_value(PrivateServiceAccountingState))
+    ]
+
+
 class RefundDetail(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     refund_cause: Annotated[
         RefundDetailRefundCause, BeforeValidator(enum_value(RefundDetailRefundCause))
@@ -2162,12 +5740,101 @@ class RefundDetail(WireModel):
     refunded: Money
 
 
+class RegistryCredential(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    id: RegistryCredentialId
+    name: str
+    purpose: Annotated[CredentialPurpose, BeforeValidator(enum_value(CredentialPurpose))]
+    auth_scheme: Annotated[RegistryAuthScheme, BeforeValidator(enum_value(RegistryAuthScheme))]
+    allowed_hosts: list[str]
+    allowed_repo_prefix: str | None = None
+    key_version: str
+    aad_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")]
+    status: Annotated[CredentialStatus, BeforeValidator(enum_value(CredentialStatus))]
+    created_at: str
+    updated_at: str
+    revoked_at: str | None = None
+
+
+class ResearchLogEntry(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    entry_id: str
+    notebook_id: str
+    run_id: str | None
+    category: Annotated[
+        ResearchLogEntryCategory, BeforeValidator(enum_value(ResearchLogEntryCategory))
+    ]
+    author_kind: Annotated[
+        ResearchLogEntryAuthorKind, BeforeValidator(enum_value(ResearchLogEntryAuthorKind))
+    ]
+    author_label: str
+    text: str
+    occurred_at: str
+    recorded_at: str
+    sync_state: Annotated[
+        ResearchLogEntrySyncState, BeforeValidator(enum_value(ResearchLogEntrySyncState))
+    ]
+    correction_of: str | None
+    sources: list[ResearchExactReference]
+    artifact_ids: list[str]
+    missing_evidence: list[str]
+
+
+class ResearchTrialCharge(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    amount: Money
+    final: bool
+
+
+class ResearchTrialScore(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    record: ResearchExactReference
+    outcome: str
+    verification: str
+    scorer_receipt: ResearchExactReference | None
+    measurements: list[ResearchTrialMeasurement]
+    missing_evidence: list[str]
+
+
 class ResolvedOptimizer(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     topology: Annotated[
-        ResolvedOptimizerTopology, BeforeValidator(enum_value(ResolvedOptimizerTopology))
+        ResolvedOptimizerTopology | str, BeforeValidator(open_enum_value(ResolvedOptimizerTopology))
     ]
     version: Annotated[int, Field(ge=1)]
     params: OptimizerParams
@@ -2175,19 +5842,45 @@ class ResolvedOptimizer(WireModel):
     definition_digest: str
 
 
+class RolloutProgressPayloadAllowance(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    availability: Annotated[
+        RolloutProgressPayloadAllowanceAvailability,
+        BeforeValidator(enum_value(RolloutProgressPayloadAllowanceAvailability)),
+    ]
+    limits_revision: Annotated[int, Field(ge=0)] | None = None
+    dimensions: Annotated[list[RolloutProgressPayloadAllowanceDimensionsItem], Field(max_length=16)]
+
+
 class RoutingCatalog(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     revision: str
     models: list[str]
-    providers: list[str]
-    routes: list[RoutingCatalogRoute]
+    capabilities: list[RoutingModelCapability]
 
 
 class RoutingConstraints(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     providers: Only | Exclude | None = None
     models: Only | Exclude | None = None
@@ -2195,15 +5888,93 @@ class RoutingConstraints(WireModel):
 
 class RunAllocationActorLaunch(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     inference: RunAllocationChoice
     sandbox: RunAllocationChoice
 
 
+class RunApprovalDecidedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    approval_id: Annotated[str, Field(min_length=1, max_length=128)]
+    decision: Annotated[
+        RunApprovalDecidedPayloadDecision,
+        BeforeValidator(enum_value(RunApprovalDecidedPayloadDecision)),
+    ]
+    status: Annotated[
+        RunApprovalDecidedPayloadStatus,
+        BeforeValidator(enum_value(RunApprovalDecidedPayloadStatus)),
+    ]
+    operation_id: Annotated[str, Field(min_length=1)]
+    decided_by: RunApprovalActor
+    decided_at: str
+    revision: Annotated[int, Field(ge=1)]
+    reason: Annotated[str, Field(max_length=1024)] | None = None
+
+
+class RunApprovalDecisionRecord(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    decision: Annotated[
+        RunApprovalDecisionRecordDecision,
+        BeforeValidator(enum_value(RunApprovalDecisionRecordDecision)),
+    ]
+    idempotency_key: Annotated[str, Field(min_length=1)]
+    operation_id: Annotated[str, Field(min_length=1)]
+    decided_by: RunApprovalActor
+    decided_at: str
+    reason: str | None = None
+
+
+class RunApprovalRequestedPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    approval_id: Annotated[str, Field(min_length=1, max_length=128)]
+    action_kind: Annotated[str, Field(min_length=1)]
+    summary: Annotated[str, Field(min_length=1)]
+    requested_by: RunApprovalActor
+    requested_at: str
+    timeout_ms: Annotated[int, Field(ge=1)]
+    expires_at: str
+    revision: Annotated[int, Field(ge=1)]
+    status: Annotated[
+        RunApprovalRequestedPayloadStatus,
+        BeforeValidator(enum_value(RunApprovalRequestedPayloadStatus)),
+    ]
+
+
 class RunAttemptReview(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     record: RunRecordReference
     target: RunRecordReference
@@ -2231,7 +6002,12 @@ class RunAttemptReview(WireModel):
 
 class RunAttemptScore(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     record: RunRecordReference
     trial: RunRecordReference
@@ -2326,7 +6102,12 @@ class RunAttemptScore(WireModel):
 
 class RunAttemptTreeUnavailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     state: Literal["unavailable"]
     run_id: RunId
@@ -2339,7 +6120,12 @@ class RunAttemptTreeUnavailable(WireModel):
 
 class RunCharge(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     amount: Money
     final: bool
@@ -2347,7 +6133,12 @@ class RunCharge(WireModel):
 
 class RunCompute(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     charge: Money
     subsidized: Money
@@ -2356,7 +6147,12 @@ class RunCompute(WireModel):
 
 class RunConfiguration(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     run_id: RunId
     configuration: dict[str, JsonValue]
@@ -2364,7 +6160,12 @@ class RunConfiguration(WireModel):
 
 class RunGuidance(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     id: Annotated[str, Field(pattern="^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")]
     kind: Annotated[RunGuidanceKind, BeforeValidator(enum_value(RunGuidanceKind))]
@@ -2396,16 +6197,40 @@ class RunGuidance(WireModel):
     metric: RunGuidanceMetric | None = None
 
 
+class RunIndexUsage(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    searches: int
+    source_reads: int
+    spend: Money
+
+
 class RunInputs(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     files: Annotated[list[InputFile], Field(max_length=10000)] | None = None
 
 
 class RunLimitChanges(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     maximum_charge: Money | None = None
     maximum_tokens: Annotated[int, Field(ge=1, le=9007199254740991)] | None = None
@@ -2413,20 +6238,17 @@ class RunLimitChanges(WireModel):
     pause_retention_seconds: Annotated[int, Field(ge=1, le=86400)] | None = None
 
 
-class RunLineage(WireModel):
-    model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
-    )
-    parent_run_id: RunId
-    inherited_artifacts: list[RunInheritedArtifact]
-
-
 RunMessageBody: TypeAlias = BodyAvailable | BodyUnavailable
 
 
 class RunModelUsage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     provider: str
     model: str
@@ -2441,9 +6263,28 @@ class RunModelUsage(WireModel):
     model_time_ms: Annotated[int, Field(ge=0)]
 
 
+class RunNotebookInheritance(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    notebook_id: str
+    preference: RunInheritedRecord | None
+    dead_end_findings: Annotated[list[RunInheritedRecord], Field(max_length=32)]
+
+
 class RunOutput(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     run_id: RunId
     output_id: OutId
@@ -2452,9 +6293,48 @@ class RunOutput(WireModel):
     filename: str
 
 
+class RunParentObjectiveLineage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    objective_id: Annotated[str, Field(min_length=1, max_length=128)]
+    kind: Annotated[
+        RunParentObjectiveLineageKind, BeforeValidator(enum_value(RunParentObjectiveLineageKind))
+    ]
+    title: Annotated[str, Field(max_length=512)] | None = None
+    definition_revision: Annotated[int, Field(ge=1)]
+    state: Annotated[
+        RunParentObjectiveLineageState, BeforeValidator(enum_value(RunParentObjectiveLineageState))
+    ]
+    evidence_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    verdict_receipt: RunLineageExactReference | None = None
+    verdict_decision: (
+        Annotated[
+            RunParentObjectiveLineageVerdictDecision,
+            BeforeValidator(enum_value(RunParentObjectiveLineageVerdictDecision)),
+        ]
+        | None
+    ) = None
+    answer_artifact: RunLineageExactReference | None = None
+    answer_revision: Annotated[int, Field(ge=1)] | None = None
+    deliverable_artifacts: (
+        Annotated[list[RunLineageExactReference], Field(max_length=64)] | None
+    ) = None
+
+
 class RunPause(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     cause: Annotated[RunPauseCause, BeforeValidator(enum_value(RunPauseCause))]
     operation_id: str
@@ -2464,16 +6344,41 @@ class RunPause(WireModel):
     mode: Annotated[RunPauseMode, BeforeValidator(enum_value(RunPauseMode))]
 
 
+class RunPreflightResponse(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_version: Literal["synth.run-preflight.v1"]
+    admissible: bool
+    checks: list[RunPreflightCheck]
+    refusals: list[RunPreflightRefusal]
+
+
 class RunProgram(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     program: RunProgramProgram
 
 
 class RunProviderCompute(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     charge: Money
     subsidized: Money
@@ -2482,9 +6387,32 @@ class RunProviderCompute(WireModel):
     rollouts: Annotated[int, Field(ge=0)]
 
 
+class RunQuestionReply(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    text: Annotated[str, Field(min_length=1, max_length=8192)]
+    reply_sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    idempotency_key: Annotated[str, Field(min_length=1, max_length=128)]
+    operation_id: Annotated[str, Field(min_length=1)]
+    responded_by: RunApprovalActor
+    answered_at: str
+    decision_receipt: Annotated[str, Field(min_length=1)]
+
+
 class RunResearchNote(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     record: RunRecordReference
     log: RunRecordReference
@@ -2546,7 +6474,12 @@ class RunResearchNote(WireModel):
 
 class RunResultFile(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     run_id: RunId
     output_id: OutId
@@ -2557,7 +6490,12 @@ class RunResultFile(WireModel):
 
 class RunRoleUsage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     role: Annotated[RunRoleUsageRole, BeforeValidator(enum_value(RunRoleUsageRole))]
     calls: Annotated[int, Field(ge=0)]
@@ -2573,7 +6511,12 @@ class RunRoleUsage(WireModel):
 
 class RunSandbox(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     profile: SandboxProfile | None = None
     sandbox_id: Annotated[str, Field(pattern="^sbx_[A-Za-z0-9_-]{22}$")]
@@ -2593,7 +6536,12 @@ class RunSandbox(WireModel):
 
 class RunSettlementSummary(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     status: Annotated[
         RunSettlementSummaryStatus, BeforeValidator(enum_value(RunSettlementSummaryStatus))
@@ -2607,7 +6555,12 @@ class RunSettlementSummary(WireModel):
 
 class RunTaskPage(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     items: list[RunTask]
     has_more: bool
@@ -2616,7 +6569,12 @@ class RunTaskPage(WireModel):
 
 class RunTimings(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     created_at: str
     closed: SandboxMoment
@@ -2627,7 +6585,12 @@ class RunTimings(WireModel):
 
 class RunUsage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     calls: Annotated[int, Field(ge=0)]
     failed_calls: Annotated[int, Field(ge=0)]
@@ -2640,9 +6603,78 @@ class RunUsage(WireModel):
     model_time_ms: Annotated[int, Field(ge=0)]
 
 
+class SandboxVolume(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    volume_id: SandboxVolumeId
+    run_id: RunId | None = None
+    name: str
+    kind: Annotated[SandboxVolumeKind, BeforeValidator(enum_value(SandboxVolumeKind))]
+    status: Annotated[SandboxVolumeStatus, BeforeValidator(enum_value(SandboxVolumeStatus))]
+    quota_bytes: Annotated[int, Field(ge=1)]
+    used_bytes: Annotated[int, Field(ge=0)]
+    fence_version: Annotated[int, Field(ge=1)]
+    current_revision: Annotated[int, Field(ge=0)]
+    last_content_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+    last_snapshot_id: str | None = None
+    last_snapshot_publication_id: str | None = None
+    last_snapshot_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+    lifecycle_class: Annotated[
+        VolumeLifecycleClass, BeforeValidator(enum_value(VolumeLifecycleClass))
+    ]
+    bucket_name: str | None = None
+    bucket_endpoint_url: str | None = None
+    bucket_key_prefix: str | None = None
+    bucket_credential_id: RegistryCredentialId | None = None
+    oidc_auth_role_arn: str | None = None
+    expires_at: str | None = None
+    created_at: str
+    updated_at: str
+    deleted_at: str | None = None
+
+
+class SandboxVolumeSnapshot(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    snapshot_id: Annotated[str, Field(pattern="^volsnp_[0-9a-f]{64}$")]
+    volume_id: SandboxVolumeId
+    run_id: RunId | None = None
+    volume_revision: Annotated[int, Field(ge=0)]
+    volume_content_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    used_bytes: Annotated[int, Field(ge=0)]
+    artifact_id: str
+    collection_id: str
+    publication_id: str
+    publication_revision: Annotated[int, Field(ge=1)]
+    manifest_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    share_id: str | None = None
+    lifecycle_class: Annotated[
+        VolumeLifecycleClass, BeforeValidator(enum_value(VolumeLifecycleClass))
+    ]
+    retained_after_teardown: bool
+    created_at: str
+
+
 class SelectionCandidate(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     state: Annotated[SelectionCandidateState, BeforeValidator(enum_value(SelectionCandidateState))]
     commit_sha: Annotated[str, Field(pattern="^[0-9a-f]{40}$")]
@@ -2657,7 +6689,12 @@ class SelectionCandidate(WireModel):
 
 class SendRunMessage(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: Annotated[MessageKind, BeforeValidator(enum_value(MessageKind))]
     text: Annotated[
@@ -2670,7 +6707,12 @@ class SendRunMessage(WireModel):
 
 class SetSpendAlertsRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     enabled: bool | None = None
     monthly_amount: Money | None
@@ -2678,7 +6720,12 @@ class SetSpendAlertsRequest(WireModel):
 
 class SpendAlerts(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     enabled: bool
     monthly_amount: Money | None
@@ -2688,7 +6735,12 @@ class SpendAlerts(WireModel):
 
 class SubscriptionChangePreview(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     plan_id: str
     amount_due_now: Money
@@ -2696,9 +6748,74 @@ class SubscriptionChangePreview(WireModel):
     new_period_end: str | None
 
 
+class TargetVisualPayloadJoinKeyOrigin1(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    checkpoint: TargetVisualPayloadJoinKeyOrigin1Checkpoint
+
+
+class TopologyCatalogEntry(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    topology: Annotated[
+        TopologyCatalogEntryTopology | str,
+        BeforeValidator(open_enum_value(TopologyCatalogEntryTopology)),
+    ]
+    version: Annotated[int, Field(ge=1)]
+    label: Annotated[
+        TopologyCatalogEntryLabel, BeforeValidator(enum_value(TopologyCatalogEntryLabel))
+    ]
+    auto: bool
+    availability: Annotated[
+        TopologyCatalogEntryAvailability,
+        BeforeValidator(enum_value(TopologyCatalogEntryAvailability)),
+    ]
+    definition_digest: str | None = None
+    cause: str | None = None
+    params: dict[str, TopologyParamBounds] | None = None
+
+
+class TrialComparisonObjective(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    name: Annotated[str, Field(min_length=1, max_length=128)]
+    direction: Annotated[
+        TrialObjectiveDirection, BeforeValidator(enum_value(TrialObjectiveDirection))
+    ]
+    baseline_public_score: float | None = None
+    candidate_public_score: float | None = None
+    public_delta: float | None = None
+    baseline_heldout_score: float | None = None
+    candidate_heldout_score: float | None = None
+    heldout_delta: float | None = None
+
+
 class UpdateApiKeyRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     scopes: Annotated[
         list[Annotated[Scope, BeforeValidator(enum_value(Scope))]],
@@ -2709,9 +6826,35 @@ class UpdateApiKeyRequest(WireModel):
     name: Annotated[str, Field(min_length=1, max_length=128)] | None = None
 
 
+class UpdateHostedArtifactRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    content: str
+    summary: str
+    author_kind: (
+        Annotated[
+            UpdateHostedArtifactRequestAuthorKind,
+            BeforeValidator(enum_value(UpdateHostedArtifactRequestAuthorKind)),
+        ]
+        | None
+    ) = None
+    files: Annotated[list[HostedArtifactBundleFile], Field(max_length=62)] | None = None
+
+
 class Upload(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     upload_id: str
     state: Annotated[UploadState, BeforeValidator(enum_value(UploadState))]
@@ -2721,7 +6864,12 @@ class Upload(WireModel):
 
 class UsageDayBucket(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     charge: Money
     input_tokens: Annotated[int, Field(ge=0)]
@@ -2732,7 +6880,12 @@ class UsageDayBucket(WireModel):
 
 class UsageKeyBucket(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     charge: Money
     input_tokens: Annotated[int, Field(ge=0)]
@@ -2743,9 +6896,15 @@ class UsageKeyBucket(WireModel):
 
 class UsageRecord(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     record_id: str
+    response_id: Annotated[str, Field(pattern="^resp_[0-9a-f]{32}$")] | None = None
     run_id: RunId | None
     session_kind: Annotated[
         UsageRecordSessionKind, BeforeValidator(enum_value(UsageRecordSessionKind))
@@ -2762,11 +6921,18 @@ class UsageRecord(WireModel):
     reasoning_tokens: int | None
     charge: Money
     created_at: str
+    meter: UsageMeter | None = None
+    index: UsageIndex | None = None
 
 
 class UsageSummaryPending(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     count: Annotated[int, Field(ge=0)]
     amount: Money
@@ -2774,7 +6940,12 @@ class UsageSummaryPending(WireModel):
 
 class UsageSummarySettling(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     count: Annotated[int, Field(ge=0)]
     amount: Money
@@ -2782,7 +6953,12 @@ class UsageSummarySettling(WireModel):
 
 class UsageTotals(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     charge: Money
     input_tokens: Annotated[int, Field(ge=0)]
@@ -2792,7 +6968,12 @@ class UsageTotals(WireModel):
 
 class Account(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     org: Org
     principal: Principal
@@ -2804,16 +6985,52 @@ class Account(WireModel):
 
 class ApiKeyPage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     has_more: bool
     next_cursor: Annotated[str, Field(min_length=1)] | None = None
     items: list[ApiKey]
 
 
+class ArtifactoryRevision(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    revision: int
+    revision_id: str
+    digest_sha256: str
+    schema_version: str
+    author_kind: Annotated[
+        ArtifactoryRevisionAuthorKind, BeforeValidator(enum_value(ArtifactoryRevisionAuthorKind))
+    ]
+    pinned: bool
+    summary: str
+    preference: ArtifactoryPreference | None = None
+    hypothesis: ArtifactoryHypothesis | None = None
+    finding: ArtifactoryFinding | None = None
+    provenance: ArtifactoryReference
+    supersedes_digest: str | None = None
+    created_at: str
+
+
 class AutoReloadDisclosure(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     version: str
     template: str
@@ -2821,9 +7038,37 @@ class AutoReloadDisclosure(WireModel):
     limits: AutoReloadLimits
 
 
+class Balance(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    org_id: str
+    plan: str
+    payg_credits_active: bool
+    ledger: Money
+    held: Money
+    headroom: Money
+    available: Money
+    purchased_credits: Money
+    promotional_credits: Money
+    operator_credits: Money
+    debt: Money
+    included_allowance: IncludedAllowance | None
+
+
 class BillingHistoryEntry(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     entry_id: str
     cause: Annotated[
@@ -2831,6 +7076,7 @@ class BillingHistoryEntry(WireModel):
     ]
     funding_class: Literal["included", "purchased", "promotional", "operator", None]
     hold_kind: str | None
+    checkout_id: CheckoutId | None = None
     expires_at: str | None
     created_at: str
     refund: RefundDetail | None = None
@@ -2841,25 +7087,265 @@ class BillingHistoryEntry(WireModel):
 
 class BillingStatementPage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     has_more: bool
     next_cursor: Annotated[str, Field(min_length=1)] | None = None
     items: list[BillingStatement]
 
 
+class CreateArtifactoryRecordRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    run_id: str | None = None
+    title: str
+    category: Annotated[
+        CreateArtifactoryRecordRequestCategory,
+        BeforeValidator(enum_value(CreateArtifactoryRecordRequestCategory)),
+    ]
+    origin: Annotated[
+        CreateArtifactoryRecordRequestOrigin,
+        BeforeValidator(enum_value(CreateArtifactoryRecordRequestOrigin)),
+    ]
+    author_kind: (
+        Annotated[
+            CreateArtifactoryRecordRequestAuthorKind,
+            BeforeValidator(enum_value(CreateArtifactoryRecordRequestAuthorKind)),
+        ]
+        | None
+    ) = None
+    pinned: bool | None = None
+    summary: str | None = None
+    preference: ArtifactoryPreference | None = None
+    hypothesis: ArtifactoryHypothesis | None = None
+    finding: ArtifactoryFinding | None = None
+
+
+class CreateSandboxEnvironmentImageRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    name: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    definition_kind: Annotated[
+        ImageDefinitionKind, BeforeValidator(enum_value(ImageDefinitionKind))
+    ]
+    platform: Annotated[ImagePlatform, BeforeValidator(enum_value(ImagePlatform))] | None = None
+    visibility: Annotated[ImageVisibility, BeforeValidator(enum_value(ImageVisibility))] | None = (
+        None
+    )
+    base_image_ref: Annotated[str, Field(max_length=512)] | None = None
+    base_image_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+    image_ref: Annotated[str, Field(max_length=512)] | None = None
+    expected_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+    require_immutable_pin: bool | None = None
+    spec_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+    registry_credential_id: RegistryCredentialId | None = None
+    source_publication_id: str | None = None
+    source_manifest_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+    dockerfile_path: Annotated[str, Field(max_length=256)] | None = None
+    build_args: dict[str, str] | None = None
+    layers: list[ImageLayer] | None = None
+
+
 class FamilyList(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     topologies: list[TopologyCatalogEntry] | None = None
     families: list[Family]
     routing: RoutingCatalog | None = None
 
 
+class FundingSummary(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    plan: str
+    payg_credits_active: bool
+    ledger: Money
+    held: Money
+    headroom: Money
+    available: Money
+    purchased_credits: Money
+    promotional_credits: Money
+    operator_credits: Money
+    debt: Money
+    included_allowance: IncludedAllowance | None
+
+
+class HostedArtifact(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    artifact_id: str
+    run_id: str | None
+    notebook_id: str
+    title: str
+    kind: Annotated[HostedArtifactKind, BeforeValidator(enum_value(HostedArtifactKind))]
+    origin: Annotated[HostedArtifactOrigin, BeforeValidator(enum_value(HostedArtifactOrigin))]
+    current_revision: Annotated[int, Field(ge=1)]
+    revisions: list[HostedArtifactRevision]
+    share: HostedArtifactShareGrant | None
+    pinned: bool
+
+
+class IndexAnswer(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    text: Annotated[str, Field(min_length=1)]
+    claims: Annotated[list[IndexClaim], Field(min_length=1)]
+    notes: list[str]
+
+
+class IndexCapabilitiesRateUsage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    fast: IndexClassWindowStates
+    deep: IndexClassWindowStates
+    source: IndexClassWindowStates
+
+
+class IndexDeepSearchRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    query: Annotated[str, Field(min_length=1, max_length=2048)]
+    collections: (
+        Annotated[
+            list[Annotated[str, Field(min_length=1, max_length=128)]],
+            Field(max_length=8),
+            AfterValidator(unique_items),
+        ]
+        | None
+    ) = None
+    result_count: Annotated[int, Field(ge=1, le=20)] | None = None
+    limits: IndexDeepLimits | None = None
+
+
+class IndexFastMatched(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    outcome: Literal["matched"]
+    hits: Annotated[list[IndexHit], Field(min_length=1)]
+    corpus: IndexCorpus
+
+
+class IndexFastNoMatch(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    outcome: Literal["no_match"]
+    hits: Annotated[list[IndexHit], Field(max_length=0)]
+    corpus: IndexCorpus
+
+
+class IndexSearchStatus(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    search_id: Annotated[str, Field(pattern="^isr_[A-Za-z0-9_-]{22}$")]
+    mode: Annotated[IndexSearchStatusMode, BeforeValidator(enum_value(IndexSearchStatusMode))]
+    status: Annotated[IndexSearchStatusStatus, BeforeValidator(enum_value(IndexSearchStatusStatus))]
+    outcome: Literal["matched", "no_match", "answered", "insufficient_evidence", None]
+    failure_code: str | None
+    failure_upstream_service: (
+        Annotated[
+            IndexSearchStatusFailureUpstreamService,
+            BeforeValidator(enum_value(IndexSearchStatusFailureUpstreamService)),
+        ]
+        | None
+    ) = None
+    failure_upstream_status: Annotated[int, Field(ge=0, le=599)] | None = None
+    failure_upstream_code: Annotated[str, Field(pattern="^[a-z0-9_.]{1,64}$")] | None = None
+    result_state: Annotated[
+        IndexSearchStatusResultState, BeforeValidator(enum_value(IndexSearchStatusResultState))
+    ]
+    review_state: (
+        Annotated[
+            IndexSearchStatusReviewState, BeforeValidator(enum_value(IndexSearchStatusReviewState))
+        ]
+        | None
+    ) = None
+    version: Annotated[int, Field(ge=1)]
+    admitted_at: str
+    deadline_at: str
+    terminal_at: str | None
+    receipt: IndexReceipt
+
+
 class LaunchChoiceSandbox(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     profile_id: str
     size_id: str
@@ -2878,9 +7364,15 @@ class LaunchChoiceSandbox(WireModel):
 
 class LimitList(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     plan: str
+    payg_credits_active: bool
     observed_at: str
     items: list[LimitRow]
 
@@ -2890,7 +7382,12 @@ OptimizerRequest: TypeAlias = Literal["auto"] | OptimizerPin
 
 class OutputPage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     has_more: bool
     next_cursor: Annotated[str, Field(min_length=1)] | None = None
@@ -2899,16 +7396,249 @@ class OutputPage(WireModel):
 
 class PlanCatalog(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     policy_version: str
     price_checked_at: str
     plans: list[Plan]
+    credit_packs: list[CreditPack]
+    custom_credit: CustomCreditBounds
+    switchable_plans: list[str]
+
+
+class ProfileOverrideReadback(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    requested: ProfileOverrides
+    resolution: OverrideResolution
+
+
+class PublicPrivateService(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    service_id: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")]
+    resource_id: Annotated[str, Field(pattern="^sbxr_[0-9a-f]{64}$")]
+    provider: Annotated[
+        PublicPrivateServiceProvider, BeforeValidator(enum_value(PublicPrivateServiceProvider))
+    ]
+    owner_actor_id: Annotated[str, Field(min_length=1, max_length=128)]
+    name: Annotated[str, Field(pattern="^[a-z][a-z0-9-]{0,62}$")]
+    port: Annotated[int, Field(ge=1, le=65535)]
+    publication_status: Annotated[
+        PublicPrivateServicePublicationStatus,
+        BeforeValidator(enum_value(PublicPrivateServicePublicationStatus)),
+    ]
+    custody_phase: (
+        Annotated[
+            PrivateServiceCustodyPhase, BeforeValidator(enum_value(PrivateServiceCustodyPhase))
+        ]
+        | None
+    )
+    probe_health: Annotated[
+        PrivateServiceProbeHealth, BeforeValidator(enum_value(PrivateServiceProbeHealth))
+    ]
+    probe_refusal: Annotated[str, Field(pattern="^[a-z0-9_:-]{1,128}$")] | None = None
+    probe_observed_at: str | None = None
+    accounting_final: bool | None
+    accounting_state: Annotated[
+        PrivateServiceAccountingState, BeforeValidator(enum_value(PrivateServiceAccountingState))
+    ]
+    provider_absence: Annotated[
+        PrivateServiceProviderAbsence, BeforeValidator(enum_value(PrivateServiceProviderAbsence))
+    ]
+    provider_absence_checked_at: str | None = None
+    teardown_state: Annotated[
+        PrivateServiceTeardownState, BeforeValidator(enum_value(PrivateServiceTeardownState))
+    ]
+    teardown_confirmed_at: str | None = None
+    created_at: str
+    expires_at: str
+    revoked_at: str | None = None
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_:-]{1,128}$")] | None = None
+    invocations: Annotated[list[PublicServiceInvocation], Field(max_length=100)]
+
+
+class PublicTrialComparison(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    trial_id: Annotated[str, Field(pattern="^tcr_[0-9a-f]{64}$")]
+    comparison_id: Annotated[str, Field(pattern="^tcr_[0-9a-f]{64}$")]
+    parent_trial_id: Annotated[str, Field(min_length=1, max_length=128)]
+    parent_run_id: Annotated[str, Field(pattern="^run_[A-Za-z0-9_-]{22}$")]
+    child_run_id: Annotated[str, Field(max_length=128)] | None = None
+    experiment_id: Annotated[str, Field(min_length=1, max_length=128)]
+    parent_status: Annotated[str, Field(min_length=1, max_length=128)]
+    child_status: Annotated[str, Field(min_length=1, max_length=128)]
+    terminal_state: Annotated[
+        ChildTrialTerminalState, BeforeValidator(enum_value(ChildTrialTerminalState))
+    ]
+    promotion_verdict: Annotated[str, Field(min_length=1, max_length=64)]
+    promoted: bool
+    winner: Annotated[str, Field(max_length=128)] | None = None
+    refusal_reason: Annotated[str, Field(max_length=240)] | None = None
+    accounting_final: bool
+    cleanup_complete: bool
+    best_verified_improvement_within_budget: float | None = None
+    time_to_first_promotion_seconds: float | None = None
+    cost_to_first_promotion_pico_usd: Annotated[int, Field(ge=0)] | None = None
+    setup_cost_pico_usd: Annotated[int, Field(ge=0)] | None = None
+    baseline_execution_cost_pico_usd: Annotated[int, Field(ge=0)] | None = None
+    candidate_execution_cost_pico_usd: Annotated[int, Field(ge=0)] | None = None
+    total_cost_pico_usd: Annotated[int, Field(ge=0)] | None
+    cost_unknown: bool
+    unknown_bound_pico_usd: Annotated[int, Field(ge=0)]
+    baseline_cases: str
+    candidate_cases: str
+    baseline_score: float | None = None
+    candidate_score: float | None = None
+    objective: TrialComparisonObjective
+    limits: TrialComparisonLimits
+    retained_digests: dict[str, str | None]
+    evidence_links: list[TrialEvidenceLink]
+    retained_at: str
+    updated_at: str
+
+
+class RegistryCredentialPage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[RegistryCredential]
+    next_cursor: str | None = None
+    has_more: bool
+
+
+class ResearchLogEntryList(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[ResearchLogEntry]
+    next_cursor: str | None = None
+    has_more: bool
+
+
+class ResearchTrialRecord(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    trial_id: str
+    experiment_id: str
+    arm: str
+    parent_trial_id: str | None
+    depth: int
+    state: str
+    charge: ResearchTrialCharge | None
+    uplift_per_dollar: float | None
+    scores: list[ResearchTrialScore]
+    deviations: list[str]
+    artifact_ids: list[str]
+    note_ids: list[str]
+
+
+class ReviseArtifactoryRecordRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    title: str | None = None
+    author_kind: (
+        Annotated[
+            ReviseArtifactoryRecordRequestAuthorKind,
+            BeforeValidator(enum_value(ReviseArtifactoryRecordRequestAuthorKind)),
+        ]
+        | None
+    ) = None
+    pinned: bool | None = None
+    summary: str | None = None
+    expected_revision: int | None = None
+    expected_supersedes_digest: str | None = None
+    preference: ArtifactoryPreference | None = None
+    hypothesis: ArtifactoryHypothesis | None = None
+    finding: ArtifactoryFinding | None = None
+
+
+class RolloutProgressPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_version: Literal["synth.rollout-progress.v1"]
+    as_of_ms: Annotated[int, Field(ge=0)]
+    observed_at_unix_ms: Annotated[int, Field(ge=0)] | None = None
+    rollout_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    trial_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    phase: (
+        Literal[
+            "setup", "agent", "work", "verification", "verifier", "publication", "cleanup", None
+        ]
+        | None
+    ) = None
+    sequence: Annotated[int, Field(ge=0)] | None = None
+    run_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    source: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    sandbox_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    operation_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    actor_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    allowance: RolloutProgressPayloadAllowance
+    work_coverage: RolloutProgressPayloadWorkCoverage
+    objective_metric: RolloutProgressPayloadObjectiveMetric
+    liveness: RolloutProgressPayloadLiveness
 
 
 class RoutingReadback(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     requested: RoutingConstraints | None
     catalog_revision: str
@@ -2919,14 +7649,28 @@ class RoutingReadback(WireModel):
 
 class RunAllocationActor(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     actor_id: str
     role: str
     launch: RunAllocationActorLaunch
+    inference_assignment: RunAllocationInferenceAssignment | None = None
     placements: list[RunAllocationActorPlacementsItem]
     replacements: Annotated[int, Field(ge=0)]
     usage: RunUsage
+    usage_authority: (
+        Annotated[RunUsageAuthority, BeforeValidator(enum_value(RunUsageAuthority))] | None
+    ) = None
+    usage_coverage: (
+        Annotated[RunUsageCoverage, BeforeValidator(enum_value(RunUsageCoverage))] | None
+    ) = None
+    settled_as_of: str | None = None
+    usage_interval: RunAllocationUsageInterval | None = None
     compute_metering: Annotated[
         RunAllocationActorComputeMetering,
         BeforeValidator(enum_value(RunAllocationActorComputeMetering)),
@@ -2934,9 +7678,37 @@ class RunAllocationActor(WireModel):
     compute_charge: Money | None = None
 
 
+class RunApproval(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    approval_id: Annotated[str, Field(min_length=1, max_length=128)]
+    run_id: RunId
+    action_kind: Annotated[str, Field(min_length=1)]
+    summary: Annotated[str, Field(min_length=1)]
+    payload: JsonValue | None = None
+    requested_by: RunApprovalActor
+    requested_at: str
+    timeout_ms: Annotated[int, Field(ge=1)]
+    expires_at: str
+    revision: Annotated[int, Field(ge=1)]
+    status: Annotated[RunApprovalStatus, BeforeValidator(enum_value(RunApprovalStatus))]
+    decision: RunApprovalDecisionRecord | None = None
+
+
 class RunAttemptNode(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     trial: RunRecordReference
     parent_trial: RunRecordReference | None
@@ -3014,7 +7786,12 @@ class RunAttemptNode(WireModel):
 
 class RunLimitStatePayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     revision: Annotated[int, Field(ge=0)]
     at_ms: int
@@ -3023,7 +7800,12 @@ class RunLimitStatePayload(WireModel):
 
 class RunLimitUpdate(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     expected_revision: Annotated[int, Field(ge=0)]
     limits: RunLimitChanges
@@ -3033,7 +7815,12 @@ class RunLimitUpdate(WireModel):
 
 class RunLimitsProgress(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     operation_id: str | None = None
     schema_version: Literal["synth.limits-progress.v1"]
@@ -3053,9 +7840,30 @@ class RunLimitsProgress(WireModel):
     charge: dict[str, JsonValue] | None = None
 
 
+class RunLineage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    parent_run_id: RunId
+    inherited_artifacts: list[RunInheritedArtifact]
+    parent_objectives: Annotated[list[RunParentObjectiveLineage], Field(max_length=64)] | None = (
+        None
+    )
+
+
 class RunMessageState(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     kind: Annotated[ManagerMessageState, BeforeValidator(enum_value(ManagerMessageState))]
     decision_step: Annotated[int, Field(ge=1, le=9223372036854775807)] | None = None
@@ -3080,7 +7888,12 @@ class RunMessageState(WireModel):
 
 class RunObjective(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     id: str
     kind: str
@@ -3093,32 +7906,105 @@ class RunObjective(WireModel):
     metric_state: ObjectiveMetricState | None
     claims: list[ObjectiveClaim]
     verdict: ObjectiveVerdict | None
+    compacted: bool | None = None
+    record: str | None = None
+
+
+class RunObjectiveRecord(WireModel):
+    model_config = ConfigDict(
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    id: str
+    kind: str
+    title: str
+    statement: str
+    required: bool
+    definition_revision: Annotated[int, Field(ge=1)]
+    criteria: list[str]
+    evidence_requirements: list[str]
+    deliverable_requirements: list[str]
+    derived_from: list[str]
+    coverage_guidance_ids: list[str]
+    not_applicable_reason: str | None
+    state: Annotated[RunObjectiveRecordState, BeforeValidator(enum_value(RunObjectiveRecordState))]
+    metric: ObjectiveMetric | None
+    metric_state: ObjectiveMetricState | None
+    claims: list[ObjectiveClaim]
+    verdict: ObjectiveVerdict | None
+    answer: ObjectiveAnswerRecord | None
 
 
 class RunProfile(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     id: str
     revision: str
     name: str
     description: str
     requires_research_task: bool
+    supports_guidance: bool
     default: bool
     available: bool
     unavailable_reason: str | None = None
     routing: RoutingCatalog | None = None
 
 
+class RunQuestion(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    question_id: Annotated[str, Field(min_length=1, max_length=128)]
+    run_id: RunId
+    actor_id: Annotated[str, Field(min_length=1)]
+    task_id: str | None = None
+    question: JsonValue
+    status: Annotated[RunQuestionStatus, BeforeValidator(enum_value(RunQuestionStatus))]
+    deadline_at: str
+    created_at: str | None = None
+    revision: Annotated[int, Field(ge=1)]
+    resolution_reason: str | None = None
+    reply: RunQuestionReply | None = None
+
+
 class RunReportRollout(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     rollout_id: str
     status: str
     seed: int
+    actor_id: str | None = None
+    task_id: str | None = None
+    episodes: Annotated[int, Field(ge=1)] | None = None
+    error_code: str | None = None
+    error_kind: str | None = None
+    error_stage: str | None = None
     reward: float | None = None
     refusal: str | None = None
+    rejected: Annotated[str, Field(max_length=120, pattern="^[a-z][a-z0-9_.-]{0,119}$")] | None = (
+        None
+    )
     duration_ms: int | None = None
     provider: str | None = None
     compute: RunCompute | None = None
@@ -3126,7 +8012,12 @@ class RunReportRollout(WireModel):
 
 class RunReportSandbox(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     profile: SandboxProfile | None = None
     sandbox_id: Annotated[str, Field(pattern="^sbx_[A-Za-z0-9_-]{22}$")]
@@ -3163,15 +8054,26 @@ class RunReportSandbox(WireModel):
 
 class RunSandboxes(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     teardown: Annotated[RunSandboxesTeardown, BeforeValidator(enum_value(RunSandboxesTeardown))]
     items: list[RunSandbox]
+    resources: DirectSandboxPage | None = None
 
 
 class RunSelection(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     status: Annotated[RunSelectionStatus, BeforeValidator(enum_value(RunSelectionStatus))]
     reason: Literal[
@@ -3187,9 +8089,86 @@ class RunSelection(WireModel):
     evaluated: list[SelectionCandidate]
 
 
+class SandboxEnvironmentImage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    id: SandboxEnvironmentImageId
+    name: str | None = None
+    spec_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")]
+    definition_kind: Annotated[
+        ImageDefinitionKind, BeforeValidator(enum_value(ImageDefinitionKind))
+    ]
+    platform: Annotated[ImagePlatform, BeforeValidator(enum_value(ImagePlatform))]
+    visibility: Annotated[ImageVisibility, BeforeValidator(enum_value(ImageVisibility))]
+    base_image_ref: str | None = None
+    base_image_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+    layers: list[ImageLayer]
+    source_publication_id: str | None = None
+    source_manifest_digest: Annotated[str, Field(pattern="^[0-9a-f]{64}$")] | None = None
+    dockerfile_path: str | None = None
+    registry_credential_id: RegistryCredentialId | None = None
+    status: Annotated[
+        SandboxEnvironmentImageStatus, BeforeValidator(enum_value(SandboxEnvironmentImageStatus))
+    ]
+    failure_code: str | None = None
+    oci_repository: str | None = None
+    resolved_image_digest: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+    size_bytes: Annotated[int, Field(ge=0)] | None = None
+    build_duration_ms: Annotated[int, Field(ge=0)] | None = None
+    gc_pinned: bool
+    cache_hit: bool | None = None
+    last_used_at: str
+    created_at: str
+    updated_at: str
+    deleted_at: str | None = None
+
+
+class SandboxVolumePage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[SandboxVolume]
+    next_cursor: str | None = None
+    has_more: bool
+
+
+class TargetVisualPayloadJoinKey(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    trial_id: Annotated[str, Field(min_length=1, max_length=128)]
+    policy_id: Annotated[str, Field(min_length=1, max_length=128)]
+    rollout_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    task_id: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    seed: int | None = None
+    split: Literal["train", "public", "validation", "sealed", "heldout", None] | None = None
+    origin: Literal["fresh"] | TargetVisualPayloadJoinKeyOrigin1
+
+
 class UsageRecordPage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     has_more: bool
     next_cursor: Annotated[str, Field(min_length=1)] | None = None
@@ -3198,16 +8177,58 @@ class UsageRecordPage(WireModel):
 
 class UsageSummaryBySource(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     runs: UsageTotals
     sessions: UsageTotals
+    index: UsageTotals
     unattributed: UsageTotals
+
+
+class ArtifactoryRecord(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    record_id: str
+    notebook_id: str
+    run_id: str | None = None
+    title: str
+    category: Annotated[
+        ArtifactoryRecordCategory, BeforeValidator(enum_value(ArtifactoryRecordCategory))
+    ]
+    origin: Annotated[ArtifactoryRecordOrigin, BeforeValidator(enum_value(ArtifactoryRecordOrigin))]
+    pinned: bool
+    current_revision: int
+    current_digest_sha256: str
+    schema_version: str
+    preference: ArtifactoryPreference | None = None
+    hypothesis: ArtifactoryHypothesis | None = None
+    finding: ArtifactoryFinding | None = None
+    provenance: ArtifactoryReference
+    supersedes_digest: str | None = None
+    revisions: list[ArtifactoryRevision]
+    created_at: str
+    updated_at: str
 
 
 class AutoReload(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     enabled: bool
     threshold: Money | None
@@ -3219,16 +8240,122 @@ class AutoReload(WireModel):
 
 class BillingHistoryPage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     has_more: bool
     next_cursor: Annotated[str, Field(min_length=1)] | None = None
     items: list[BillingHistoryEntry]
 
 
+class HostedArtifactList(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[HostedArtifact]
+    next_cursor: str | None = None
+    has_more: bool
+
+
+class IndexCapabilities(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    contract_version: Literal["synth-index-search-v1"]
+    tariff_id: Literal["index-tariff-2026-12-02"]
+    modes: list[Literal["fast", "deep"]]
+    fast_profile: str
+    deep_profile: str
+    currency: Literal["USD"]
+    prices: IndexCapabilitiesPrices
+    request_limits: IndexCapabilitiesRequestLimits
+    rate_limits: IndexCapabilitiesRateLimits
+    rate_windows: Literal["fixed_utc"]
+    rate_usage: IndexCapabilitiesRateUsage
+    observed_at: str
+    content_retention_seconds: Annotated[int, Field(ge=1)]
+
+
+class IndexDeepAnswered(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    outcome: Literal["answered"]
+    answer: IndexAnswer
+    citations: list[IndexExcerpt]
+    corpus: IndexCorpus
+
+
+class IndexFastSearchResult(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    search_id: Annotated[str, Field(pattern="^isr_[A-Za-z0-9_-]{22}$")]
+    mode: Annotated[
+        IndexFastSearchResultMode, BeforeValidator(enum_value(IndexFastSearchResultMode))
+    ]
+    status: Literal["completed"]
+    outcome: Annotated[
+        IndexFastSearchResultOutcome, BeforeValidator(enum_value(IndexFastSearchResultOutcome))
+    ]
+    failure_code: str | None
+    failure_upstream_service: (
+        Annotated[
+            IndexFastSearchResultFailureUpstreamService,
+            BeforeValidator(enum_value(IndexFastSearchResultFailureUpstreamService)),
+        ]
+        | None
+    ) = None
+    failure_upstream_status: Annotated[int, Field(ge=0, le=599)] | None = None
+    failure_upstream_code: Annotated[str, Field(pattern="^[a-z0-9_.]{1,64}$")] | None = None
+    result_state: Literal["available"]
+    review_state: (
+        Annotated[
+            IndexFastSearchResultReviewState,
+            BeforeValidator(enum_value(IndexFastSearchResultReviewState)),
+        ]
+        | None
+    ) = None
+    version: Annotated[int, Field(ge=1)]
+    admitted_at: str
+    deadline_at: str
+    terminal_at: str
+    receipt: IndexReceipt
+    result: IndexFastMatched | IndexFastNoMatch
+
+
 class LaunchChoices(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     menu_revision: Annotated[str, Field(pattern="^lcm1_[0-9a-f]{64}$")]
     run_profile: str
@@ -3245,7 +8372,12 @@ class LaunchChoices(WireModel):
 
 class LaunchRequest(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     continue_from: RunId | None = None
     optimizer: OptimizerRequest | None = None
@@ -3274,19 +8406,141 @@ class LaunchRequest(WireModel):
     launch_menu_revision: Annotated[str, Field(pattern="^lcm1_[0-9a-f]{64}$")] | None = None
 
 
+class NotebookPage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[NotebookSummary]
+    next_cursor: str | None = None
+    has_more: bool
+    default_notebook_id: str | None = None
+    default_log: ResearchLogEntryList | None = None
+
+
+class ResearchExperimentRecord(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    experiment_id: str
+    notebook_id: str
+    run_id: str
+    revision: Annotated[int, Field(ge=1)]
+    title: str
+    specification: str
+    hypothesis: str | None
+    arms: list[str]
+    pinned_inputs: list[str]
+    stopping_criteria: str | None
+    provenance: ResearchExactReference
+    trials: list[ResearchTrialRecord]
+
+
 class RunAllocation(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     run_id: RunId
     menu_revision: str | None
     final: bool
+    runtime_inference: RunAllocationInferenceStatus | None = None
+    usage_authority: (
+        Annotated[RunUsageAuthority, BeforeValidator(enum_value(RunUsageAuthority))] | None
+    ) = None
+    usage_coverage: (
+        Annotated[RunUsageCoverage, BeforeValidator(enum_value(RunUsageCoverage))] | None
+    ) = None
+    settled_as_of: str | None = None
     actors: list[RunAllocationActor]
+
+
+class RunApprovalDecisionReceipt(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1)]
+    run_id: RunId
+    approval_id: Annotated[str, Field(min_length=1)]
+    decision: Annotated[
+        RunApprovalDecisionReceiptDecision,
+        BeforeValidator(enum_value(RunApprovalDecisionReceiptDecision)),
+    ]
+    status: Annotated[
+        RunApprovalDecisionReceiptStatus,
+        BeforeValidator(enum_value(RunApprovalDecisionReceiptStatus)),
+    ]
+    revision: Annotated[int, Field(ge=0)]
+    state: Annotated[
+        RunApprovalDecisionReceiptState,
+        BeforeValidator(enum_value(RunApprovalDecisionReceiptState)),
+    ]
+    approval: RunApproval | None = None
+
+
+class RunApprovalPage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[RunApproval]
+    next_cursor: str | None = None
+    has_more: bool
+
+
+class RunApprovalRequestReceipt(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1)]
+    run_id: RunId
+    approval_id: Annotated[str, Field(min_length=1)]
+    status: Annotated[
+        RunApprovalRequestReceiptStatus,
+        BeforeValidator(enum_value(RunApprovalRequestReceiptStatus)),
+    ]
+    revision: Annotated[int, Field(ge=0)]
+    state: Annotated[
+        RunApprovalRequestReceiptState, BeforeValidator(enum_value(RunApprovalRequestReceiptState))
+    ]
+    approval: RunApproval | None = None
 
 
 class RunAttemptTreeAvailable(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     state: Literal["available"]
     run_id: RunId
@@ -3354,7 +8608,12 @@ class RunAttemptTreeAvailable(WireModel):
 
 class RunMessage(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     message_id: MessageId
     run_id: RunId
@@ -3374,7 +8633,12 @@ class RunMessage(WireModel):
 
 class RunMessageEventPayload(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     message_id: MessageId
     state: RunMessageState
@@ -3382,28 +8646,161 @@ class RunMessageEventPayload(WireModel):
     reply_to_message_id: MessageId | None = None
 
 
+class RunObjectiveDetail(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    run_id: RunId
+    revision: Annotated[int, Field(ge=0)]
+    objective: RunObjectiveRecord
+    verdict_history: list[ObjectiveVerdict]
+    history: list[ObjectiveHistoryEvent]
+    history_availability: Annotated[
+        RunObjectiveDetailHistoryAvailability,
+        BeforeValidator(enum_value(RunObjectiveDetailHistoryAvailability)),
+    ]
+    history_truncated: bool
+
+
+class RunObjectivesList(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    run_id: RunId
+    availability: Annotated[
+        RunObjectivesListAvailability, BeforeValidator(enum_value(RunObjectivesListAvailability))
+    ]
+    revision: Annotated[int, Field(ge=0)]
+    review: ObjectiveSetReview | None
+    guidance_coverage: list[GuidanceCoverageItem]
+    objectives: list[RunObjectiveRecord]
+
+
 class RunProfileCatalog(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     default_profile: str
     profiles: list[RunProfile]
 
 
+class RunQuestionCancelReceipt(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1)]
+    run_id: RunId
+    question_id: Annotated[str, Field(min_length=1)]
+    status: Annotated[
+        RunQuestionCancelReceiptStatus, BeforeValidator(enum_value(RunQuestionCancelReceiptStatus))
+    ]
+    revision: Annotated[int, Field(ge=0)]
+    state: Annotated[
+        RunQuestionCancelReceiptState, BeforeValidator(enum_value(RunQuestionCancelReceiptState))
+    ]
+    question: RunQuestion | None = None
+
+
+class RunQuestionPage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[RunQuestion]
+    next_cursor: str | None = None
+    has_more: bool
+
+
+class RunQuestionReplyReceipt(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    operation_id: Annotated[str, Field(min_length=1)]
+    run_id: RunId
+    question_id: Annotated[str, Field(min_length=1)]
+    status: Annotated[
+        RunQuestionReplyReceiptStatus, BeforeValidator(enum_value(RunQuestionReplyReceiptStatus))
+    ]
+    revision: Annotated[int, Field(ge=0)]
+    state: Annotated[
+        RunQuestionReplyReceiptState, BeforeValidator(enum_value(RunQuestionReplyReceiptState))
+    ]
+    question: RunQuestion | None = None
+
+
 class RunReward(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     status: Annotated[RunRewardStatus, BeforeValidator(enum_value(RunRewardStatus))]
     best: float | None = None
     rollouts: list[RunReportRollout]
 
 
+class RunServicesPage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    status: (
+        Annotated[RunServicesPageStatus, BeforeValidator(enum_value(RunServicesPageStatus))] | None
+    ) = None
+    stale: bool | None = None
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_:-]{1,128}$")] | None = None
+    items: Annotated[list[PublicPrivateService], Field(max_length=100)]
+    truncated: bool
+    next_after: Annotated[str, Field(pattern="^svcr_[0-9a-f]{64}$")] | None = None
+
+
 class RunSnapshot(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     lineage: RunLineage | None = None
+    notebook_inheritance: RunNotebookInheritance | None = None
     optimizer: ResolvedOptimizer | None = None
     pause: RunPause | None = None
     limits_revision: Annotated[int, Field(ge=0)] | None = None
@@ -3423,6 +8820,7 @@ class RunSnapshot(WireModel):
         Annotated[RunSnapshotObjectivesRead, BeforeValidator(enum_value(RunSnapshotObjectivesRead))]
         | None
     ) = None
+    objectives_retry_after_ms: Annotated[int, Field(ge=1)] | None = None
     guidance_coverage: list[JsonValue] | None
     state: str
     model: str
@@ -3438,10 +8836,12 @@ class RunSnapshot(WireModel):
     settlement_blockers: Annotated[list[RunBlocker], Field(max_length=1)] | None = None
     cleanup_blockers: Annotated[list[RunBlocker], Field(max_length=66)] | None = None
     failure: JsonValue | None = None
+    stop_reason: RunStopReason | None = None
     created_at: str
     started_at: str | None
     closed_at: str | None
     profile: RunProfilePin | None = None
+    profile_overrides: ProfileOverrideReadback | None = None
     selection: RunSelection | None = None
     routing: RoutingReadback | None = None
     queue: RunQueueStanding | None = None
@@ -3468,9 +8868,71 @@ class RunSnapshot(WireModel):
         return self.result_available
 
 
+class RunTrialComparisonsPage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    status: (
+        Annotated[
+            RunTrialComparisonsPageStatus,
+            BeforeValidator(enum_value(RunTrialComparisonsPageStatus)),
+        ]
+        | None
+    ) = None
+    stale: bool | None = None
+    refusal_code: Annotated[str, Field(pattern="^[a-z0-9_:-]{1,128}$")] | None = None
+    items: Annotated[list[PublicTrialComparison], Field(max_length=100)]
+    truncated: bool
+    next_after: Annotated[str, Field(pattern="^tcr_[0-9a-f]{64}$")] | None = None
+
+
+class SandboxEnvironmentImagePage(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[SandboxEnvironmentImage]
+    next_cursor: str | None = None
+    has_more: bool
+
+
+class TargetVisualPayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    schema_version: Literal["synth.target-visual.v1"]
+    target_id: Annotated[str, Field(min_length=1, max_length=128)]
+    join_key: TargetVisualPayloadJoinKey
+    inline_summary_bytes: Annotated[int, Field(ge=0, le=16384)]
+    inline_summary: dict[str, JsonValue]
+    summary_text: Annotated[str, Field(max_length=16384)] | None = None
+    artifact_ref: TargetVisualPayloadArtifactRef1 | None = None
+    artifact_id: Annotated[str, Field(min_length=1, max_length=160)] | None = None
+    artifact_digest_sha256: Annotated[str, Field(pattern="^sha256:[0-9a-f]{64}$")] | None = None
+
+
 class UsageSummary(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     since: str
     until: str
@@ -3479,9 +8941,93 @@ class UsageSummary(WireModel):
     total: UsageTotals
     pending: UsageSummaryPending
     settling: UsageSummarySettling
+    funding: FundingSummary
     by_source: UsageSummaryBySource
     by_day: list[UsageDayBucket]
     by_key: list[UsageKeyBucket]
+
+
+class ArtifactoryRecordList(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[ArtifactoryRecord]
+
+
+class BillingOverview(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    balance: Balance
+    subscription: Subscription | None
+    auto_reload: AutoReload | None
+    spend_alerts: SpendAlerts
+    statements: BillingStatementPage
+    plans: PlanCatalog
+
+
+class IndexSearchResult(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    search_id: Annotated[str, Field(pattern="^isr_[A-Za-z0-9_-]{22}$")]
+    mode: Annotated[IndexSearchResultMode, BeforeValidator(enum_value(IndexSearchResultMode))]
+    status: Literal["completed"]
+    outcome: Annotated[
+        IndexSearchResultOutcome, BeforeValidator(enum_value(IndexSearchResultOutcome))
+    ]
+    failure_code: str | None
+    failure_upstream_service: (
+        Annotated[
+            IndexSearchResultFailureUpstreamService,
+            BeforeValidator(enum_value(IndexSearchResultFailureUpstreamService)),
+        ]
+        | None
+    ) = None
+    failure_upstream_status: Annotated[int, Field(ge=0, le=599)] | None = None
+    failure_upstream_code: Annotated[str, Field(pattern="^[a-z0-9_.]{1,64}$")] | None = None
+    result_state: Literal["available"]
+    review_state: (
+        Annotated[
+            IndexSearchResultReviewState, BeforeValidator(enum_value(IndexSearchResultReviewState))
+        ]
+        | None
+    ) = None
+    version: Annotated[int, Field(ge=1)]
+    admitted_at: str
+    deadline_at: str
+    terminal_at: str
+    receipt: IndexReceipt
+    result: IndexFastMatched | IndexFastNoMatch | IndexDeepAnswered | IndexDeepInsufficientEvidence
+
+
+class ResearchExperimentList(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    items: list[ResearchExperimentRecord]
+    next_cursor: str | None = None
+    has_more: bool
 
 
 RunAttemptTree: TypeAlias = RunAttemptTreeAvailable | RunAttemptTreeUnavailable
@@ -3489,7 +9035,12 @@ RunAttemptTree: TypeAlias = RunAttemptTreeAvailable | RunAttemptTreeUnavailable
 
 class RunEvent(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     event_id: EvtId
     run_id: RunId
@@ -3503,17 +9054,50 @@ class RunEvent(WireModel):
         Annotated[
             ObjectiveProgressPayload
             | ObjectiveClaimedPayload
+            | ObjectiveCreatedPayload
+            | ObjectiveRevisedPayload
+            | ObjectiveNotApplicablePayload
+            | ObjectiveAnswerEventPayload
+            | ObjectiveVerdictEventPayload
             | RunLimitStatePayload
             | RunLimitWarningPayload
             | ActorParkedPayload
             | ActorUnparkedPayload
             | RunMessageEventPayload
+            | RunApprovalRequestedPayload
+            | RunApprovalDecidedPayload
+            | ResearchArtifactEventPayload
+            | ResearchExperimentEventPayload
+            | ResearchTrialEventPayload
+            | ResearchLogEventPayload
+            | SandboxServiceReadyPayload
+            | SandboxServiceRefusedPayload
+            | SandboxServiceInvokedPayload
+            | SandboxServiceRevokedPayload
+            | SandboxServiceTornDownPayload
+            | ColdScorerReadyPayload
+            | ColdScorerRefusedPayload
+            | TrialChildReadyPayload
+            | TrialChildRefusedPayload
+            | RolloutProgressPayload
+            | TargetVisualPayload
+            | InputEventSummaryPayload
+            | UsageUpdatedPayload
             | None,
             BeforeValidator(
                 event_payload(
                     {
                         "objective.progress": ObjectiveProgressPayload,
                         "objective.claimed": ObjectiveClaimedPayload,
+                        "objective.created": ObjectiveCreatedPayload,
+                        "objective.revised": ObjectiveRevisedPayload,
+                        "objective.revision_approved": ObjectiveRevisedPayload,
+                        "objective.not_applicable": ObjectiveNotApplicablePayload,
+                        "objective.answered": ObjectiveAnswerEventPayload,
+                        "objective.answer_exported": ObjectiveAnswerEventPayload,
+                        "objective.verified": ObjectiveVerdictEventPayload,
+                        "objective.rejected": ObjectiveVerdictEventPayload,
+                        "objective.partial": ObjectiveVerdictEventPayload,
                         "limits.revised": RunLimitStatePayload,
                         "limit.reached": RunLimitStatePayload,
                         "run.paused": RunLimitStatePayload,
@@ -3526,6 +9110,35 @@ class RunEvent(WireModel):
                         "run.message.disposed": RunMessageEventPayload,
                         "run.message.expired": RunMessageEventPayload,
                         "run.message.posted": RunMessageEventPayload,
+                        "approval.requested": RunApprovalRequestedPayload,
+                        "approval.decided": RunApprovalDecidedPayload,
+                        "research.artifact_published": ResearchArtifactEventPayload,
+                        "research.experiment_created": ResearchExperimentEventPayload,
+                        "research.experiment_revised": ResearchExperimentEventPayload,
+                        "research.trial_logged": ResearchTrialEventPayload,
+                        "research.hypothesis_created": ResearchLogEventPayload,
+                        "research.correction_recorded": ResearchLogEventPayload,
+                        "research.log_appended": ResearchLogEventPayload,
+                        "sandbox_service.ready": SandboxServiceReadyPayload,
+                        "sandbox_service.refused": SandboxServiceRefusedPayload,
+                        "sandbox_service.invoked": SandboxServiceInvokedPayload,
+                        "sandbox_service.revoked": SandboxServiceRevokedPayload,
+                        "sandbox_service.torn_down": SandboxServiceTornDownPayload,
+                        "cold_scorer.ready": ColdScorerReadyPayload,
+                        "cold_scorer.refused": ColdScorerRefusedPayload,
+                        "trial_child.ready": TrialChildReadyPayload,
+                        "trial_child.refused": TrialChildRefusedPayload,
+                        "rollout.progress": RolloutProgressPayload,
+                        "target.visual": TargetVisualPayload,
+                        "actor.action": InputEventSummaryPayload,
+                        "owner.observation": InputEventSummaryPayload,
+                        "resource.observation": InputEventSummaryPayload,
+                        "timer.fired": InputEventSummaryPayload,
+                        "effect.cancelled": InputEventSummaryPayload,
+                        "paused": InputEventSummaryPayload,
+                        "resumed": InputEventSummaryPayload,
+                        "cancel_requested": InputEventSummaryPayload,
+                        "usage_updated": UsageUpdatedPayload,
                     }
                 )
             ),
@@ -3536,7 +9149,12 @@ class RunEvent(WireModel):
 
 class RunMessagePage(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     items: Annotated[list[RunMessage], Field(max_length=100)]
     next_cursor: str | None
@@ -3546,7 +9164,12 @@ class RunMessagePage(WireModel):
 
 class RunPage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     has_more: bool
     next_cursor: Annotated[str, Field(min_length=1)] | None = None
@@ -3555,7 +9178,12 @@ class RunPage(WireModel):
 
 class RunReport(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     lineage: RunLineage | None = None
     sandbox_performance: list[SandboxPerformance] | None = None
@@ -3564,6 +9192,7 @@ class RunReport(WireModel):
     settlement: RunSettlementSummary
     settlement_blockers: Annotated[list[RunBlocker], Field(max_length=1)] | None = None
     cleanup_blockers: Annotated[list[RunBlocker], Field(max_length=66)] | None = None
+    index: RunIndexUsage | None = None
     attribution: Annotated[RunReportAttribution, BeforeValidator(enum_value(RunReportAttribution))]
     by_model: list[RunModelUsage]
     by_role: list[RunRoleUsage]
@@ -3582,9 +9211,29 @@ class RunReport(WireModel):
     timings: RunTimings
 
 
+class RunReviewSurface(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    pacing: RunHorizonPacing | None
+    experiments: list[ResearchExperimentRecord]
+    research_log: list[ResearchLogEntry]
+    artifacts: list[HostedArtifact]
+
+
 class RunWait(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     outcome: Annotated[RunWaitOutcome, BeforeValidator(enum_value(RunWaitOutcome))]
     run: RunSnapshot
@@ -3592,7 +9241,12 @@ class RunWait(WireModel):
 
 class EventPage(WireModel):
     model_config = ConfigDict(
-        extra="allow", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="allow",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     has_more: bool
     next_cursor: Annotated[str, Field(min_length=1)] | None = None
@@ -3602,7 +9256,12 @@ class EventPage(WireModel):
 
 class RunResult(WireModel):
     model_config = ConfigDict(
-        extra="forbid", populate_by_name=True, strict=True, frozen=True, allow_inf_nan=False
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
     )
     run_id: RunId
     status: Annotated[RunResultStatus, BeforeValidator(enum_value(RunResultStatus))]
@@ -3637,16 +9296,46 @@ MODELS: dict[str, type[BaseModel]] = {
     "AccountTerms": AccountTerms,
     "ActorParkedPayload": ActorParkedPayload,
     "ActorUnparkedPayload": ActorUnparkedPayload,
+    "ApiBuildInfo": ApiBuildInfo,
+    "ApiClientCompatibility": ApiClientCompatibility,
+    "ApiContractInfo": ApiContractInfo,
+    "ApiNegotiationInfo": ApiNegotiationInfo,
+    "ApiServerInfo": ApiServerInfo,
+    "ArtifactoryPreferenceBudgets": ArtifactoryPreferenceBudgets,
+    "ArtifactoryPreferenceHardConstraintsItem": ArtifactoryPreferenceHardConstraintsItem,
+    "ArtifactoryPreferenceObjectivesItem": ArtifactoryPreferenceObjectivesItem,
+    "ArtifactoryPreferenceRiskTolerance": ArtifactoryPreferenceRiskTolerance,
+    "ArtifactoryReference": ArtifactoryReference,
     "AutoReloadCard": AutoReloadCard,
     "BillingAttention": BillingAttention,
     "BodyAvailable": BodyAvailable,
     "BodyUnavailable": BodyUnavailable,
     "BudgetFloor": BudgetFloor,
     "ChargeUsageUnits": ChargeUsageUnits,
+    "ColdScorerReadyPayload": ColdScorerReadyPayload,
+    "ColdScorerRefusedPayload": ColdScorerRefusedPayload,
     "ControlRef": ControlRef,
+    "CreateResearchExperimentRequest": CreateResearchExperimentRequest,
+    "DirectSandbox": DirectSandbox,
     "Exclude": Exclude,
     "Family": Family,
     "File": File,
+    "GuidanceCoverageItem": GuidanceCoverageItem,
+    "HostedArtifactBundleFile": HostedArtifactBundleFile,
+    "HostedArtifactDiffEntry": HostedArtifactDiffEntry,
+    "HostedArtifactShareGrant": HostedArtifactShareGrant,
+    "IndexCapabilitiesRequestLimitsDeepDeadlineSeconds": IndexCapabilitiesRequestLimitsDeepDeadlineSeconds,
+    "IndexContentsRequest": IndexContentsRequest,
+    "IndexCorpus": IndexCorpus,
+    "IndexExcerpt": IndexExcerpt,
+    "IndexHighlight": IndexHighlight,
+    "IndexReference": IndexReference,
+    "IndexSearchRequest": IndexSearchRequest,
+    "IndexSearchReviewPending": IndexSearchReviewPending,
+    "IndexWindowLimits": IndexWindowLimits,
+    "IndexWindowState": IndexWindowState,
+    "InitResearchLogRequest": InitResearchLogRequest,
+    "InputEventSummaryPayload": InputEventSummaryPayload,
     "InputFile": InputFile,
     "LaunchBudget": LaunchBudget,
     "LaunchChoiceExclusion": LaunchChoiceExclusion,
@@ -3658,13 +9347,21 @@ MODELS: dict[str, type[BaseModel]] = {
     "MessageHistoryAvailable": MessageHistoryAvailable,
     "MessageHistoryUnavailable": MessageHistoryUnavailable,
     "Money": Money,
+    "NotebookSummary": NotebookSummary,
     "OAuthGrantRevoked": OAuthGrantRevoked,
     "ObjectiveAnswerAnswer": ObjectiveAnswerAnswer,
+    "ObjectiveAnswerEventPayload": ObjectiveAnswerEventPayload,
+    "ObjectiveAnswerExport": ObjectiveAnswerExport,
     "ObjectiveClaimedPayload": ObjectiveClaimedPayload,
+    "ObjectiveCreatedPayload": ObjectiveCreatedPayload,
+    "ObjectiveHistoryEvent": ObjectiveHistoryEvent,
     "ObjectiveMetric": ObjectiveMetric,
+    "ObjectiveNotApplicablePayload": ObjectiveNotApplicablePayload,
     "ObjectiveProgressPayload": ObjectiveProgressPayload,
     "ObjectiveReceipt": ObjectiveReceipt,
-    "ObjectiveVerdict": ObjectiveVerdict,
+    "ObjectiveRevisedPayload": ObjectiveRevisedPayload,
+    "ObjectiveSetReview": ObjectiveSetReview,
+    "ObjectiveVerdictEventPayload": ObjectiveVerdictEventPayload,
     "Only": Only,
     "OptimizerParams": OptimizerParams,
     "Org": Org,
@@ -3673,64 +9370,137 @@ MODELS: dict[str, type[BaseModel]] = {
     "PlanRequest": PlanRequest,
     "PoolSelection": PoolSelection,
     "Principal": Principal,
+    "ProfileChoice": ProfileChoice,
     "PromoRedeemRequest": PromoRedeemRequest,
     "PromoTrialGrant": PromoTrialGrant,
     "RefundDetailRunUsage1": RefundDetailRunUsage1,
+    "ResearchArtifactEventPayload": ResearchArtifactEventPayload,
+    "ResearchExactReference": ResearchExactReference,
+    "ResearchExperimentEventPayload": ResearchExperimentEventPayload,
+    "ResearchLogEventPayload": ResearchLogEventPayload,
+    "ResearchLogExport": ResearchLogExport,
+    "ResearchLogSummary": ResearchLogSummary,
+    "ResearchTrialEventPayload": ResearchTrialEventPayload,
+    "ResearchTrialMeasurement": ResearchTrialMeasurement,
+    "ResolveArtifactShareRequest": ResolveArtifactShareRequest,
+    "ResolvedActor": ResolvedActor,
+    "ReviseResearchExperimentRequest": ReviseResearchExperimentRequest,
     "RoleAssignment": RoleAssignment,
+    "RolloutProgressPayloadAllowanceDimensionsItem": RolloutProgressPayloadAllowanceDimensionsItem,
+    "RolloutProgressPayloadLiveness": RolloutProgressPayloadLiveness,
+    "RolloutProgressPayloadObjectiveMetric": RolloutProgressPayloadObjectiveMetric,
+    "RolloutProgressPayloadWorkCoverage": RolloutProgressPayloadWorkCoverage,
     "RoutingActor": RoutingActor,
-    "RoutingCatalogRoute": RoutingCatalogRoute,
+    "RoutingModelCapability": RoutingModelCapability,
     "RunAllocationActorPlacementsItem": RunAllocationActorPlacementsItem,
     "RunAllocationChoice": RunAllocationChoice,
+    "RunAllocationInferenceAssignment": RunAllocationInferenceAssignment,
+    "RunAllocationInferenceStatus": RunAllocationInferenceStatus,
+    "RunAllocationUsageInterval": RunAllocationUsageInterval,
+    "RunApprovalActor": RunApprovalActor,
+    "RunApprovalCreateRequest": RunApprovalCreateRequest,
+    "RunApprovalDecisionRequest": RunApprovalDecisionRequest,
     "RunBlocker": RunBlocker,
     "RunComputeMeter": RunComputeMeter,
     "RunControlReceipt": RunControlReceipt,
     "RunEvaluation": RunEvaluation,
     "RunGuidanceMetric": RunGuidanceMetric,
+    "RunHorizonPacing": RunHorizonPacing,
     "RunInheritedArtifact": RunInheritedArtifact,
+    "RunInheritedRecord": RunInheritedRecord,
     "RunLabels": RunLabels,
     "RunLabelsRequest": RunLabelsRequest,
     "RunLimitWarningPayload": RunLimitWarningPayload,
     "RunLimitsProgressFunding": RunLimitsProgressFunding,
+    "RunLineageExactReference": RunLineageExactReference,
     "RunMilestone": RunMilestone,
     "RunPauseLimit": RunPauseLimit,
+    "RunPreflightCheck": RunPreflightCheck,
+    "RunPreflightRefusal": RunPreflightRefusal,
     "RunProblem": RunProblem,
     "RunProfilePin": RunProfilePin,
     "RunProgramProgram": RunProgramProgram,
+    "RunQuestionCancelRequest": RunQuestionCancelRequest,
+    "RunQuestionReplyRequest": RunQuestionReplyRequest,
     "RunQueueStanding": RunQueueStanding,
     "RunRecordReference": RunRecordReference,
     "RunResultFileReference": RunResultFileReference,
     "RunScoreMeasurement": RunScoreMeasurement,
+    "RunStopReason": RunStopReason,
     "RunTask": RunTask,
     "SandboxImage": SandboxImage,
     "SandboxMoment": SandboxMoment,
     "SandboxPerformance": SandboxPerformance,
     "SandboxProfile": SandboxProfile,
+    "SandboxServiceInvokedPayload": SandboxServiceInvokedPayload,
+    "SandboxServiceReadyPayload": SandboxServiceReadyPayload,
+    "SandboxServiceRefusedPayload": SandboxServiceRefusedPayload,
+    "SandboxServiceRevokedPayload": SandboxServiceRevokedPayload,
+    "SandboxServiceTornDownPayload": SandboxServiceTornDownPayload,
     "SelectionFile": SelectionFile,
     "SelectionScore": SelectionScore,
+    "ShareHostedArtifactRequest": ShareHostedArtifactRequest,
+    "SharedArtifactAsset": SharedArtifactAsset,
     "SpecialFreeRequestInput": SpecialFreeRequestInput,
     "SpendAlertsLastNotified0": SpendAlertsLastNotified0,
     "Subscription": Subscription,
     "SubscriptionChangeRequest": SubscriptionChangeRequest,
     "SwarmsVariantVersion": SwarmsVariantVersion,
+    "TargetVisualPayloadArtifactRef1": TargetVisualPayloadArtifactRef1,
+    "TargetVisualPayloadJoinKeyOrigin1Checkpoint": TargetVisualPayloadJoinKeyOrigin1Checkpoint,
     "TermsAcceptance": TermsAcceptance,
     "TermsAcceptanceRequest": TermsAcceptanceRequest,
-    "TopologyCatalogEntry": TopologyCatalogEntry,
+    "TopologyParamBounds": TopologyParamBounds,
+    "TrialChildReadyPayload": TrialChildReadyPayload,
+    "TrialChildRefusedPayload": TrialChildRefusedPayload,
+    "TrialComparisonLimits": TrialComparisonLimits,
+    "TrialEvidenceLink": TrialEvidenceLink,
     "UploadCreateRequest": UploadCreateRequest,
     "UploadFileRequest": UploadFileRequest,
     "UploadGrant": UploadGrant,
     "UsageExport": UsageExport,
     "UsageExportRequest": UsageExportRequest,
+    "UsageIndex": UsageIndex,
+    "UsageMeter": UsageMeter,
+    "UsageUpdatedPayload": UsageUpdatedPayload,
+    "VolumeSnapshotFileInput": VolumeSnapshotFileInput,
     "ActorLimitsProgress": ActorLimitsProgress,
     "ApiKey": ApiKey,
+    "ApiVersionInfo": ApiVersionInfo,
+    "AppendResearchLogEntryRequest": AppendResearchLogEntryRequest,
+    "ArtifactoryFinding": ArtifactoryFinding,
+    "ArtifactoryHypothesis": ArtifactoryHypothesis,
+    "ArtifactoryPreference": ArtifactoryPreference,
     "AutoReloadLimits": AutoReloadLimits,
     "AutoReloadRequest": AutoReloadRequest,
-    "Balance": Balance,
     "BillingStatement": BillingStatement,
     "ChargeUsage": ChargeUsage,
     "CheckoutAttempt": CheckoutAttempt,
     "CheckoutRequest": CheckoutRequest,
     "CheckoutSession": CheckoutSession,
+    "CorrectResearchLogEntryRequest": CorrectResearchLogEntryRequest,
+    "CreateHostedArtifactRequest": CreateHostedArtifactRequest,
+    "CreateRegistryCredentialRequest": CreateRegistryCredentialRequest,
+    "CreateSandboxVolumeRequest": CreateSandboxVolumeRequest,
+    "CreateSandboxVolumeSnapshotRequest": CreateSandboxVolumeSnapshotRequest,
+    "CreditPack": CreditPack,
+    "CustomCreditBounds": CustomCreditBounds,
+    "DirectSandboxPage": DirectSandboxPage,
     "FilePage": FilePage,
+    "HostedArtifactDiff": HostedArtifactDiff,
+    "HostedArtifactRevision": HostedArtifactRevision,
+    "ImageLayer": ImageLayer,
+    "IncludedAllowance": IncludedAllowance,
+    "IndexCapabilitiesPrices": IndexCapabilitiesPrices,
+    "IndexCapabilitiesRateLimits": IndexCapabilitiesRateLimits,
+    "IndexCapabilitiesRequestLimits": IndexCapabilitiesRequestLimits,
+    "IndexClaim": IndexClaim,
+    "IndexClassWindowStates": IndexClassWindowStates,
+    "IndexContents": IndexContents,
+    "IndexDeepInsufficientEvidence": IndexDeepInsufficientEvidence,
+    "IndexDeepLimits": IndexDeepLimits,
+    "IndexHit": IndexHit,
+    "IndexReceipt": IndexReceipt,
     "LaunchChoiceInference": LaunchChoiceInference,
     "LaunchChoiceSandboxOptionsItem": LaunchChoiceSandboxOptionsItem,
     "LaunchChoicesAffordability": LaunchChoicesAffordability,
@@ -3740,20 +9510,33 @@ MODELS: dict[str, type[BaseModel]] = {
     "MintApiKeyRequest": MintApiKeyRequest,
     "MintedApiKey": MintedApiKey,
     "ObjectiveAnswer": ObjectiveAnswer,
+    "ObjectiveAnswerRecord": ObjectiveAnswerRecord,
     "ObjectiveClaim": ObjectiveClaim,
     "ObjectiveMetricState": ObjectiveMetricState,
+    "ObjectiveVerdict": ObjectiveVerdict,
     "OptimizerPin": OptimizerPin,
+    "OverrideResolution": OverrideResolution,
     "OwnerResourceRequest": OwnerResourceRequest,
     "Plan": Plan,
     "PlanRequestList": PlanRequestList,
     "Problem": Problem,
+    "ProfileOverrides": ProfileOverrides,
     "PromoRedemption": PromoRedemption,
     "PromotionalGrant": PromotionalGrant,
+    "PublicServiceInvocation": PublicServiceInvocation,
     "RefundDetail": RefundDetail,
+    "RegistryCredential": RegistryCredential,
+    "ResearchLogEntry": ResearchLogEntry,
+    "ResearchTrialCharge": ResearchTrialCharge,
+    "ResearchTrialScore": ResearchTrialScore,
     "ResolvedOptimizer": ResolvedOptimizer,
+    "RolloutProgressPayloadAllowance": RolloutProgressPayloadAllowance,
     "RoutingCatalog": RoutingCatalog,
     "RoutingConstraints": RoutingConstraints,
     "RunAllocationActorLaunch": RunAllocationActorLaunch,
+    "RunApprovalDecidedPayload": RunApprovalDecidedPayload,
+    "RunApprovalDecisionRecord": RunApprovalDecisionRecord,
+    "RunApprovalRequestedPayload": RunApprovalRequestedPayload,
     "RunAttemptReview": RunAttemptReview,
     "RunAttemptScore": RunAttemptScore,
     "RunAttemptTreeUnavailable": RunAttemptTreeUnavailable,
@@ -3761,14 +9544,18 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunCompute": RunCompute,
     "RunConfiguration": RunConfiguration,
     "RunGuidance": RunGuidance,
+    "RunIndexUsage": RunIndexUsage,
     "RunInputs": RunInputs,
     "RunLimitChanges": RunLimitChanges,
-    "RunLineage": RunLineage,
     "RunModelUsage": RunModelUsage,
+    "RunNotebookInheritance": RunNotebookInheritance,
     "RunOutput": RunOutput,
+    "RunParentObjectiveLineage": RunParentObjectiveLineage,
     "RunPause": RunPause,
+    "RunPreflightResponse": RunPreflightResponse,
     "RunProgram": RunProgram,
     "RunProviderCompute": RunProviderCompute,
+    "RunQuestionReply": RunQuestionReply,
     "RunResearchNote": RunResearchNote,
     "RunResultFile": RunResultFile,
     "RunRoleUsage": RunRoleUsage,
@@ -3777,12 +9564,18 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunTaskPage": RunTaskPage,
     "RunTimings": RunTimings,
     "RunUsage": RunUsage,
+    "SandboxVolume": SandboxVolume,
+    "SandboxVolumeSnapshot": SandboxVolumeSnapshot,
     "SelectionCandidate": SelectionCandidate,
     "SendRunMessage": SendRunMessage,
     "SetSpendAlertsRequest": SetSpendAlertsRequest,
     "SpendAlerts": SpendAlerts,
     "SubscriptionChangePreview": SubscriptionChangePreview,
+    "TargetVisualPayloadJoinKeyOrigin1": TargetVisualPayloadJoinKeyOrigin1,
+    "TopologyCatalogEntry": TopologyCatalogEntry,
+    "TrialComparisonObjective": TrialComparisonObjective,
     "UpdateApiKeyRequest": UpdateApiKeyRequest,
+    "UpdateHostedArtifactRequest": UpdateHostedArtifactRequest,
     "Upload": Upload,
     "UsageDayBucket": UsageDayBucket,
     "UsageKeyBucket": UsageKeyBucket,
@@ -3792,45 +9585,96 @@ MODELS: dict[str, type[BaseModel]] = {
     "UsageTotals": UsageTotals,
     "Account": Account,
     "ApiKeyPage": ApiKeyPage,
+    "ArtifactoryRevision": ArtifactoryRevision,
     "AutoReloadDisclosure": AutoReloadDisclosure,
+    "Balance": Balance,
     "BillingHistoryEntry": BillingHistoryEntry,
     "BillingStatementPage": BillingStatementPage,
+    "CreateArtifactoryRecordRequest": CreateArtifactoryRecordRequest,
+    "CreateSandboxEnvironmentImageRequest": CreateSandboxEnvironmentImageRequest,
     "FamilyList": FamilyList,
+    "FundingSummary": FundingSummary,
+    "HostedArtifact": HostedArtifact,
+    "IndexAnswer": IndexAnswer,
+    "IndexCapabilitiesRateUsage": IndexCapabilitiesRateUsage,
+    "IndexDeepSearchRequest": IndexDeepSearchRequest,
+    "IndexFastMatched": IndexFastMatched,
+    "IndexFastNoMatch": IndexFastNoMatch,
+    "IndexSearchStatus": IndexSearchStatus,
     "LaunchChoiceSandbox": LaunchChoiceSandbox,
     "LimitList": LimitList,
     "OutputPage": OutputPage,
     "PlanCatalog": PlanCatalog,
+    "ProfileOverrideReadback": ProfileOverrideReadback,
+    "PublicPrivateService": PublicPrivateService,
+    "PublicTrialComparison": PublicTrialComparison,
+    "RegistryCredentialPage": RegistryCredentialPage,
+    "ResearchLogEntryList": ResearchLogEntryList,
+    "ResearchTrialRecord": ResearchTrialRecord,
+    "ReviseArtifactoryRecordRequest": ReviseArtifactoryRecordRequest,
+    "RolloutProgressPayload": RolloutProgressPayload,
     "RoutingReadback": RoutingReadback,
     "RunAllocationActor": RunAllocationActor,
+    "RunApproval": RunApproval,
     "RunAttemptNode": RunAttemptNode,
     "RunLimitStatePayload": RunLimitStatePayload,
     "RunLimitUpdate": RunLimitUpdate,
     "RunLimitsProgress": RunLimitsProgress,
+    "RunLineage": RunLineage,
     "RunMessageState": RunMessageState,
     "RunObjective": RunObjective,
+    "RunObjectiveRecord": RunObjectiveRecord,
     "RunProfile": RunProfile,
+    "RunQuestion": RunQuestion,
     "RunReportRollout": RunReportRollout,
     "RunReportSandbox": RunReportSandbox,
     "RunSandboxes": RunSandboxes,
     "RunSelection": RunSelection,
+    "SandboxEnvironmentImage": SandboxEnvironmentImage,
+    "SandboxVolumePage": SandboxVolumePage,
+    "TargetVisualPayloadJoinKey": TargetVisualPayloadJoinKey,
     "UsageRecordPage": UsageRecordPage,
     "UsageSummaryBySource": UsageSummaryBySource,
+    "ArtifactoryRecord": ArtifactoryRecord,
     "AutoReload": AutoReload,
     "BillingHistoryPage": BillingHistoryPage,
+    "HostedArtifactList": HostedArtifactList,
+    "IndexCapabilities": IndexCapabilities,
+    "IndexDeepAnswered": IndexDeepAnswered,
+    "IndexFastSearchResult": IndexFastSearchResult,
     "LaunchChoices": LaunchChoices,
     "LaunchRequest": LaunchRequest,
+    "NotebookPage": NotebookPage,
+    "ResearchExperimentRecord": ResearchExperimentRecord,
     "RunAllocation": RunAllocation,
+    "RunApprovalDecisionReceipt": RunApprovalDecisionReceipt,
+    "RunApprovalPage": RunApprovalPage,
+    "RunApprovalRequestReceipt": RunApprovalRequestReceipt,
     "RunAttemptTreeAvailable": RunAttemptTreeAvailable,
     "RunMessage": RunMessage,
     "RunMessageEventPayload": RunMessageEventPayload,
+    "RunObjectiveDetail": RunObjectiveDetail,
+    "RunObjectivesList": RunObjectivesList,
     "RunProfileCatalog": RunProfileCatalog,
+    "RunQuestionCancelReceipt": RunQuestionCancelReceipt,
+    "RunQuestionPage": RunQuestionPage,
+    "RunQuestionReplyReceipt": RunQuestionReplyReceipt,
     "RunReward": RunReward,
+    "RunServicesPage": RunServicesPage,
     "RunSnapshot": RunSnapshot,
+    "RunTrialComparisonsPage": RunTrialComparisonsPage,
+    "SandboxEnvironmentImagePage": SandboxEnvironmentImagePage,
+    "TargetVisualPayload": TargetVisualPayload,
     "UsageSummary": UsageSummary,
+    "ArtifactoryRecordList": ArtifactoryRecordList,
+    "BillingOverview": BillingOverview,
+    "IndexSearchResult": IndexSearchResult,
+    "ResearchExperimentList": ResearchExperimentList,
     "RunEvent": RunEvent,
     "RunMessagePage": RunMessagePage,
     "RunPage": RunPage,
     "RunReport": RunReport,
+    "RunReviewSurface": RunReviewSurface,
     "RunWait": RunWait,
     "EventPage": EventPage,
     "RunResult": RunResult,

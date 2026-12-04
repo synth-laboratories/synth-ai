@@ -98,13 +98,15 @@ is a local observation timeout and leaves the run and message unchanged.
 | `upload_size_exceeded` | 422 | `UploadSizeExceededError` | Split or shrink the file to at most 16 MiB. |
 
 `upload_format_unsupported` (an `InvalidRequestError`): the media type is not
-an accepted upload format. Accepted formats are `text/plain`, `text/markdown`
-and `application/json` (`supported_formats` on the error). The SDK raises it
-before any request from `upload_file`, `upload_text`, `prepare_upload` and the
-stdio MCP upload tool (as an `isError` Problem), and maps the server's own 422
-to the same class. The CLI prints it like any refusal and exits 4. Convert the
-file to one of the accepted formats. Any other invalid stdio MCP tool input is
-`tool_arguments_invalid` (422, `InvalidRequestError`).
+an accepted upload format. Media types must match Core's bounded ASCII
+`type/subtype` grammar without whitespace (at most 255 bytes,
+`maximum_media_type_bytes` on the error); binary media types are accepted. The
+SDK raises it before any request from `upload_file`, `upload_text`,
+`prepare_upload` and the stdio MCP upload tool (as an `isError` Problem), and
+maps the server's own 422 to the same class. The CLI prints it like any refusal
+and exits 4. Supply a valid ASCII `type/subtype` media type. Other stdio MCP
+schema refusals return `tool_arguments_invalid` (422, `InvalidRequestError`),
+and client-side argument validation failures return `invalid_arguments` (422).
 
 `upload_size_exceeded` (an `InvalidRequestError`): the file is larger than one
 upload accepts, 16,777,216 bytes (`maximum_size_bytes` on the error). The SDK
@@ -124,6 +126,73 @@ The specialized admission classes also inherit their HTTP-status class.
 | `limit_still_reached` | `LimitStillReachedError` | Raise the reached limit before resuming the run. |
 | `run_expired` | `RunExpiredError` | Collect existing outputs and launch a new run if you still need work. |
 | `spend_entitlement_exceeded` | `SpendEntitlementExceededError` | Check available spend and ask an organization admin to adjust the entitlement if needed. |
+| `run_budget_below_call_bound` | `RunBudgetBelowCallBoundError` | Raise `limits.maximum_charge` to at least `minimum_budget_micros` and relaunch with a new key. |
+| `insufficient_credits` | `InsufficientCreditsError` | Add prepaid credits or wait for weekly allowance reset, then retry with a new key. |
+| `budget_exceeded` | `InsufficientCreditsError` | Add prepaid credits or lower the requested budget, then retry with a new key. |
+| `launch_choice_unaffordable` | `LaunchChoiceUnaffordableError` | Raise `limits.maximum_charge` or select a lower-cost choice from `GET /v1/launch-choices`. |
+| `launch_menu_revision_stale` | `LaunchMenuRevisionStaleError` | Re-read `GET /v1/launch-choices` and resubmit with the fresh `menu_revision`. |
+| `subscription_change_payment_failed` | `SubscriptionChangePaymentFailedError` | Update the organization payment method and retry the subscription change. |
+| `billing_admin_required` | `BillingAdminRequiredError` | Have an organization admin perform this billing action. |
+| `browser_session_required` | `BrowserSessionRequiredError` | Complete this billing action from a signed-in browser session in the Console. |
+| `plan_request_cooldown` | `PlanRequestCooldownError` | Wait until the denial cooldown expires before submitting a new plan request. |
+| `api_version_unsupported` | `ApiVersionUnsupportedError` | Check `GET /.well-known/synth-api` and align `synth-ai` with a supported API version. |
+| `run_replay_settlement_pending` | `RunReplaySettlementPendingError` | None at first: objective reads and the event stream retry it automatically. If raised, read again after `retry_after_ms`. |
+| `run_replay_epoch_unsettled` | `RunReplayEpochUnsettledError` | None: final for the run. Rereading answers the same; `replay_epoch_candidates` names the epochs Orchestra tried. |
+
+`run_replay_settlement_pending` (503, `outcome: not_accepted`, `retryable: true`)
+answers `GET /v1/runs/{run_id}/objectives[/{objective_id}]` while Orchestra settles
+the run's replay history (`upstream_service` `orchestra`, `upstream_code`
+`replay_epoch_settlement_pending`). Nothing was read. Core advises the delay twice:
+`retry_after_ms` in the body and `Retry-After` (whole seconds, rounded up) in the
+header. The SDK uses the body value first, then the header. `swarms.list_objectives`,
+`get_objective` and `get_objective_answer` (async and sync), `synth objectives` and
+the MCP objective tools retry it within the `RetryPolicy` attempts and deadline. A
+delay that would cross the deadline is not slept; the SDK then raises
+`RunReplaySettlementPendingError` (an `UpstreamUnavailableError`) with `code`,
+`retry_after_ms` and `retry_after_seconds`.
+
+The same 503 answers `GET /v1/runs/{run_id}/events` (JSON page and SSE). `events()` and
+`iter_events()` retry it like any retryable safe read. `follow()` and `watch()` reconnect
+with the checkpoint after at least the advised delay, within the `RetryPolicy` attempts;
+when the attempts are spent, or the delay exceeds the deadline, they raise
+`RunReplaySettlementPendingError` rather than a generic stream interruption. The MCP
+event poll and stream errors carry `code`, `retryable` and `retry_after_ms`.
+
+`GET /v1/runs/{run_id}` keeps succeeding while Orchestra settles and says
+`objectives_read: "pending"` with `objectives_retry_after_ms`; `objectives` is then
+empty and is not the run's answer. The SDK projects this as
+`ObjectivesReadStatus.PENDING` with `RunObjectivesRead.retry_after_ms`. The snapshot
+objective reads (servers without the objectives route) re-read the run after that delay
+within the `RetryPolicy` attempts and deadline, then return the PENDING read; a
+one-objective read raises `RunReplaySettlementPendingError`. `synth status` prints
+`objectives: pending (retry after N ms)`; `--json` carries both fields.
+
+`run_replay_epoch_unsettled` (422, `outcome: not_accepted`, `retryable: false`) answers
+`GET /v1/runs/{run_id}/objectives[/{objective_id}]` and `GET /v1/runs/{run_id}/events`
+(JSON page and in-stream `event: error`) when no replay epoch the current code knows
+reproduces the run's stored history (`upstream_service: orchestra`, `upstream_code:
+replay_epoch_unsettled`). It is final. The SDK raises `RunReplayEpochUnsettledError` (an
+`InvalidRequestError`) at once: the operation retry loop, the objective reads,
+`follow()`, `watch()` and `wait()` never retry it. `replay_epoch_candidates` is a tuple
+of the epochs Orchestra tried, empty when it named none. The run read keeps succeeding
+and says `objectives_read: "unsettled"` (`ObjectivesReadStatus.UNSETTLED`, with empty
+`objectives`); a one-objective read over that snapshot raises the same error without
+candidates. `synth status` prints `objectives: unsettled (replay epoch candidates: …)`,
+reading the candidates from one objectives read, and the CLI prints the same line under
+the refusal. MCP event errors carry `replay_epoch_candidates`.
+
+## Human Artifactory codes
+
+| Code | HTTP | Error class | Next action |
+| --- | --- | --- | --- |
+| `artifactory_origin_requires_human_credential` | 403 | `ArtifactoryOriginRequiresHumanCredentialError` | Use a Console session or a personal API key, or write the record with `origin=agent`. |
+| `artifactory_revision_conflict` | 409 | `ArtifactoryRevisionConflictError` | Read the record again and retry with its current `revision` as `expected_revision`. |
+
+`origin=human` (or `author_kind=human`), and any revision of an `origin=human`
+record, needs a Console session or a personal API key. Automation keys, legacy
+keys and MCP OAuth grants get `artifactory_origin_requires_human_credential`.
+The MCP tool `swarms_artifactory_record_create` therefore defaults to
+`origin=agent`.
 
 ## Error guide
 
@@ -170,9 +239,26 @@ One line per code: what it means, then what the caller should do.
 
 - `unauthenticated` (401): the request supplies no credential. Sign in or
   configure an API key for the intended organization.
-- `api_key_invalid` (401): the API key was rejected. Invalid, expired, rotated-out
-  and revoked keys receive the same code. Configure a valid key.
+- `api_key_invalid` (401): Core does not know the key, or the key's user,
+  organization, membership or grant is gone. Core discloses nothing further.
+  Configure a valid key.
+- `api_key_expired` (401) and `api_key_revoked` (401): Core recognised the key
+  but no longer accepts it. The Problem names the key without its secret:
+  `key_last4`, `credential_name` when set, `next_action`, and `expired_at`
+  (UTC, expired only). Mint a new key, or use the revoked or rotated-out key's
+  replacement.
 - `authentication_required` (401): the operation requires valid authentication.
+
+| Code | HTTP | Error class | Next action |
+| --- | --- | --- | --- |
+| `api_key_invalid` | 401 | `ApiKeyInvalidError` | Configure a valid key. |
+| `api_key_expired` | 401 | `ApiKeyExpiredError` | Mint a new key; `expired_at` says when this one expired. |
+| `api_key_revoked` | 401 | `ApiKeyRevokedError` | Use the key's replacement; `key_last4` names the refused key. |
+
+All three subclass `UnauthenticatedError`. `ApiKeyExpiredError` and
+`ApiKeyRevokedError` share `ApiKeyRefusedError`, which exposes `key_last4`,
+`credential_name` and `next_action`.
+
 - `insufficient_scope` (403): the credential does not grant the operation's
   scope. Use a credential with the required grant or ask an organization admin.
 - `launch_requires_sdk_or_mcp` (403): a signed-in browser session cannot launch
@@ -237,6 +323,10 @@ with the same key, which never runs it twice.
 
 ### Local SDK errors
 
+- `artifactory_payload_invalid` (`ArtifactoryPayloadError`): a Human
+  Artifactory payload is not a preference, hypothesis or finding model, or a
+  `--file` does not validate against its `--category` schema. Fix the payload;
+  nothing was sent.
 - `wait_timeout` (`WaitTimeoutError`): the wait expired; the run keeps running.
   Wait again or check `status`.
 - `run_failed` (`RunFailedError`): the run finished `failed` (only with
@@ -296,10 +386,110 @@ deadline; a server delay outside the remaining budget surfaces the refusal.
   Use the version published by the current catalog.
 - `launch_request_too_large`: the serialized launch exceeds the server's limit.
   Shorten the message or upload long material as files referenced by the launch.
-- `index_not_available` (404): Index requests are not served by the Swarms API in
-  this release. Core answers it for `/v1/index` routes and the CLI prints it for
-  `synth index ...` without sending a request. Launch a run with files and a
-  message instead; retrying will not help.
+- `index_not_available` (404, `IndexNotAvailableError`): the deployment has not opened
+  the Index exposure gate, so the seven `/v1/index` routes are not served yet. The
+  SDK, `synth index ...` and the `index_*` MCP tools send the request and surface
+  this server refusal; retrying will not help until Index launches.
+
+### Index search
+
+Every server Index `code` below (`index_*`) is a member of `synth_ai.IndexErrorCode`;
+the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is local.
+`upstream_service`,
+`operation_class` and `rate_window` on the typed errors are the generated StrEnums
+(`ProblemUpstreamService`, `ProblemOperationClass`, `ProblemRateWindow`).
+
+- `index_quota_exceeded` (429, `IndexQuotaExceededError`): an Index rate window is
+  exhausted. `operation_class` (fast, deep, source) and `rate_window` (minute, hour,
+  day, fixed UTC) say which; wait `retry_after_seconds`.
+- `index_idempotency_conflict` (409, `IndexIdempotencyConflictError`): the
+  Idempotency-Key was used with a different request. Use a new key for a new intent.
+- `index_result_not_ready` (409, `IndexResultNotReadyError`): the Deep search is not
+  terminal. Poll after `retry_after_seconds`, or call `index.wait`.
+- `index_result_review_pending` (server 202, `IndexResultReviewPendingError`, a
+  subclass of `IndexResultNotReadyError`): the Deep search completed but its Monitor
+  delivery review has not decided (`review_state` `review_pending`); no result and no
+  charge are decided yet. The SDK never decodes the 202 body as a result: it raises
+  this retryable refusal (`problem.upstream_status` 202) with `retry_after_seconds`
+  from `Retry-After`, and `index.wait` keeps polling.
+- `index_result_withheld` (403, `IndexResultWithheldError`): the Monitor review
+  withheld the Deep result, or the exact-source window of `index.contents` (every
+  read and replay is reviewed). Never delivered, charged $0.
+- `index_result_review_unavailable` (503, `IndexResultReviewUnavailableError`): the
+  Monitor review could not decide; charged $0. Final, not retryable, for a Deep result
+  whose review exhausted its attempts. On `index.contents` it covers one read (no
+  reviewer, broker outage, uncertain verdict): `upstream_service` `openmonitor_broker`
+  when the broker answered; read again when `problem.retryable` is true.
+- `index_result_unavailable` (410, `IndexResultUnavailableError`): the search failed,
+  was cancelled, or its result expired or is unavailable. Read `index.get` for why.
+- `index_search_not_found` (404, `IndexSearchNotFoundError`): no such search for this
+  caller; foreign ids answer the same. `index.get_by_receipt` /
+  `index.get_by_request` also answer it for an unknown, foreign, malformed or
+  source-read receipt or request id.
+- `index_request_id_ambiguous` (409, `IndexRequestIdAmbiguousError`): the
+  X-Request-ID passed to `index.get_by_request` admitted more than one search (the
+  client reused it). Open the search by search id or receipt id instead.
+- `index_scope_missing` (403, `IndexScopeMissingError`): the credential lacks the
+  route's Index scope: `index:read` for capabilities, status and result;
+  `index:search` for Fast, Deep, cancel and contents. Neither implies the other and
+  default-minted keys carry neither; mint with `synth_ai.INDEX_SCOPES` or re-consent.
+- `index_deep_paused` / `index_deep_capacity_exhausted` (503,
+  `IndexDeepPausedError` / `IndexDeepCapacityExhaustedError`, both
+  `IndexDeepCapacityRefusedError`): no new Deep search was admitted, held or charged.
+  Retry after `retry_after_seconds`; `dimension` names the exhausted capacity.
+- `index_deep_org_share_exhausted` (429, `IndexDeepOrgShareExhaustedError`, an
+  `IndexDeepCapacityRefusedError` and a `RateLimitedError`): this organization already
+  runs its share of Deep searches (`dimension` `org_in_flight`). Nothing was admitted,
+  held or charged; retry after one finishes.
+- `index_deep_max_charge_below_minimum` (422, `IndexDeepMaxChargeBelowMinimumError`, an
+  `InvalidRequestError`): the Deep `maximum_charge` is below $0.25 (capabilities
+  `deep_minimum_maximum_charge`; default $0.50, ceiling $5.00). Nothing was admitted,
+  held or charged.
+- `index_deep_deadline_below_minimum` (422, `IndexDeepDeadlineBelowMinimumError`, an
+  `InvalidRequestError`): the Deep `deadline_seconds` is below 150 s (capabilities
+  `request_limits.deep_deadline_seconds.min`; default 180, maximum 600). Nothing was
+  admitted, held or charged.
+- `index_source_not_found` (404, `IndexSourceNotFoundError`): no readable revision in
+  the caller's scope (absent, withdrawn and foreign revisions answer the same).
+- `index_source_superseded` (410, `IndexSourceSupersededError`): the revision was
+  superseded; references to it carry `superseded: true` and its exact contents are no
+  longer readable. The read is not charged.
+- `index_unavailable` (503, `IndexUnavailableError`): retrieval failed. A failed Fast
+  search keeps its `search_id` readable; a retry needs a new Idempotency-Key.
+  Exact-source reads also answer `index_overloaded`, `index_unreachable` and
+  `index_transport_failed` with this class; a result read whose organization scope
+  cannot be resolved answers `index_scope_unavailable` with it.
+- `index_monitor_unavailable` (503, `IndexMonitorUnavailableError`, an
+  `IndexUnavailableError`): the OpenMonitor delivery review could not decide, so
+  nothing was delivered or charged. `upstream_service` is `openmonitor_broker` and
+  `upstream_code` the broker's own code (for example `monitor_not_ready`). Resend
+  with a new Idempotency-Key after `retry_after_seconds` when `retryable` is true.
+- `index_retrieval_unavailable` (503, `IndexRetrievalUnavailableError`, an
+  `IndexUnavailableError`): synth-index could not serve retrieval (for example a
+  replica without its lexical snapshot). Retry after `retry_after_seconds`; not charged.
+- `index_capability_refused` / `index_request_refused` (502,
+  `IndexCapabilityRefusedError` / `IndexRequestRefusedError`, both
+  `IndexUpstreamRefusedError`): synth-index refused Core's own request (401/403 on its
+  capability, or another 4xx). This is a platform fault, not the caller's; nothing is
+  charged. `index_upstream_failed`, `index_response_invalid`, `index_corpus_unidentified`,
+  `index_source_window_invalid` and `index_retrieval_unclassified` also map to
+  `IndexUpstreamRefusedError`.
+- `index_deadline_exceeded` (504, `IndexDeadlineExceededError`): synth-index did not
+  answer within the deadline; the read may have run (outcome unknown). Not charged.
+- Every typed Index refusal exposes `upstream_service` (`synth_index` or `agents`) and
+  `upstream_code` (the upstream's own code, for example `index_lexical_unavailable`)
+  when an upstream caused it, beside `upstream_status`. Both are None when Core decided.
+- A failed search's status and Fast/Deep result carry `failure_upstream_service`,
+  `failure_upstream_status` (0 when the upstream reported the failure in its terminal
+  state) and `failure_upstream_code` beside `failure_code`; all are absent when Core
+  decided the failure itself.
+- `idempotency_key_required` (400): an Index POST arrived without an Idempotency-Key
+  (1-255 bytes). The SDK always sends one; raw HTTP callers must add it.
+- 402 on an Index operation (`IndexBudgetError`): the organization cannot fund it.
+- `index_api_retired` (410, `IndexApiRetiredError`): a retired Index route such as
+  `/api/v1/index`. Use `successor` (`/v1/index`); no alias or translation is served.
+- `index_wait_timeout` (local, `IndexWaitTimeoutError`): `index.wait` ran out of time;
+  the search continues server-side.
 - `route_not_found`: the requested API route is not served. Check the origin and
   current contract; retired products have no replacement route at that URL.
 - `billing_admin_required` (403): the operation requires an organization admin or owner.

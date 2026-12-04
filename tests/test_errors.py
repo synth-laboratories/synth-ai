@@ -8,7 +8,7 @@ from synth_ai import errors
 
 
 @pytest.mark.parametrize(
-    "code,status,kind",
+    ("code", "status", "kind"),
     re.findall(
         r"\| `([^`]+)` \| (\d+) \| `([^`]+)` \|",
         (Path(__file__).parents[1] / "docs/errors.md").read_text(),
@@ -77,3 +77,61 @@ def test_upgrade_required_is_never_retried():
     from synth_ai._retry import stream_refusal_retryable
 
     assert stream_refusal_retryable(errors.Problem.model_validate(UPGRADE_PROBLEM)) is False
+
+
+def key_problem(code, **extra):
+    return {
+        "type": f"https://docs.usesynth.ai/errors/{code}",
+        "title": "unauthenticated",
+        "status": 401,
+        "detail": "The API key was refused.",
+        "instance": "urn:request:test",
+        "code": code,
+        "service": "synth-backend",
+        "stage": "public",
+        "outcome": "not_accepted",
+        **extra,
+    }
+
+
+@pytest.mark.parametrize(
+    ("code", "extra", "kind"),
+    [
+        ("api_key_invalid", {}, errors.ApiKeyInvalidError),
+        (
+            "api_key_expired",
+            {
+                "key_last4": "a1b2",
+                "credential_name": "ci",
+                "expired_at": "2026-11-30T00:00:00Z",
+                "next_action": "mint a new key",
+            },
+            errors.ApiKeyExpiredError,
+        ),
+        (
+            "api_key_revoked",
+            {"key_last4": "c3d4", "next_action": "use the replacement key"},
+            errors.ApiKeyRevokedError,
+        ),
+    ],
+)
+def test_each_api_key_refusal_code_has_its_own_unauthenticated_class(code, extra, kind):
+    response = httpx.Response(
+        401,
+        json=key_problem(code, **extra),
+        request=httpx.Request("GET", "https://example.test/v1/account"),
+    )
+    with pytest.raises(errors.UnauthenticatedError) as caught:
+        errors.raise_for_response(response)
+    error = caught.value
+    assert type(error) is kind and error.code == code and error.status == 401
+    others = {errors.ApiKeyInvalidError, errors.ApiKeyExpiredError, errors.ApiKeyRevokedError}
+    assert not any(isinstance(error, other) for other in others - {kind})
+    if isinstance(error, errors.ApiKeyRefusedError):
+        assert error.key_last4 == extra["key_last4"]
+        assert error.credential_name == extra.get("credential_name")
+        assert error.next_action == extra["next_action"]
+    else:
+        assert error.problem.key_last4 is None
+    if isinstance(error, errors.ApiKeyExpiredError):
+        assert error.expired_at == "2026-11-30T00:00:00Z"

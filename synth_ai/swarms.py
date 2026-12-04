@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
-import builtins
-import hashlib
-import math
-from collections.abc import AsyncGenerator
 from contextlib import aclosing
-from decimal import Decimal
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
+from . import _event_stream, _objectives_io, _requests
 from ._generated.models import (
     EventPage,
     FamilyList,
@@ -19,18 +14,18 @@ from ._generated.models import (
     FilePage,
     LaunchChoices,
     LaunchRequest,
-    ManagerMessageState,
     McpOutputContent,
     MessageKind,
-    Money,
     OptimizerRequest,
     OutputPage,
     OwnerResourceRequest,
-    PostedMessageKind,
     RoleAssignment,
     RoutingCatalog,
     RoutingConstraints,
     RunAllocation,
+    RunApprovalDecisionReceipt,
+    RunApprovalDecisionRequest,
+    RunApprovalPage,
     RunConfiguration,
     RunControlReceipt,
     RunEvent,
@@ -38,57 +33,60 @@ from ._generated.models import (
     RunInputs,
     RunLabels,
     RunLabelsRequest,
-    RunLimitChanges,
     RunLimitsProgress,
     RunLimitUpdate,
     RunMessage,
-    RunMessageEventPayload,
     RunMessagePage,
     RunMilestone,
+    RunObjectiveDetail,
+    RunObjectivesList,
     RunOutput,
     RunPage,
+    RunPreflightResponse,
     RunProfileCatalog,
     RunProgram,
     RunReport,
     RunResult,
+    RunReviewSurface,
     RunSandboxes,
+    RunServicesPage,
     RunSnapshot,
     RunTask,
     RunTaskPage,
+    RunTrialComparisonsPage,
     RunWait,
     SendRunMessage,
     Upload,
 )
-from ._generated.policy import (
-    DEFAULT_RUN_PROFILE,
-    MCP_OUTPUT_CONTENT_MAX_BYTES,
-    PROFILE_REQUIRES_RESEARCH_TASK,
-)
+from ._generated.policy import MCP_OUTPUT_CONTENT_MAX_BYTES
+from ._generated.topologies import DEFAULT_RUN_PROFILE, PROFILE_REQUIRES_RESEARCH_TASK
 from ._inline_content import inline_content
 from ._limits import MESSAGE_REPLY_TIMEOUT_SECONDS_DEFAULT
 from ._observer import RunObserver, validate_wait
 from ._pagination import paginate
 from ._protocol import CompletionMilestone
-from ._requests import DomicileRequirement, launch_request
+from ._requests import DomicileRequirement, role_assignments_from_choices
 from ._stream import StreamCheckpoint
 from ._transport import Transport
 from ._uploads import ArtifactUploads
-from .errors import (
-    ConflictError,
-    DataIntegrityError,
-    MessageReplyTimeoutError,
-    MessageReplyUnavailableError,
-    MessagingUnavailableError,
-    ResponseContractError,
-    ResultUnavailableError,
-    check_upload_format,
-    local_problem,
-)
+from ._validation import verify_sha256
+from .errors import ConflictError, ResponseContractError, SwarmsAPIError
+from .interactions import AsyncRunInteractions
+from .objectives import ObjectiveAnswerExport, ObjectiveDetail, RunObjectivesRead
+
+if TYPE_CHECKING:
+    import builtins
+    from collections.abc import AsyncGenerator
+    from decimal import Decimal
+
+__all__ = ["AsyncSwarms", "role_assignments_from_choices"]
 
 
 class AsyncSwarms:
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
+        self._uploads = ArtifactUploads(transport)
+        self.interactions = AsyncRunInteractions(transport)
         self._profile_requirements = dict(PROFILE_REQUIRES_RESEARCH_TASK)
         self._default_profile = DEFAULT_RUN_PROFILE
 
@@ -100,83 +98,42 @@ class AsyncSwarms:
         kind: MessageKind = MessageKind.GUIDANCE,
         idempotency_key: str,
     ) -> RunMessage:
-        """Send to the admitted customer thread; see docs/protocols.md.
-
-        Acceptance never implies delivery. Retain the key after an uncertain
-        outcome and reconcile the message before sending another mutation.
-        """
+        """Send to the admitted thread; retain idempotency_key across uncertain retries."""
+        p, b = {"run_id": run_id}, SendRunMessage(kind=kind, text=text)
         return await self._transport.request(
-            "sendRunMessage",
-            RunMessage,
-            path={"run_id": run_id},
-            body=SendRunMessage(kind=kind, text=text),
-            idempotency_key=idempotency_key,
+            "sendRunMessage", RunMessage, path=p, body=b, idempotency_key=idempotency_key
         )
 
     async def messages(
         self, run_id: str, *, cursor: str | None = None, limit: int = 20
     ) -> RunMessagePage:
         """Read customer-visible history, preserving typed unavailability."""
-        return await self._transport.request(
-            "listRunMessages",
-            RunMessagePage,
-            path={"run_id": run_id},
-            query={"cursor": cursor, "limit": limit},
-        )
+        p, q = {"run_id": run_id}, {"cursor": cursor, "limit": limit}
+        return await self._transport.request("listRunMessages", RunMessagePage, path=p, query=q)
 
     async def iter_messages(
         self, run_id: str, *, cursor: str | None = None, limit: int = 100
     ) -> AsyncGenerator[RunMessage, None]:
         """Traverse message pages without prefetch; see docs/protocols.md."""
-
-        async def fetch(position: str | None) -> RunMessagePage:
-            page = await self.messages(run_id, cursor=position, limit=limit)
-            if page.availability.kind == "unavailable":
-                raise MessagingUnavailableError(
-                    local_problem("messaging_unavailable", "listRunMessages", status=503)
-                )
-            return page
-
-        async for item in paginate(fetch, cursor=cursor):
+        async for item in _event_stream.iter_available_messages(
+            lambda pos: self.messages(run_id, cursor=pos, limit=limit), cursor=cursor
+        ):
             yield item
 
     async def message(self, run_id: str, message_id: str) -> RunMessage:
         """Read one message; a retained body is typed BodyUnavailable."""
-        return await self._transport.request(
-            "getRunMessage",
-            RunMessage,
-            path={"run_id": run_id, "message_id": message_id},
-        )
+        path = {"run_id": run_id, "message_id": message_id}
+        return await self._transport.request("getRunMessage", RunMessage, path=path)
 
     async def follow_messages(self, run_id: str) -> AsyncGenerator[RunMessage, None]:
-        """Read history, then message changes from one feed; see docs/protocols.md.
-
-        Open the feed before reading history so a post during the initial read
-        remains observable. Events contain metadata; bodies stay on message reads.
-        """
-        checkpoint = StreamCheckpoint(run_id=run_id)
-        async with self._transport.subscribe_events(run_id, checkpoint) as events:
-            async for item in self.iter_messages(run_id):
-                yield item
-            async for event in events:
-                if isinstance(event, RunMilestone):
-                    if event.final:
-                        return
-                    continue
-                if event.kind not in {
-                    "run.message.accepted",
-                    "run.message.delivered",
-                    "run.message.disposed",
-                    "run.message.expired",
-                    "run.message.posted",
-                }:
-                    continue
-                if event.payload is None:
-                    raise ResponseContractError(
-                        local_problem("run_message_event_invalid", "listRunEvents", status=502)
-                    )
-                payload = cast(RunMessageEventPayload, event.payload)
-                yield await self.message(run_id, payload.message_id)
+        """Read history, then live message updates from one feed; see docs/protocols.md."""
+        async for item in _event_stream.follow_run_messages(
+            self._transport,
+            run_id,
+            lambda: self.iter_messages(run_id),
+            lambda mid: self.message(run_id, mid),
+        ):
+            yield item
 
     async def wait_for_reply(
         self,
@@ -185,28 +142,10 @@ class AsyncSwarms:
         *,
         timeout: float = MESSAGE_REPLY_TIMEOUT_SECONDS_DEFAULT,
     ) -> RunMessage:
-        """Wait for a correlated posted reply; never cancel or mutate the message.
-
-        Returns the manager or actor post whose reply_to_message_id names the
-        original message. A retained body remains BodyUnavailable(retention).
-        See docs/protocols.md.
-        """
-        if not math.isfinite(timeout) or timeout <= 0:
-            raise ValueError("timeout must be finite and positive")
-        try:
-            async with asyncio.timeout(timeout):
-                async with aclosing(self.follow_messages(run_id)) as messages:
-                    async for message in messages:
-                        if (
-                            message.reply_to_message_id == message_id
-                            and message.kind == PostedMessageKind.REPLY
-                            and message.state.kind == ManagerMessageState.POSTED
-                            and message.author != "customer"
-                        ):
-                            return message
-        except TimeoutError:
-            raise MessageReplyTimeoutError(run_id=run_id, message_id=message_id) from None
-        raise MessageReplyUnavailableError(run_id=run_id, message_id=message_id)
+        """Wait for a correlated posted reply without mutating the message."""
+        return await _event_stream.wait_for_correlated_reply(
+            self.follow_messages(run_id), run_id, message_id, timeout
+        )
 
     def prepare_launch(
         self,
@@ -231,7 +170,7 @@ class AsyncSwarms:
         continue_from: str | None = None,
     ) -> LaunchRequest:
         """Validate a launch before uploads; see docs/protocols.md."""
-        return launch_request(
+        return _requests.launch_request(
             message,
             budget=budget,
             domicile_requirement=domicile_requirement,
@@ -277,11 +216,7 @@ class AsyncSwarms:
         continue_from: str | None = None,
         idempotency_key: str | None = None,
     ) -> RunSnapshot:
-        """Launch a run with a maximum charge in USD and return its acknowledgement.
-
-        The budget must be a decimal string or Decimal. Retain an explicit
-        idempotency_key for uncertain retries. An acknowledgement does not prove
-        execution, accounting or cleanup has finished; use wait and report."""
+        """Launch a run with a maximum USD charge; use wait/report to confirm completion."""
         request = self.prepare_launch(
             message,
             budget=budget,
@@ -307,12 +242,14 @@ class AsyncSwarms:
     async def launch_request(
         self, request: LaunchRequest, *, idempotency_key: str | None = None
     ) -> RunSnapshot:
-        """Submit a typed launch request and return its initial run snapshot.
-
-        Reuse the same idempotency key and request after an uncertain response."""
+        """Submit a typed launch request and return its initial run snapshot."""
         return await self._transport.request(
             "createRun", RunSnapshot, body=request, idempotency_key=idempotency_key
         )
+
+    async def preflight_request(self, request: LaunchRequest) -> RunPreflightResponse:
+        """Dry-run launch admission preflight at zero cost without creating a run."""
+        return await self._transport.request("preflightRun", RunPreflightResponse, body=request)
 
     async def run(
         self,
@@ -341,11 +278,7 @@ class AsyncSwarms:
         continue_from: str | None = None,
         idempotency_key: str | None = None,
     ) -> RunSnapshot:
-        """Launch a run, then wait for the selected completion milestone.
-
-        Budget is a maximum charge in USD; timeout and poll_interval are seconds.
-        A local wait timeout does not cancel the server run. Set raise_on_failure
-        to raise on a failed finished run."""
+        """Launch a run, then wait for the selected completion milestone."""
         validate_wait(timeout, poll_interval, until)
         created = await self.launch(
             message,
@@ -383,32 +316,20 @@ class AsyncSwarms:
         media_type: str | None = None,
         idempotency_key: str | None = None,
     ) -> File:
-        """Upload a local file and return its verified file record.
-
-        Use an explicit idempotency key to retain identity across uncertain retries."""
-        return await ArtifactUploads(self._transport).upload_file(
+        """Upload a local file and return its verified file record."""
+        return await self._uploads.upload_file(
             filename, media_type=media_type, idempotency_key=idempotency_key
         )
 
     async def upload_directory(
         self, directory: str | int, *, idempotency_key: str
     ) -> builtins.list[File]:
-        """Upload a bounded POSIX directory snapshot, preserving relative file names.
-
-        An integer is a borrowed directory descriptor; each snapshot opens its own cursor.
-        Includes dotfiles; refuses links and special files before any API request.
-        Reuse the key with unchanged files to recover a partial upload. Failure
-        retains committed file records in DirectoryUploadError.completed_files.
-        """
-        return await ArtifactUploads(self._transport).upload_directory(
-            directory, idempotency_key=idempotency_key
-        )
+        """Upload a bounded POSIX directory snapshot; partial failures retain completed_files."""
+        return await self._uploads.upload_directory(directory, idempotency_key=idempotency_key)
 
     async def resume_upload(self, upload_id: str, filename: str, *, idempotency_key: str) -> File:
         """Resume an existing upload using the same local file and idempotency key."""
-        return await ArtifactUploads(self._transport).resume(
-            upload_id, filename, idempotency_key=idempotency_key
-        )
+        return await self._uploads.resume(upload_id, filename, idempotency_key=idempotency_key)
 
     async def upload_text(
         self,
@@ -419,12 +340,11 @@ class AsyncSwarms:
         idempotency_key: str | None = None,
     ) -> File:
         """Upload UTF-8 content inline (up to 32 KiB)."""
-        return await self._transport.request(
-            "uploadFile",
-            File,
-            body={"name": name, "media_type": check_upload_format(media_type), "content": content},
-            idempotency_key=idempotency_key,
+        b, k = (
+            _requests.upload_text_body(name=name, media_type=media_type, content=content),
+            idempotency_key,
         )
+        return await self._transport.request("uploadFile", File, body=b, idempotency_key=k)
 
     async def prepare_upload(
         self,
@@ -436,37 +356,27 @@ class AsyncSwarms:
         idempotency_key: str | None = None,
     ) -> Upload:
         """Prepare an immutable file upload."""
-        return await self._transport.request(
-            "createUpload",
-            Upload,
-            body={
-                "name": name,
-                "media_type": check_upload_format(media_type),
-                "size_bytes": size_bytes,
-                "digest_sha256": digest_sha256,
-            },
-            idempotency_key=idempotency_key,
+        b = _requests.prepare_upload_body(
+            name=name, media_type=media_type, size_bytes=size_bytes, digest_sha256=digest_sha256
         )
+        k = idempotency_key
+        return await self._transport.request("createUpload", Upload, body=b, idempotency_key=k)
 
     async def finalize_upload(
         self, upload_id: str, *, idempotency_key: str | None = None
     ) -> Upload:
         """Scan and finalize an upload."""
-        return await self._transport.request(
-            "finalizeUpload", Upload, path={"upload_id": upload_id}, idempotency_key=idempotency_key
-        )
+        p, k = {"upload_id": upload_id}, idempotency_key
+        return await self._transport.request("finalizeUpload", Upload, path=p, idempotency_key=k)
 
     async def upload(self, upload_id: str) -> Upload:
-        """Returns the retained upload. A caller with swarms:write also receives a renewed size/digest-bound PUT grant while it is pending. Read-only callers receive no write grant."""
+        """Read a pending upload record and renewed size/digest-bound PUT grant (write scope)."""
         return await self._transport.request("getUpload", Upload, path={"upload_id": upload_id})
 
     async def files(self, *, cursor: str | None = None, limit: int = 20) -> FilePage:
         """List the organization's finalized files."""
-        return await self._transport.request(
-            "listFiles",
-            FilePage,
-            query={"cursor": cursor, "limit": limit},
-        )
+        q = {"cursor": cursor, "limit": limit}
+        return await self._transport.request("listFiles", FilePage, query=q)
 
     async def file(self, file_id: str) -> File:
         """Read a finalized file manifest."""
@@ -476,12 +386,9 @@ class AsyncSwarms:
         self, run_id: str, labels: dict[str, str], *, expected_revision: int
     ) -> RunLabels:
         """Replace run labels with a revision check."""
-        return await self._transport.request(
-            "updateRunLabels",
-            RunLabels,
-            path={"run_id": run_id},
-            body=RunLabelsRequest(labels=labels, expected_revision=expected_revision),
-        )
+        p = {"run_id": run_id}
+        b = RunLabelsRequest(labels=labels, expected_revision=expected_revision)
+        return await self._transport.request("updateRunLabels", RunLabels, path=p, body=b)
 
     async def get(self, run_id: str) -> RunSnapshot:
         """One run snapshot."""
@@ -489,12 +396,8 @@ class AsyncSwarms:
 
     async def wait_update(self, run_id: str, *, timeout_seconds: int = 30) -> RunWait:
         """Read one bounded server wait update; see docs/protocols.md."""
-        return await self._transport.request(
-            "waitRun",
-            RunWait,
-            path={"run_id": run_id},
-            query={"timeout_seconds": timeout_seconds},
-        )
+        p, q = {"run_id": run_id}, {"timeout_seconds": timeout_seconds}
+        return await self._transport.request("waitRun", RunWait, path=p, query=q)
 
     async def wait(
         self,
@@ -505,12 +408,7 @@ class AsyncSwarms:
         until: CompletionMilestone = CompletionMilestone.FINISHED,
         raise_on_failure: bool = False,
     ) -> RunSnapshot:
-        """Wait for an authoritative snapshot satisfying the chosen milestone.
-
-        Timeout and poll_interval are seconds. FINISHED requires execution closed,
-        accounting final and cleanup complete; it does not imply success. Paused
-        runs and local timeouts raise typed errors without cancelling the run.
-        Set raise_on_failure to raise on a failed finished run."""
+        """Wait for an authoritative snapshot satisfying `until`; timeouts never cancel the run."""
         return await RunObserver(self._transport).wait(
             run_id,
             timeout=timeout,
@@ -527,28 +425,22 @@ class AsyncSwarms:
         state: str | None = None,
         created_after: str | None = None,
     ) -> RunPage:
-        """Each run's state is its last recorded state. Read a single run for live pause state. A project_id query parameter is refused with 422 project_id_removed."""
-        return await self._transport.request(
-            "listRuns",
-            RunPage,
-            query={
-                "limit": limit,
-                "cursor": cursor,
-                "state": state,
-                "created_after": created_after,
-            },
-        )
+        """List runs (last recorded state; read a single run for live pause state)."""
+        query = {"limit": limit, "cursor": cursor, "state": state, "created_after": created_after}
+        return await self._transport.request("listRuns", RunPage, query=query)
 
     async def pause(self, run_id: str, *, idempotency_key: str | None = None) -> RunControlReceipt:
-        """The body must be empty. Acceptance acknowledges the durable command; read the run to observe its current state. When the program refuses the control, the 409 Problem's code is limit_still_reached (the limit that paused the run is still reached; raise it first) or run_expired, otherwise program_control_refused; upstream_status and cause carry the program's status and refusal code."""
+        """Request pause with an empty body; poll get() to observe the resulting state."""
+        p, k = {"run_id": run_id}, idempotency_key
         return await self._transport.request(
-            "pauseRun", RunControlReceipt, path={"run_id": run_id}, idempotency_key=idempotency_key
+            "pauseRun", RunControlReceipt, path=p, idempotency_key=k
         )
 
     async def resume(self, run_id: str, *, idempotency_key: str | None = None) -> RunControlReceipt:
-        """The body must be empty. Acceptance acknowledges the durable command; read the run to observe its current state. When the program refuses the control, the 409 Problem's code is limit_still_reached (the limit that paused the run is still reached; raise it first) or run_expired, otherwise program_control_refused; upstream_status and cause carry the program's status and refusal code."""
+        """Request resume with an empty body; poll get() to observe the resulting state."""
+        p, k = {"run_id": run_id}, idempotency_key
         return await self._transport.request(
-            "resumeRun", RunControlReceipt, path={"run_id": run_id}, idempotency_key=idempotency_key
+            "resumeRun", RunControlReceipt, path=p, idempotency_key=k
         )
 
     async def program(self, run_id: str) -> RunProgram:
@@ -557,9 +449,8 @@ class AsyncSwarms:
 
     async def limits(self, run_id: str) -> RunLimitsProgress:
         """Read authoritative run limits and usage."""
-        return await self._transport.request(
-            "getRunLimits", RunLimitsProgress, path={"run_id": run_id}
-        )
+        p = {"run_id": run_id}
+        return await self._transport.request("getRunLimits", RunLimitsProgress, path=p)
 
     async def update_limits(
         self,
@@ -574,119 +465,119 @@ class AsyncSwarms:
         reason: str | None = None,
         idempotency_key: str | None = None,
     ) -> RunLimitsProgress:
-        """Change run limits against an expected revision.
-
-        Budget is a positive USD decimal string or Decimal; time limits are
-        seconds and maximum_tokens counts tokens. At least one limit is required.
-        The optional resume flag requests resume with the limit change."""
-        if budget is not None and (
-            not isinstance(budget, (str, Decimal))
-            or not Decimal(budget).is_finite()
-            or Decimal(budget) <= 0
-        ):
-            raise ValueError("budget must be a positive decimal string or Decimal")
-        changes = RunLimitChanges(
-            maximum_charge=Money(amount=format(Decimal(budget), "f"), currency="USD")
-            if budget is not None
-            else None,
-            maximum_tokens=maximum_tokens,
+        """Change run limits against an expected revision (at least one limit required)."""
+        b = _requests.limit_update_request(
+            expected_revision=expected_revision,
+            budget=budget,
             wall_time_seconds=wall_time_seconds,
+            maximum_tokens=maximum_tokens,
             pause_retention_seconds=pause_retention_seconds,
-        )
-        if not changes.model_dump(exclude_none=True):
-            raise ValueError("at least one limit is required")
-        request = RunLimitUpdate(
-            expected_revision=expected_revision, limits=changes, resume=resume, reason=reason
-        )
+            resume=resume,
+            reason=reason,
+        ).model_dump(exclude_none=True)
+        p, k = {"run_id": run_id}, idempotency_key
         return await self._transport.request(
-            "updateRunLimits",
-            RunLimitsProgress,
-            path={"run_id": run_id},
-            body=request.model_dump(exclude_none=True),
-            idempotency_key=idempotency_key,
+            "updateRunLimits", RunLimitsProgress, path=p, body=b, idempotency_key=k
         )
 
     async def update_limits_request(
         self, run_id: str, request: RunLimitUpdate, *, idempotency_key: str | None = None
     ) -> RunLimitsProgress:
         """Apply an exact typed limit request; see docs/protocols.md."""
+        p, k = {"run_id": run_id}, idempotency_key
         return await self._transport.request(
-            "updateRunLimits",
-            RunLimitsProgress,
-            path={"run_id": run_id},
-            body=request,
-            idempotency_key=idempotency_key,
+            "updateRunLimits", RunLimitsProgress, path=p, body=request, idempotency_key=k
         )
 
     async def configuration(self, run_id: str) -> RunConfiguration:
         """Read the frozen run configuration."""
-        return await self._transport.request(
-            "getRunConfiguration", RunConfiguration, path={"run_id": run_id}
-        )
+        p = {"run_id": run_id}
+        return await self._transport.request("getRunConfiguration", RunConfiguration, path=p)
 
-    async def sandboxes(self, run_id: str) -> RunSandboxes:
-        """Read actor role/provider, lifecycle, image, resource limits and sandbox times.
+    async def sandboxes(self, run_id: str, *, resource_after: str | None = None) -> RunSandboxes:
+        """Read actor sandbox lifecycles, resource limits, and teardown state."""
+        p, q = {"run_id": run_id}, {"resource_after": resource_after}
+        return await self._transport.request("getRunSandboxes", RunSandboxes, path=p, query=q)
 
-        Teardown is complete only after execution closes and all sandboxes are verified
-        gone. Unobserved means a record could not be established, never absent.
-        See docs/protocols.md."""
+    async def services(
+        self, run_id: str, *, resource_after: str | None = None, limit: int = 20
+    ) -> RunServicesPage:
+        """Read private sandbox services and bounded invocation custody for a run."""
+        p, q = {"run_id": run_id}, {"resource_after": resource_after, "limit": limit}
+        return await self._transport.request("listRunServices", RunServicesPage, path=p, query=q)
+
+    async def trial_comparisons(
+        self, run_id: str, *, resource_after: str | None = None, limit: int = 20
+    ) -> RunTrialComparisonsPage:
+        """Read paired trial comparison outcomes, costs, and evidence digests for a run."""
+        p, q = {"run_id": run_id}, {"resource_after": resource_after, "limit": limit}
         return await self._transport.request(
-            "getRunSandboxes", RunSandboxes, path={"run_id": run_id}
+            "listRunTrialComparisons", RunTrialComparisonsPage, path=p, query=q
         )
 
     async def report(self, run_id: str) -> RunReport:
-        """Read settled charge/token breakdowns by provider/model, actor and sandbox.
-
-        Includes rollouts and timings. Parts sum to the settled total; pending means
-        empty breakdowns. Missing retained attribution is not_recorded. Metered
-        rollout compute is settlement.rollout within maximum_charge; not_metered
-        means uncharged, not zero cost. See docs/protocols.md."""
+        """Read settled charge/token breakdowns by model, actor, and sandbox."""
         return await self._transport.request("getRunReport", RunReport, path={"run_id": run_id})
 
     async def allocation(self, run_id: str) -> RunAllocation:
         """Per-actor choices, placements (replacements included), usage and charge."""
-        return await self._transport.request(
-            "getRunAllocation", RunAllocation, path={"run_id": run_id}
-        )
+        p = {"run_id": run_id}
+        return await self._transport.request("getRunAllocation", RunAllocation, path=p)
 
     async def tasks(
         self, run_id: str, *, cursor: str | None = None, limit: int = 20
     ) -> RunTaskPage:
-        """Each page reads current tasks and states. A cursor stays valid while the run advances, but pages are not a snapshot, so a task added during paging can be missing until a fresh listing."""
+        """Read one cursor page of current run tasks and states."""
+        p, q = {"run_id": run_id}, {"cursor": cursor, "limit": limit}
+        return await self._transport.request("listRunTasks", RunTaskPage, path=p, query=q)
+
+    async def approvals(
+        self,
+        run_id: str,
+        *,
+        status: str | None = None,
+        cursor: str | None = None,
+        limit: int = 20,
+    ) -> RunApprovalPage:
+        """Read one cursor page of native approval waits and decisions for a run."""
+        p, q = {"run_id": run_id}, {"status": status, "cursor": cursor, "limit": limit}
+        return await self._transport.request("listRunApprovals", RunApprovalPage, path=p, query=q)
+
+    async def decide_approval(
+        self,
+        run_id: str,
+        approval_id: str,
+        decision: RunApprovalDecisionRequest,
+        *,
+        idempotency_key: str | None = None,
+    ) -> RunApprovalDecisionReceipt:
+        """Record an idempotent decision on a pending run approval."""
+        p, k = {"run_id": run_id, "approval_id": approval_id}, idempotency_key
         return await self._transport.request(
-            "listRunTasks",
-            RunTaskPage,
-            path={"run_id": run_id},
-            query={"cursor": cursor, "limit": limit},
+            "decideRunApproval",
+            RunApprovalDecisionReceipt,
+            path=p,
+            body=decision,
+            idempotency_key=k,
         )
 
     async def cancel(self, run_id: str, *, idempotency_key: str | None = None) -> RunSnapshot:
-        """The body must be empty (`422 control_body_must_be_empty`)."""
-        return await self._transport.request(
-            "cancelRun", RunSnapshot, path={"run_id": run_id}, idempotency_key=idempotency_key
-        )
+        """Cancel a run with an empty body (`422 control_body_must_be_empty`)."""
+        p, k = {"run_id": run_id}, idempotency_key
+        return await self._transport.request("cancelRun", RunSnapshot, path=p, idempotency_key=k)
 
     async def events(self, run_id: str, *, cursor: str | None = None, limit: int = 20) -> EventPage:
-        """Read one JSON page of retained native events.
-
-        next_cursor paginates; resume_cursor permits later reads. Use follow() for
-        SSE; see docs/protocols.md for stream recovery and milestone semantics."""
-        return await self._transport.request(
-            "listRunEvents",
-            EventPage,
-            path={"run_id": run_id},
-            query={"cursor": cursor, "limit": limit},
-        )
+        """Read one JSON page of retained native events; use follow() for SSE."""
+        p, q = {"run_id": run_id}, {"cursor": cursor, "limit": limit}
+        return await self._transport.request("listRunEvents", EventPage, path=p, query=q)
 
     async def iter_events(
         self, run_id: str, *, cursor: str | None = None, limit: int = 100
     ) -> AsyncGenerator[RunEvent, None]:
         """Yield retained run events across cursor pages; this is not a live subscription."""
-
-        async def fetch(next_cursor: str | None) -> EventPage:
-            return await self.events(run_id, cursor=next_cursor, limit=limit)
-
-        async for item in paginate(fetch, cursor=cursor):
+        async for item in paginate(
+            lambda c: self.events(run_id, cursor=c, limit=limit), cursor=cursor
+        ):
             yield item
 
     async def follow(
@@ -697,68 +588,68 @@ class AsyncSwarms:
         checkpoint: StreamCheckpoint | None = None,
         timeout: float | None = None,
     ) -> AsyncGenerator[RunEvent, None]:
-        """Stream run events, resuming from an event ID or mutable checkpoint.
-
-        Timeout is seconds. Events do not establish run finality; use wait or get
-        for authoritative lifecycle state."""
-        async with aclosing(
-            self._transport.stream_events(
-                run_id, last_event_id=last_event_id, checkpoint=checkpoint, timeout=timeout
-            )
-        ) as events:
+        """Stream run events, resuming from an event ID or checkpoint; see docs/protocols.md."""
+        stream = self._transport.stream_events(
+            run_id, last_event_id=last_event_id, checkpoint=checkpoint, timeout=timeout
+        )
+        async with aclosing(stream) as events:
             async for event in events:
                 yield event
+
+    async def watch(
+        self,
+        run_id: str,
+        *,
+        last_event_id: str | None = None,
+        checkpoint: StreamCheckpoint | None = None,
+        timeout: float | None = None,
+    ) -> AsyncGenerator[RunEvent | RunMilestone, None]:
+        """Stream run events and lifecycle closure milestones, resuming from a cursor or checkpoint."""
+        stream = self._transport.stream_watch(
+            run_id, last_event_id=last_event_id, checkpoint=checkpoint, timeout=timeout
+        )
+        async with aclosing(stream) as items:
+            async for item in items:
+                yield item
 
     async def outputs(
         self, run_id: str, *, cursor: str | None = None, limit: int = 20
     ) -> OutputPage:
-        """Published outputs for a native run, paginated by cursor. A run whose `selection` has a stored incumbent snapshot also lists it as `selected-snapshot.tar.gz`, one gzipped tar holding the original archive bytes, with `reference.digest_sha256` equal to `selection.incumbent.artifact_digest`."""
-        return await self._transport.request(
-            "listRunOutputs",
-            OutputPage,
-            path={"run_id": run_id},
-            query={"cursor": cursor, "limit": limit},
-        )
+        """List published run outputs paginated by cursor."""
+        p, q = {"run_id": run_id}, {"cursor": cursor, "limit": limit}
+        return await self._transport.request("listRunOutputs", OutputPage, path=p, query=q)
 
     async def output(self, run_id: str, output_id: str) -> RunOutput:
         """One output record."""
-        return await self._transport.request(
-            "getRunOutput", RunOutput, path={"run_id": run_id, "output_id": output_id}
-        )
+        p = {"run_id": run_id, "output_id": output_id}
+        return await self._transport.request("getRunOutput", RunOutput, path=p)
 
     async def output_content(
         self, run_id: str, output_id: str, *, revision_id: str, digest_sha256: str
     ) -> bytes:
-        """Read the pinned output revision and verify its SHA-256 digest.
-
-        Raises DataIntegrityError if the received bytes differ from the reference."""
-        content = cast(
-            bytes,
-            await self._transport.invoke(
-                "getRunOutputContent",
-                path={"run_id": run_id, "output_id": output_id},
-                query={"revision_id": revision_id, "digest_sha256": digest_sha256},
-            ),
+        """Read the pinned output revision and verify its SHA-256 digest (or DataIntegrityError)."""
+        p, q = (
+            {"run_id": run_id, "output_id": output_id},
+            {"revision_id": revision_id, "digest_sha256": digest_sha256},
         )
-        if hashlib.sha256(content).hexdigest() != digest_sha256:
-            raise DataIntegrityError("output digest does not match the pinned reference")
+        content = cast(
+            "bytes", await self._transport.invoke("getRunOutputContent", path=p, query=q)
+        )
+        verify_sha256(content, digest_sha256, label="output")
         return content
 
     async def output_inline(
         self, run_id: str, output_id: str, *, revision_id: str, digest_sha256: str
     ) -> McpOutputContent:
-        """Read a pinned output revision as the contract's McpOutputContent.
-
-        Text when the media type is textual and the bytes are valid UTF-8, otherwise
-        base64. Over MCP_OUTPUT_CONTENT_MAX_BYTES raises OutputContentTooLargeError
-        (output_content_too_large_for_mcp); use download_output for larger outputs."""
-        content, media_type = await self._transport.download(
-            "getRunOutputContent",
-            path={"run_id": run_id, "output_id": output_id},
-            query={"revision_id": revision_id, "digest_sha256": digest_sha256},
-            max_bytes=MCP_OUTPUT_CONTENT_MAX_BYTES,
+        """Read a pinned output revision inline (raises OutputContentTooLargeError if oversized)."""
+        p, q = (
+            {"run_id": run_id, "output_id": output_id},
+            {"revision_id": revision_id, "digest_sha256": digest_sha256},
         )
-        return inline_content(content, media_type)
+        raw, mt = await self._transport.download(
+            "getRunOutputContent", path=p, query=q, max_bytes=MCP_OUTPUT_CONTENT_MAX_BYTES
+        )
+        return inline_content(raw, mt)
 
     async def download_output(
         self,
@@ -771,38 +662,31 @@ class AsyncSwarms:
         max_bytes: int = 64 << 20,
         expected_bytes: int | None = None,
     ) -> Path:
-        """Download a pinned output revision to a local path with integrity checks.
-
-        The default size limit is 64 MiB. max_bytes and expected_bytes are bytes.
-        Returns the destination path after the transfer succeeds."""
-        destination = Path(filename)
+        """Download a pinned output revision to a local path with integrity and bound checks."""
+        dest = Path(filename)
         await self._transport.download_output(
             run_id,
             output_id,
-            destination,
+            dest,
             revision_id=revision_id,
             digest_sha256=digest_sha256,
             max_bytes=max_bytes,
             expected_bytes=expected_bytes,
         )
-        return destination
+        return dest
 
     async def result(self, run: RunSnapshot | str) -> RunResult:
-        """Read Core's answer, source output, objective answer and charge without waiting.
-
-        Core chooses the latest available text output, then the latest objective-answer
-        JSON. Absent answer fields remain None. An unfinished run raises
-        ResultUnavailableError with a fresh snapshot. See docs/protocols.md."""
-        run_id = run if isinstance(run, str) else run.run_id
+        """Read Core's answer and charge without waiting (raises ResultUnavailableError if open)."""
+        rid = run if isinstance(run, str) else run.run_id
         try:
-            return await self._transport.request("getRunResult", RunResult, path={"run_id": run_id})
+            return await self._transport.request("getRunResult", RunResult, path={"run_id": rid})
         except ConflictError as refusal:
-            if refusal.code != "result_unavailable":
-                raise
-            snapshot = await self.get(run_id)
-            raise ResultUnavailableError(
-                "Run " + run_id + " has not finished; wait() for it first", snapshot=snapshot
-            ) from refusal
+            await _event_stream.reraise_result_unavailable(rid, refusal, self.get)
+
+    async def review(self, run_id: str) -> RunReviewSurface:
+        """Read the consolidated run review surface (pacing, experiments, log, artifacts)."""
+        p = {"run_id": run_id}
+        return await self._transport.request("getRunReview", RunReviewSurface, path=p)
 
     async def families(self) -> FamilyList:
         """The launchable program families (GA set, swarms.general@1)."""
@@ -824,33 +708,55 @@ class AsyncSwarms:
         wall_time_seconds: int | None = None,
         budget: str | Decimal | None = None,
     ) -> LaunchChoices:
-        """The per-role menu a launch with these fields admits, and its revision.
-
-        Pass the returned menu_revision as launch_menu_revision with role_assignments.
-        With a budget, choices it cannot afford are listed as exclusions.
-        """
-        return await self._transport.request(
-            "getLaunchChoices",
-            LaunchChoices,
-            query={
-                "profile": profile,
-                "domicile_requirement": domicile_requirement,
-                "parallel_workers": parallel_workers,
-                "wall_time_seconds": wall_time_seconds,
-                "maximum_charge": format(Decimal(budget), "f") if budget is not None else None,
-            },
+        """Return the per-role menu (and revision) admitted for these launch constraints."""
+        q = _requests.launch_choices_query(
+            profile=profile,
+            domicile_requirement=domicile_requirement,
+            parallel_workers=parallel_workers,
+            wall_time_seconds=wall_time_seconds,
+            budget=budget,
         )
+        return await self._transport.request("getLaunchChoices", LaunchChoices, query=q)
 
     async def profiles(self, *, research_task: str | None = None) -> RunProfileCatalog:
         """Published run profiles and caller-specific availability."""
-        catalog = await self._transport.request(
-            "listProfiles", RunProfileCatalog, query={"research_task": research_task}
-        )
+        q = {"research_task": research_task}
+        catalog = await self._transport.request("listProfiles", RunProfileCatalog, query=q)
         self._default_profile = catalog.default_profile
         self._profile_requirements.update(
-            {item.id: item.requires_research_task for item in catalog.profiles}
+            {i.id: i.requires_research_task for i in catalog.profiles}
         )
         return catalog
+
+    async def list_objectives(self, run_id: str) -> RunObjectivesRead:
+        """Read a run's objectives and guidance coverage, preserving typed unavailability."""
+        p = {"run_id": run_id}
+        try:
+            wire = await self._transport.request("listRunObjectives", RunObjectivesList, path=p)
+            return _objectives_io.decode_wire_list(run_id, wire)
+        except (ResponseContractError, SwarmsAPIError) as err:
+            return await _objectives_io.list_objectives_fallback(self, self._transport, run_id, err)
+
+    async def objectives(self, run_id: str) -> RunObjectivesRead:
+        """Alias for list_objectives(run_id)."""
+        return await self.list_objectives(run_id)
+
+    async def get_objective(self, run_id: str, objective_id: str) -> ObjectiveDetail:
+        """Read one run objective with metric measurements, claims, verdict, and revision history."""
+        p = {"run_id": run_id, "objective_id": objective_id}
+        try:
+            wire = await self._transport.request("getRunObjective", RunObjectiveDetail, path=p)
+            return _objectives_io.decode_wire_detail(wire)
+        except (ResponseContractError, SwarmsAPIError) as err:
+            return await _objectives_io.get_objective_fallback(
+                self, self._transport, run_id, objective_id, err
+            )
+
+    async def get_objective_answer(self, run_id: str, objective_id: str) -> ObjectiveAnswerExport:
+        """Read one objective's answer export state and pinned answer payload when available."""
+        return await _objectives_io.get_objective_answer(
+            self, self._transport, run_id, objective_id
+        )
 
     async def iter_runs(
         self,
@@ -861,44 +767,33 @@ class AsyncSwarms:
         created_after: str | None = None,
     ) -> AsyncGenerator[RunSnapshot, None]:
         """Yield run snapshots across cursor pages, preserving the supplied filters."""
-
-        async def fetch(next_cursor: str | None) -> RunPage:
-            return await self.list(
-                limit=limit, cursor=next_cursor, state=state, created_after=created_after
-            )
-
-        async for item in paginate(fetch, cursor=cursor):
+        async for item in paginate(
+            lambda c: self.list(limit=limit, cursor=c, state=state, created_after=created_after),
+            cursor=cursor,
+        ):
             yield item
 
     async def iter_tasks(
         self, run_id: str, *, cursor: str | None = None, limit: int = 20
     ) -> AsyncGenerator[RunTask, None]:
         """Yield a run's tasks across cursor pages."""
-
-        async def fetch(next_cursor: str | None) -> RunTaskPage:
-            return await self.tasks(run_id, cursor=next_cursor, limit=limit)
-
-        async for item in paginate(fetch, cursor=cursor):
+        async for item in paginate(
+            lambda c: self.tasks(run_id, cursor=c, limit=limit), cursor=cursor
+        ):
             yield item
 
     async def iter_outputs(
         self, run_id: str, *, cursor: str | None = None, limit: int = 20
     ) -> AsyncGenerator[RunOutput, None]:
         """Yield a run's output metadata across cursor pages."""
-
-        async def fetch(next_cursor: str | None) -> OutputPage:
-            return await self.outputs(run_id, cursor=next_cursor, limit=limit)
-
-        async for item in paginate(fetch, cursor=cursor):
+        async for item in paginate(
+            lambda c: self.outputs(run_id, cursor=c, limit=limit), cursor=cursor
+        ):
             yield item
 
     async def iter_files(
         self, *, cursor: str | None = None, limit: int = 20
     ) -> AsyncGenerator[File, None]:
         """Yield uploaded file metadata across cursor pages."""
-
-        async def fetch(next_cursor: str | None) -> FilePage:
-            return await self.files(cursor=next_cursor, limit=limit)
-
-        async for item in paginate(fetch, cursor=cursor):
+        async for item in paginate(lambda c: self.files(cursor=c, limit=limit), cursor=cursor):
             yield item

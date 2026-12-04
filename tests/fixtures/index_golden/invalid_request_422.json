@@ -1,0 +1,14 @@
+{
+  "body": {
+    "code": "invalid_request",
+    "detail": "Unprocessable Entity",
+    "instance": "urn:request:ID",
+    "outcome": "not_accepted",
+    "service": "synth-backend",
+    "stage": "public_decode",
+    "status": 422,
+    "title": "Unprocessable Entity",
+    "type": "https://docs.usesynth.ai/errors/invalid_request"
+  },
+  "status_code": 422
+}

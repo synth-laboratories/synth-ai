@@ -2,11 +2,28 @@
 
 import inspect
 
-from synth_ai import _sync, account, billing, swarms
+from synth_ai import (
+    _sync,
+    account,
+    artifactory,
+    billing,
+    interactions,
+    research,
+    sandbox_primitives,
+    swarms,
+)
 
 
 def test_generated_delegates_preserve_public_method_documentation() -> None:
-    for module in (account, billing, swarms):
+    for module in (
+        account,
+        artifactory,
+        billing,
+        interactions,
+        research,
+        sandbox_primitives,
+        swarms,
+    ):
         for name, source in vars(module).items():
             if not inspect.isclass(source) or not name.startswith("Async"):
                 continue
@@ -19,5 +36,7 @@ def test_generated_delegates_preserve_public_method_documentation() -> None:
                 ):
                     continue
                 documentation = inspect.getdoc(method)
-                assert documentation, f"{name}.{method_name} lacks public documentation"
+                assert documentation is not None and documentation != "", (
+                    f"{name}.{method_name} lacks public documentation"
+                )
                 assert inspect.getdoc(getattr(target, method_name)) == documentation
