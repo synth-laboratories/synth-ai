@@ -651,3 +651,20 @@ async def test_monitor_review_verdicts_are_final_typed_refusals(status, code, ki
     assert not isinstance(raised.value, IndexResultNotReadyError)
     assert raised.value.code == code
     assert requests == [f"/v1/index/searches/{SEARCH_ID}/result"]
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "kind"),
+    [
+        (403, "index_result_withheld", IndexResultWithheldError),
+        (503, "index_result_review_unavailable", IndexResultReviewUnavailableError),
+    ],
+)
+async def test_contents_monitor_review_refusals_are_typed(status, code, kind):
+    def handle(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/index/contents"
+        return httpx.Response(status, json=_problem(status, code))
+
+    with pytest.raises(kind) as raised:
+        await index(handle).contents("ctr_" + "c" * 32, "rev_" + "d" * 32)
+    assert raised.value.code == code

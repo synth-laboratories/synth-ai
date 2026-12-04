@@ -122,14 +122,19 @@ class IndexResultReviewPendingError(IndexResultNotReadyError):
 
 
 class IndexResultWithheldError(IndexAPIError, ForbiddenError):
-    """403: the Monitor delivery review withheld the Deep result; it is never
-    delivered and the search is charged $0. Final, not retryable.
+    """403: the Monitor delivery review withheld the Deep result or the exact-source
+    window (`index.contents`); it is never delivered and is charged $0. Final for a
+    Deep result; a source read is re-reviewed on every read.
     """
 
 
 class IndexResultReviewUnavailableError(IndexAPIError, UpstreamUnavailableError):
-    """503: the Monitor delivery review exhausted its attempts without a verdict.
-    Final, not retryable: the result is never delivered and the search is charged $0.
+    """503: the Monitor delivery review could not decide; nothing is delivered and
+    it is charged $0. For a Deep result the review exhausted its attempts: final,
+    not retryable. For an exact-source read (`index.contents`) the review could not
+    decide on this read (no reviewer, broker outage, uncertain verdict);
+    `upstream_service` is `openmonitor_broker` when the broker answered and
+    `problem.retryable` says whether reading again may succeed.
     """
 
 

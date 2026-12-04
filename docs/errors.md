@@ -413,9 +413,13 @@ the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is loc
   this retryable refusal (`problem.upstream_status` 202) with `retry_after_seconds`
   from `Retry-After`, and `index.wait` keeps polling.
 - `index_result_withheld` (403, `IndexResultWithheldError`): the Monitor review
-  withheld the Deep result. Final; never delivered, charged $0.
+  withheld the Deep result, or the exact-source window of `index.contents` (every
+  read and replay is reviewed). Never delivered, charged $0.
 - `index_result_review_unavailable` (503, `IndexResultReviewUnavailableError`): the
-  Monitor review exhausted its attempts. Final, not retryable; charged $0.
+  Monitor review could not decide; charged $0. Final, not retryable, for a Deep result
+  whose review exhausted its attempts. On `index.contents` it covers one read (no
+  reviewer, broker outage, uncertain verdict): `upstream_service` `openmonitor_broker`
+  when the broker answered; read again when `problem.retryable` is true.
 - `index_result_unavailable` (410, `IndexResultUnavailableError`): the search failed,
   was cancelled, or its result expired or is unavailable. Read `index.get` for why.
 - `index_search_not_found` (404, `IndexSearchNotFoundError`): no such search for this
