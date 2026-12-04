@@ -61,6 +61,7 @@ async def mcp_smoke() -> None:
     from mcp.types import TextResourceContents
     from pydantic import AnyUrl
 
+    from synth_ai.mcp.index_tools import INDEX_TOOLS
     from synth_ai.mcp.objectives import OBJECTIVE_TOOLS
     from synth_ai.mcp.tools import TOOLS
 
@@ -80,7 +81,7 @@ async def mcp_smoke() -> None:
         await session.initialize()
         catalog = await session.list_tools()
         if {tool.name: tool.inputSchema for tool in catalog.tools} != {
-            tool["name"]: tool["inputSchema"] for tool in (*TOOLS, *OBJECTIVE_TOOLS)
+            tool["name"]: tool["inputSchema"] for tool in (*TOOLS, *OBJECTIVE_TOOLS, *INDEX_TOOLS)
         }:
             raise ValueError("installed MCP catalog drift")
         if not (await session.call_tool("unknown_tool", {})).isError:
