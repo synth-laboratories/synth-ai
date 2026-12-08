@@ -7561,6 +7561,80 @@ paths:
                 pinned: false
         default:
           $ref: '#/components/responses/Problem'
+  /v1/artifacts/{artifact_id}/lifecycle:
+    get:
+      tags:
+      - runs
+      operationId: getArtifactLifecycle
+      x-synth-scope: "swarms:read"
+      x-synth-retry: "safe_read"
+      x-synth-idempotency: "safe_read"
+      x-synth-idempotency-key: false
+      summary: Read an artifact catalog lifecycle and its current revision.
+      x-synth-status: implemented
+      x-synth-source: core/internal/public/research/http.go
+      x-synth-legacy-path: null
+      parameters:
+      - name: artifact_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Hosted artifact catalog lifecycle and exact current revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostedArtifactLifecycle'
+              example:
+                artifact_id: art_0123456789abcdef0123
+                revision_id: rev_0123456789abcdef0123
+                digest_sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+                generation: 0
+                archived: false
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      tags:
+      - runs
+      operationId: setArtifactLifecycle
+      x-synth-scope: "swarms:write"
+      x-synth-retry: "never"
+      x-synth-idempotency: "none"
+      x-synth-idempotency-key: false
+      summary: Archive or restore an artifact catalog entry conditionally.
+      x-synth-status: implemented
+      x-synth-source: core/internal/public/research/http.go
+      x-synth-legacy-path: null
+      parameters:
+      - name: artifact_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: Hides or restores the catalog entry while retaining exact reads and shares. The caller must match both revision and lifecycle generation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetHostedArtifactLifecycleRequest'
+      responses:
+        '200':
+          description: Hosted artifact catalog lifecycle and exact current revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostedArtifactLifecycle'
+              example:
+                artifact_id: art_0123456789abcdef0123
+                revision_id: rev_0123456789abcdef0123
+                digest_sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+                generation: 1
+                archived: true
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/artifacts/{artifact_id}/revisions:
     post:
       tags:
@@ -7915,6 +7989,13 @@ paths:
         description: Case-insensitive literal text match.
         schema:
           type: string
+      - name: include_archived
+        in: query
+        required: false
+        description: Include archived catalog entries. Exact artifact reads retain the same access policy.
+        schema:
+          type: boolean
+          default: false
       - name: limit
         in: query
         required: false
@@ -21372,6 +21453,38 @@ components:
       - revisions
       - share
       - pinned
+    HostedArtifactLifecycle:
+      type: object
+      additionalProperties: false
+      properties:
+        artifact_id:
+          type: string
+          minLength: 1
+        revision_id:
+          type: string
+          minLength: 1
+        digest_sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        generation:
+          type: integer
+          minimum: 0
+        archived:
+          type: boolean
+      required: [artifact_id, revision_id, digest_sha256, generation, archived]
+    SetHostedArtifactLifecycleRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        revision_id:
+          type: string
+          minLength: 1
+        expected_generation:
+          type: integer
+          minimum: 0
+        archived:
+          type: boolean
+      required: [revision_id, expected_generation, archived]
     HostedArtifactList:
       type: object
       additionalProperties: false

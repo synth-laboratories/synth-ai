@@ -2060,6 +2060,22 @@ class HostedArtifactDiffEntry(WireModel):
     truncated: bool | None = None
 
 
+class HostedArtifactLifecycle(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    artifact_id: Annotated[str, Field(min_length=1)]
+    revision_id: Annotated[str, Field(min_length=1)]
+    digest_sha256: Annotated[str, Field(pattern="^[a-f0-9]{64}$")]
+    generation: Annotated[int, Field(ge=0)]
+    archived: bool
+
+
 class HostedArtifactShareGrant(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -4153,6 +4169,20 @@ class SelectionScore(WireModel):
     )
     numerator: Annotated[int, Field(ge=0)]
     denominator: Annotated[int, Field(ge=1)]
+
+
+class SetHostedArtifactLifecycleRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    revision_id: Annotated[str, Field(min_length=1)]
+    expected_generation: Annotated[int, Field(ge=0)]
+    archived: bool
 
 
 class ShareHostedArtifactRequest(WireModel):
@@ -9323,6 +9353,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "GuidanceCoverageItem": GuidanceCoverageItem,
     "HostedArtifactBundleFile": HostedArtifactBundleFile,
     "HostedArtifactDiffEntry": HostedArtifactDiffEntry,
+    "HostedArtifactLifecycle": HostedArtifactLifecycle,
     "HostedArtifactShareGrant": HostedArtifactShareGrant,
     "IndexCapabilitiesRequestLimitsDeepDeadlineSeconds": IndexCapabilitiesRequestLimitsDeepDeadlineSeconds,
     "IndexContentsRequest": IndexContentsRequest,
@@ -9439,6 +9470,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "SandboxServiceTornDownPayload": SandboxServiceTornDownPayload,
     "SelectionFile": SelectionFile,
     "SelectionScore": SelectionScore,
+    "SetHostedArtifactLifecycleRequest": SetHostedArtifactLifecycleRequest,
     "ShareHostedArtifactRequest": ShareHostedArtifactRequest,
     "SharedArtifactAsset": SharedArtifactAsset,
     "SpecialFreeRequestInput": SpecialFreeRequestInput,

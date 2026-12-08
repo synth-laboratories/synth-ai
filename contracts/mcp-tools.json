@@ -4638,6 +4638,10 @@
           "cursor": {
             "type": "string"
           },
+          "include_archived": {
+            "default": false,
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "html",

@@ -34,6 +34,7 @@ from ._generated.models import (
     FilePage,
     HostedArtifact,
     HostedArtifactDiff,
+    HostedArtifactLifecycle,
     IndexCapabilities,
     IndexContents,
     IndexFastSearchResult,
@@ -1361,6 +1362,7 @@ class ArtifactsClient:
         kind: ArtifactKind | str | None = None,
         origin: ArtifactOrigin | str | None = None,
         q: str | None = None,
+        include_archived: bool = False,
         limit: int | None = None,
         cursor: str | None = None,
     ) -> ArtifactList:
@@ -1371,6 +1373,7 @@ class ArtifactsClient:
                 kind=kind,
                 origin=origin,
                 q=q,
+                include_archived=include_archived,
                 limit=limit,
                 cursor=cursor,
             )
@@ -1378,6 +1381,21 @@ class ArtifactsClient:
 
     def get_artifact(self, artifact_id: str) -> HostedArtifact:
         return self._runner.call(self._async.get_artifact(artifact_id))
+
+    def get_artifact_lifecycle(self, artifact_id: str) -> HostedArtifactLifecycle:
+        return self._runner.call(self._async.get_artifact_lifecycle(artifact_id))
+
+    def set_artifact_lifecycle(
+        self, artifact_id: str, *, revision_id: str, expected_generation: int, archived: bool
+    ) -> HostedArtifactLifecycle:
+        return self._runner.call(
+            self._async.set_artifact_lifecycle(
+                artifact_id,
+                revision_id=revision_id,
+                expected_generation=expected_generation,
+                archived=archived,
+            )
+        )
 
     def diff_artifact(
         self, artifact_id: str, *, from_revision: int | None = None, to_revision: int | None = None

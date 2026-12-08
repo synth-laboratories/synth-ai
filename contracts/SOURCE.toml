@@ -1,4 +1,4 @@
 repository = "https://github.com/synth-laboratories/synth-backend"
 path = "contracts/public/synth-v1.openapi.yaml"
-commit = "3a90fcc431f897d6d8c55bbb9e94a3bf3af62cd2"
-sha256 = "e1cb2e67e3e2c03b1e865a85ee453826ab0bc6bfc5a3f36eb6a9a44558655f24"
+commit = "9f97a1ac4ebf32f3187c5f0beab041f1121fab65"
+sha256 = "53b3cbc2cf97f2e109b35a0b953a081a786a11b0d082d6e052b0c4889445a520"

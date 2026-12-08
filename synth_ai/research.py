@@ -16,6 +16,7 @@ from ._generated.models import (
     HostedArtifactDiff,
     HostedArtifactDiffEntry,
     HostedArtifactKind,
+    HostedArtifactLifecycle,
     HostedArtifactList,
     HostedArtifactOrigin,
     HostedArtifactRevision,
@@ -38,6 +39,7 @@ from ._generated.models import (
     ResearchTrialMeasurement,
     ResearchTrialRecord,
     ResearchTrialScore,
+    SetHostedArtifactLifecycleRequest,
     SharedArtifactAsset,
 )
 from ._inline_content import inline_content
@@ -226,13 +228,15 @@ class AsyncArtifacts:
         kind: ArtifactKind | str | None = None,
         origin: ArtifactOrigin | str | None = None,
         q: str | None = None,
+        include_archived: bool = False,
         limit: int | None = None,
         cursor: str | None = None,
     ) -> ArtifactList:
         """Read one page of a notebook's hosted artifacts, newest first.
 
         Filter by run, kind, origin or `q` (case-insensitive literal text; `%` and `_`
-        match literally). Pass the page's `next_cursor` as `cursor` while `has_more`.
+        match literally). To include archived entries, pass `include_archived=True`.
+        Pass the page's `next_cursor` as `cursor` while `has_more`.
         """
         return await self._transport.request(
             "listNotebookArtifacts",
@@ -243,6 +247,7 @@ class AsyncArtifacts:
                 "kind": ArtifactKind(kind).value if kind is not None else None,
                 "origin": ArtifactOrigin(origin).value if origin is not None else None,
                 "q": q,
+                "include_archived": True if include_archived else None,
                 "limit": limit,
                 "cursor": cursor,
             },
@@ -254,6 +259,26 @@ class AsyncArtifacts:
             "getArtifact",
             HostedArtifact,
             path={"artifact_id": artifact_id},
+        )
+
+    async def get_artifact_lifecycle(self, artifact_id: str) -> HostedArtifactLifecycle:
+        """Read catalog visibility, generation and the exact current revision identity."""
+        return await self._transport.request(
+            "getArtifactLifecycle", HostedArtifactLifecycle, path={"artifact_id": artifact_id}
+        )
+
+    async def set_artifact_lifecycle(
+        self, artifact_id: str, *, revision_id: str, expected_generation: int, archived: bool
+    ) -> HostedArtifactLifecycle:
+        """Archive or restore a catalog entry using an exact revision and lifecycle generation."""
+        body = SetHostedArtifactLifecycleRequest(
+            revision_id=revision_id, expected_generation=expected_generation, archived=archived
+        )
+        return await self._transport.request(
+            "setArtifactLifecycle",
+            HostedArtifactLifecycle,
+            path={"artifact_id": artifact_id},
+            body=body.model_dump(mode="json"),
         )
 
     async def diff_artifact(
