@@ -393,8 +393,10 @@ deadline; a server delay outside the remaining budget surfaces the refusal.
 
 ### Index search
 
-Every server Index `code` below (`index_*`) is a member of `synth_ai.IndexErrorCode`;
-the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is local.
+Every server Index `code` below (`index_*`) except `index_answer_ungrounded` is a
+member of `synth_ai.IndexErrorCode`; `index_answer_ungrounded` maps to
+`InvalidRequestError` (422), the 402 budget refusal keeps Core's billing code and
+`index_wait_timeout` is local.
 `upstream_service`,
 `operation_class` and `rate_window` on the typed errors are the generated StrEnums
 (`ProblemUpstreamService`, `ProblemOperationClass`, `ProblemRateWindow`).
@@ -415,6 +417,13 @@ the 402 budget refusal keeps Core's billing code and `index_wait_timeout` is loc
 - `index_result_withheld` (403, `IndexResultWithheldError`): the Monitor review
   withheld the Deep result, or the exact-source window of `index.contents` (every
   read and replay is reviewed). Never delivered, charged $0.
+- `index_answer_ungrounded` (422, `InvalidRequestError`): citation grounding
+  refused a completed Deep answer before any Monitor review because at least one
+  claim kept no citation matching a byte-exact source slice of at most 320 bytes
+  (`review_state` `withheld`, policy `index-deep-citation-grounding-2026-12-05`,
+  `failure_code` `answer_unsupported`, `charge_reason` `answer_ungrounded`,
+  `retryable: false`). No result bytes are delivered and charge is $0; final for
+  that completed search, never `index_result_withheld`.
 - `index_result_review_unavailable` (503, `IndexResultReviewUnavailableError`): the
   Monitor review could not decide; charged $0. Final, not retryable, for a Deep result
   whose review exhausted its attempts. On `index.contents` it covers one read (no

@@ -4,6 +4,25 @@
 
 This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
 
+## 0.44.3.dev1 — Unreleased
+
+Pre-release development line for `synth-ai==0.44.3` (Unreleased), pinned to Core contract 1.47.0 at synth-backend `714ea4b9` (see [contracts/SOURCE.toml](contracts/SOURCE.toml)). Final `0.44.3` version stamping and PyPI publication remain gated on `synth-backend` migration `0208_hosted_artifact_lifecycle.sql` rollout and owner approval; this entry does not attest publication or installed service acceptance.
+
+- Conditional hosted artifact archive and restore across SDK, CLI, and MCP (PR #649, merge commit `b3ae8239`; commits `7d76c734`, `6a355e3c`, `28026fdb`, SYN-6468): export `ArtifactLifecycle`, add `artifacts.get_artifact_lifecycle` and `artifacts.set_artifact_lifecycle` (with keyword-only `revision_id`, `expected_generation`, `archived`, and optional `idempotency_key`), add `include_archived` to `artifacts.list_artifacts`, expose CLI `synth artifacts lifecycle|set-lifecycle`, and wire MCP tools `swarms_artifact_lifecycle_get` and `swarms_artifact_lifecycle_set`.
+- Contract 1.47.0 sync to synth-backend `714ea4b9` (via `c717cb78` and `714ea4b9`): `durable_key` idempotency fencing, `Idempotency-Key` parameter and MCP tool name declarations on artifact lifecycle operations, and the `IndexAnswerUngrounded` (422 `index_answer_ungrounded`) Problem example (SYN-6468).
+- Document `index_answer_ungrounded` (422) in [docs/errors.md](docs/errors.md) to match the vendored OpenAPI contract.
+
+## 0.44.2 — 2026-12-04
+
+Release `synth-ai==0.44.2` for PyPI (candidate commit `1344f83b`, promoted to `main` at `7ae431e4` / tag `v0.44.2`), pinned to Core contract 1.47.0 at synth-backend `3a90fcc4` (see [contracts/SOURCE.toml](contracts/SOURCE.toml) at that tag). The tag workflow publishes it only after owner approval; this entry does not attest that publication happened.
+
+- Decode Shoal response IDs on usage records and stamp the `0.44.2` candidate (SYN-6272).
+- Add the `/v1/index` SDK client (`search`, `start`, `get`, `result`, `wait`, `cancel`, `contents`), receipt/request ID lookups (`get_by_receipt`, `get_by_request`), `synth index` CLI, gated `index_*` MCP tools (retiring the local index stub), Index scopes (`index:read`, `index:search`, `INDEX_SCOPES`), `IndexHighlight` / `IndexHighlightExtent` and `review_state` enums, capabilities `rate_usage` and Deep opt-in minimums (`$0.25` `maximum_charge`, `150 s` `deadline_seconds`), and typed `IndexErrorCode` refusals including Monitor review refusals (`index_result_review_pending`, `index_result_withheld`, `index_result_review_unavailable`, `index_monitor_unavailable`), `index_request_id_ambiguous`, capacity/org-share, retrieval, upstream, and deadline errors (SYN-6210, SYN-6211, SYN-6213, SYN-6214, SYN-6215, SYN-6219, SYN-6224, SYN-6226).
+- Add typed replay-settlement handling on run, objective, and event reads: retryable 503 `run_replay_settlement_pending` (`RunReplaySettlementPendingError`, `objectives_read: "pending"` honoring `retry_after_ms`) and final 422 `run_replay_epoch_unsettled` (`RunReplayEpochUnsettledError` with `replay_epoch_candidates`, `objectives_read: "unsettled"`) (SYN-6124).
+- Add `diffArtifact` (`GET /v1/artifacts/{artifact_id}/diff`) across SDK, CLI, and MCP (SYN-6136).
+- Add fluent sandbox primitives (`Image`, `Volume`, `BundleMount`, `RegistryCredential`) and Swarms services / trial-comparisons readback across SDK, CLI, and MCP.
+- Handle unindexed `event: state` SSE frames, negotiate `allocation-v2`, sync contract 1.47.0 fields (`rollout.progress`, `target.visual`), and align PBT billing wallet models and the TLA+ spec with Free `$10/day` and `$20/week` limits (SYN-6050).
+
 ## 0.44.1 — 2026-12-01
 
 Release `synth-ai==0.44.1` for PyPI, pinned to Core contract 1.47.0 at synth-backend `a1c7e6c1` (see [contracts/SOURCE.toml](contracts/SOURCE.toml)). The tag workflow publishes it only after owner approval; this entry does not attest that publication happened.
