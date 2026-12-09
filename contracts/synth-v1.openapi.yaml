@@ -7572,6 +7572,7 @@ paths:
       x-synth-retry: "safe_read"
       x-synth-idempotency: "safe_read"
       x-synth-idempotency-key: false
+      x-synth-mcp-name: swarms_artifact_lifecycle_get
       summary: Read an artifact catalog lifecycle and its current revision.
       x-synth-status: implemented
       x-synth-source: core/internal/public/research/http.go
@@ -7605,11 +7606,13 @@ paths:
       x-synth-retry: "deduplicated"
       x-synth-idempotency: "durable_key"
       x-synth-idempotency-key: true
+      x-synth-mcp-name: swarms_artifact_lifecycle_set
       summary: Archive or restore an artifact catalog entry conditionally.
       x-synth-status: implemented
       x-synth-source: core/internal/public/research/http.go
       x-synth-legacy-path: null
       parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
       - name: artifact_id
         in: path
         required: true

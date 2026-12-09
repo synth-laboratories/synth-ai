@@ -1386,7 +1386,13 @@ class ArtifactsClient:
         return self._runner.call(self._async.get_artifact_lifecycle(artifact_id))
 
     def set_artifact_lifecycle(
-        self, artifact_id: str, *, revision_id: str, expected_generation: int, archived: bool
+        self,
+        artifact_id: str,
+        *,
+        revision_id: str,
+        expected_generation: int,
+        archived: bool,
+        idempotency_key: str | None = None,
     ) -> HostedArtifactLifecycle:
         return self._runner.call(
             self._async.set_artifact_lifecycle(
@@ -1394,6 +1400,7 @@ class ArtifactsClient:
                 revision_id=revision_id,
                 expected_generation=expected_generation,
                 archived=archived,
+                idempotency_key=idempotency_key,
             )
         )
 

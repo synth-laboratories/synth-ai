@@ -77,6 +77,7 @@ ArtifactList = HostedArtifactList
 ArtifactBundleFile = HostedArtifactBundleFile
 ArtifactDiff = HostedArtifactDiff
 ArtifactDiffEntry = HostedArtifactDiffEntry
+ArtifactLifecycle = HostedArtifactLifecycle
 TrialMeasurement = ResearchTrialMeasurement
 TrialScore = ResearchTrialScore
 TrialCharge = ResearchTrialCharge
@@ -91,6 +92,7 @@ __all__ = [
     "ArtifactDiff",
     "ArtifactDiffEntry",
     "ArtifactKind",
+    "ArtifactLifecycle",
     "ArtifactList",
     "ArtifactOrigin",
     "ArtifactRevision",
@@ -268,7 +270,13 @@ class AsyncArtifacts:
         )
 
     async def set_artifact_lifecycle(
-        self, artifact_id: str, *, revision_id: str, expected_generation: int, archived: bool
+        self,
+        artifact_id: str,
+        *,
+        revision_id: str,
+        expected_generation: int,
+        archived: bool,
+        idempotency_key: str | None = None,
     ) -> HostedArtifactLifecycle:
         """Archive or restore a catalog entry using an exact revision and lifecycle generation."""
         body = SetHostedArtifactLifecycleRequest(
@@ -279,6 +287,7 @@ class AsyncArtifacts:
             HostedArtifactLifecycle,
             path={"artifact_id": artifact_id},
             body=body.model_dump(mode="json"),
+            idempotency_key=idempotency_key,
         )
 
     async def diff_artifact(
