@@ -2060,6 +2060,22 @@ class HostedArtifactDiffEntry(WireModel):
     truncated: bool | None = None
 
 
+class HostedArtifactLifecycle(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    artifact_id: Annotated[str, Field(min_length=1)]
+    revision_id: Annotated[str, Field(min_length=1)]
+    digest_sha256: Annotated[str, Field(pattern="^[a-f0-9]{64}$")]
+    generation: Annotated[int, Field(ge=0)]
+    archived: bool
+
+
 class HostedArtifactShareGrant(WireModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -3699,7 +3715,7 @@ class RunMilestone(WireModel):
     final: bool
 
 
-class RunPauseLimit(WireModel):
+class RunPauseLimitParentHoldShortfall(WireModel):
     model_config = ConfigDict(
         extra="ignore",
         populate_by_name=True,
@@ -3708,16 +3724,9 @@ class RunPauseLimit(WireModel):
         frozen=True,
         allow_inf_nan=False,
     )
-    scope: Annotated[RunPauseLimitScope, BeforeValidator(enum_value(RunPauseLimitScope))]
-    assignment: str | None
-    dimension: str
-    layer: str | None
-    cap: Annotated[int, Field(ge=0)]
-    used: Annotated[int, Field(ge=0)]
-    reserved: Annotated[int, Field(ge=0)]
-    unknown_reserved: Annotated[int, Field(ge=0)]
-    revision: Annotated[int, Field(ge=0)]
-    reason: str | None = None
+    requested_delta_microcents: Annotated[int, Field(ge=1)]
+    available_headroom_microcents: Annotated[int, Field(ge=0)]
+    shortfall_microcents: Annotated[int, Field(ge=1)]
 
 
 class RunPreflightCheck(WireModel):
@@ -4153,6 +4162,20 @@ class SelectionScore(WireModel):
     )
     numerator: Annotated[int, Field(ge=0)]
     denominator: Annotated[int, Field(ge=1)]
+
+
+class SetHostedArtifactLifecycleRequest(WireModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    revision_id: Annotated[str, Field(min_length=1)]
+    expected_generation: Annotated[int, Field(ge=0)]
+    archived: bool
 
 
 class ShareHostedArtifactRequest(WireModel):
@@ -6327,7 +6350,7 @@ class RunParentObjectiveLineage(WireModel):
     ) = None
 
 
-class RunPause(WireModel):
+class RunPauseLimit(WireModel):
     model_config = ConfigDict(
         extra="ignore",
         populate_by_name=True,
@@ -6336,12 +6359,17 @@ class RunPause(WireModel):
         frozen=True,
         allow_inf_nan=False,
     )
-    cause: Annotated[RunPauseCause, BeforeValidator(enum_value(RunPauseCause))]
-    operation_id: str
-    limit: RunPauseLimit | None
-    requested_at_ms: int
-    drained_at_ms: int | None
-    mode: Annotated[RunPauseMode, BeforeValidator(enum_value(RunPauseMode))]
+    scope: Annotated[RunPauseLimitScope, BeforeValidator(enum_value(RunPauseLimitScope))]
+    assignment: str | None
+    dimension: str
+    layer: str | None
+    cap: Annotated[int, Field(ge=0)]
+    used: Annotated[int, Field(ge=0)]
+    reserved: Annotated[int, Field(ge=0)]
+    unknown_reserved: Annotated[int, Field(ge=0)]
+    revision: Annotated[int, Field(ge=0)]
+    reason: str | None = None
+    parent_hold_shortfall: RunPauseLimitParentHoldShortfall | None = None
 
 
 class RunPreflightResponse(WireModel):
@@ -7784,20 +7812,6 @@ class RunAttemptNode(WireModel):
         return self
 
 
-class RunLimitStatePayload(WireModel):
-    model_config = ConfigDict(
-        extra="ignore",
-        populate_by_name=True,
-        serialize_by_alias=True,
-        strict=True,
-        frozen=True,
-        allow_inf_nan=False,
-    )
-    revision: Annotated[int, Field(ge=0)]
-    at_ms: int
-    pause: RunPause | None
-
-
 class RunLimitUpdate(WireModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -7937,6 +7951,23 @@ class RunObjectiveRecord(WireModel):
     claims: list[ObjectiveClaim]
     verdict: ObjectiveVerdict | None
     answer: ObjectiveAnswerRecord | None
+
+
+class RunPause(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    cause: Annotated[RunPauseCause, BeforeValidator(enum_value(RunPauseCause))]
+    operation_id: str
+    limit: RunPauseLimit | None
+    requested_at_ms: int
+    drained_at_ms: int | None
+    mode: Annotated[RunPauseMode, BeforeValidator(enum_value(RunPauseMode))]
 
 
 class RunProfile(WireModel):
@@ -8465,6 +8496,8 @@ class RunAllocation(WireModel):
         Annotated[RunUsageCoverage, BeforeValidator(enum_value(RunUsageCoverage))] | None
     ) = None
     settled_as_of: str | None = None
+    usage_truncated: bool | None = None
+    usage_observed_through_unix_ms: Annotated[int, Field(ge=0)] | None = None
     actors: list[RunAllocationActor]
 
 
@@ -8604,6 +8637,20 @@ class RunAttemptTreeAvailable(WireModel):
         ):
             raise ValueError("RunAttemptTreeAvailable: schema constraint 4 failed")
         return self
+
+
+class RunLimitStatePayload(WireModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        populate_by_name=True,
+        serialize_by_alias=True,
+        strict=True,
+        frozen=True,
+        allow_inf_nan=False,
+    )
+    revision: Annotated[int, Field(ge=0)]
+    at_ms: int
+    pause: RunPause | None
 
 
 class RunMessage(WireModel):
@@ -9323,6 +9370,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "GuidanceCoverageItem": GuidanceCoverageItem,
     "HostedArtifactBundleFile": HostedArtifactBundleFile,
     "HostedArtifactDiffEntry": HostedArtifactDiffEntry,
+    "HostedArtifactLifecycle": HostedArtifactLifecycle,
     "HostedArtifactShareGrant": HostedArtifactShareGrant,
     "IndexCapabilitiesRequestLimitsDeepDeadlineSeconds": IndexCapabilitiesRequestLimitsDeepDeadlineSeconds,
     "IndexContentsRequest": IndexContentsRequest,
@@ -9414,7 +9462,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunLimitsProgressFunding": RunLimitsProgressFunding,
     "RunLineageExactReference": RunLineageExactReference,
     "RunMilestone": RunMilestone,
-    "RunPauseLimit": RunPauseLimit,
+    "RunPauseLimitParentHoldShortfall": RunPauseLimitParentHoldShortfall,
     "RunPreflightCheck": RunPreflightCheck,
     "RunPreflightRefusal": RunPreflightRefusal,
     "RunProblem": RunProblem,
@@ -9439,6 +9487,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "SandboxServiceTornDownPayload": SandboxServiceTornDownPayload,
     "SelectionFile": SelectionFile,
     "SelectionScore": SelectionScore,
+    "SetHostedArtifactLifecycleRequest": SetHostedArtifactLifecycleRequest,
     "ShareHostedArtifactRequest": ShareHostedArtifactRequest,
     "SharedArtifactAsset": SharedArtifactAsset,
     "SpecialFreeRequestInput": SpecialFreeRequestInput,
@@ -9551,7 +9600,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunNotebookInheritance": RunNotebookInheritance,
     "RunOutput": RunOutput,
     "RunParentObjectiveLineage": RunParentObjectiveLineage,
-    "RunPause": RunPause,
+    "RunPauseLimit": RunPauseLimit,
     "RunPreflightResponse": RunPreflightResponse,
     "RunProgram": RunProgram,
     "RunProviderCompute": RunProviderCompute,
@@ -9617,13 +9666,13 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunAllocationActor": RunAllocationActor,
     "RunApproval": RunApproval,
     "RunAttemptNode": RunAttemptNode,
-    "RunLimitStatePayload": RunLimitStatePayload,
     "RunLimitUpdate": RunLimitUpdate,
     "RunLimitsProgress": RunLimitsProgress,
     "RunLineage": RunLineage,
     "RunMessageState": RunMessageState,
     "RunObjective": RunObjective,
     "RunObjectiveRecord": RunObjectiveRecord,
+    "RunPause": RunPause,
     "RunProfile": RunProfile,
     "RunQuestion": RunQuestion,
     "RunReportRollout": RunReportRollout,
@@ -9651,6 +9700,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "RunApprovalPage": RunApprovalPage,
     "RunApprovalRequestReceipt": RunApprovalRequestReceipt,
     "RunAttemptTreeAvailable": RunAttemptTreeAvailable,
+    "RunLimitStatePayload": RunLimitStatePayload,
     "RunMessage": RunMessage,
     "RunMessageEventPayload": RunMessageEventPayload,
     "RunObjectiveDetail": RunObjectiveDetail,

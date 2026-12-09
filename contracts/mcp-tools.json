@@ -4430,6 +4430,73 @@
     },
     {
       "access": "scoped",
+      "description": "Read an artifact catalog lifecycle and its current revision.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifact_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifact_lifecycle_get",
+      "operationId": "getArtifactLifecycle",
+      "scope": "swarms:read"
+    },
+    {
+      "access": "scoped",
+      "description": "Archive or restore an artifact catalog entry conditionally.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "type": "string"
+          },
+          "body": {
+            "additionalProperties": false,
+            "properties": {
+              "archived": {
+                "type": "boolean"
+              },
+              "expected_generation": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "revision_id": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "revision_id",
+              "expected_generation",
+              "archived"
+            ],
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifact_id",
+          "body",
+          "idempotency_key"
+        ],
+        "type": "object"
+      },
+      "name": "swarms_artifact_lifecycle_set",
+      "operationId": "setArtifactLifecycle",
+      "scope": "swarms:write"
+    },
+    {
+      "access": "scoped",
       "description": "Append an immutable revision to an interactive artifact.",
       "inputSchema": {
         "additionalProperties": false,
@@ -4637,6 +4704,10 @@
         "properties": {
           "cursor": {
             "type": "string"
+          },
+          "include_archived": {
+            "default": false,
+            "type": "boolean"
           },
           "kind": {
             "enum": [

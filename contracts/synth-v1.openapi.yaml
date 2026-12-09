@@ -6354,6 +6354,8 @@ paths:
           $ref: '#/components/responses/IndexResultNotReady'
         '410':
           $ref: '#/components/responses/IndexResultUnavailable'
+        '422':
+          $ref: '#/components/responses/IndexAnswerUngrounded'
         '503':
           $ref: '#/components/responses/IndexResultDeliveryUnavailable'
         default:
@@ -7561,6 +7563,83 @@ paths:
                 pinned: false
         default:
           $ref: '#/components/responses/Problem'
+  /v1/artifacts/{artifact_id}/lifecycle:
+    get:
+      tags:
+      - runs
+      operationId: getArtifactLifecycle
+      x-synth-scope: "swarms:read"
+      x-synth-retry: "safe_read"
+      x-synth-idempotency: "safe_read"
+      x-synth-idempotency-key: false
+      x-synth-mcp-name: swarms_artifact_lifecycle_get
+      summary: Read an artifact catalog lifecycle and its current revision.
+      x-synth-status: implemented
+      x-synth-source: core/internal/public/research/http.go
+      x-synth-legacy-path: null
+      parameters:
+      - name: artifact_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Hosted artifact catalog lifecycle and exact current revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostedArtifactLifecycle'
+              example:
+                artifact_id: art_0123456789abcdef0123
+                revision_id: rev_0123456789abcdef0123
+                digest_sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+                generation: 0
+                archived: false
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      tags:
+      - runs
+      operationId: setArtifactLifecycle
+      x-synth-scope: "swarms:write"
+      x-synth-retry: "deduplicated"
+      x-synth-idempotency: "durable_key"
+      x-synth-idempotency-key: true
+      x-synth-mcp-name: swarms_artifact_lifecycle_set
+      summary: Archive or restore an artifact catalog entry conditionally.
+      x-synth-status: implemented
+      x-synth-source: core/internal/public/research/http.go
+      x-synth-legacy-path: null
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: artifact_id
+        in: path
+        required: true
+        schema:
+          type: string
+      description: Hides or restores the catalog entry while retaining exact reads and shares. The caller must match both revision and lifecycle generation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetHostedArtifactLifecycleRequest'
+      responses:
+        '200':
+          description: Hosted artifact catalog lifecycle and exact current revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostedArtifactLifecycle'
+              example:
+                artifact_id: art_0123456789abcdef0123
+                revision_id: rev_0123456789abcdef0123
+                digest_sha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+                generation: 1
+                archived: true
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/artifacts/{artifact_id}/revisions:
     post:
       tags:
@@ -7915,6 +7994,13 @@ paths:
         description: Case-insensitive literal text match.
         schema:
           type: string
+      - name: include_archived
+        in: query
+        required: false
+        description: Include archived catalog entries. Exact artifact reads retain the same access policy.
+        schema:
+          type: boolean
+          default: false
       - name: limit
         in: query
         required: false
@@ -10287,6 +10373,28 @@ components:
             upstream_code: monitor_not_ready
             outcome: not_accepted
             retryable: true
+    IndexAnswerUngrounded:
+      description: >-
+        index_answer_ungrounded is final for a completed Deep answer that citation grounding refused before any
+        Monitor review: some claim kept no citation that is a byte-exact source slice of at most 320 bytes. No
+        result bytes; review_state withheld with review policy index-deep-citation-grounding-2026-12-05; charged $0
+        (charge_reason answer_ungrounded); failure_code answer_unsupported. Never index_result_withheld (the Monitor
+        never saw the answer).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://docs.usesynth.ai/errors/index_answer_ungrounded
+            title: Unprocessable Entity
+            status: 422
+            detail: Unprocessable Entity
+            instance: urn:request:example
+            code: index_answer_ungrounded
+            service: synth-backend
+            stage: index_deep_citation_grounding
+            outcome: not_accepted
+            retryable: false
     IndexResultDeliveryUnavailable:
       description: >-
         The stored result cannot be delivered; no result bytes. index_monitor_unavailable when the per-read
@@ -11919,7 +12027,8 @@ components:
           - review_unavailable
           description: The stored Monitor delivery review of a completed public Deep result. review_pending
             until the asynchronous review decides; available (GET result answers 200 from the stored verdict),
-            withheld (403 index_result_withheld, charged $0 monitor_withheld) or review_unavailable (503
+            withheld (403 index_result_withheld, charged $0 monitor_withheld; or 422 index_answer_ungrounded,
+            charged $0 answer_ungrounded, when citation grounding refused it before any Monitor review) or review_unavailable (503
             index_result_review_unavailable, charged $0 monitor_unavailable). An answered Deep search is
             charged only after its verdict. not_required for Fast and other rows (reviewed per read).
         version:
@@ -13320,6 +13429,21 @@ components:
         reason:
           type: string
           description: The rule that paused the limit. Run scope - cap_reached (used plus reserved plus unknown_reserved reached the cap) or unknown_hold (an owner result settled without usage, so exposure is unknown; not a cap breach), or a run escalation rule. Actor scope - the program's rule, for example run_headroom_below_floor, planner_left_park_unfunded, reservation_renewal_refused or per_call_policy. Absent when none was named.
+        parent_hold_shortfall:
+          type: object
+          additionalProperties: false
+          description: Exact funding shortfall at the time of the actor reservation refusal. One USD equals 100,000,000 microcents. Resume after sibling holds free enough headroom, or revise the run's spend cap before resuming. Billing checks current headroom again on resume.
+          required: [requested_delta_microcents, available_headroom_microcents, shortfall_microcents]
+          properties:
+            requested_delta_microcents:
+              type: integer
+              minimum: 1
+            available_headroom_microcents:
+              type: integer
+              minimum: 0
+            shortfall_microcents:
+              type: integer
+              minimum: 1
     RunProblem:
       type: object
       description: One open problem of a run. Every problem carries a code and a cause. Problem items are
@@ -16260,6 +16384,13 @@ components:
         settled_as_of:
           type: string
           format: date-time
+        usage_truncated:
+          type: boolean
+          description: True when the provisional gateway read hit its bound and omitted committed calls.
+        usage_observed_through_unix_ms:
+          type: integer
+          minimum: 0
+          description: Latest observed gateway call time (Unix ms) included in usage; absent when none was observed.
         actors:
           type: array
           items:
@@ -21372,6 +21503,38 @@ components:
       - revisions
       - share
       - pinned
+    HostedArtifactLifecycle:
+      type: object
+      additionalProperties: false
+      properties:
+        artifact_id:
+          type: string
+          minLength: 1
+        revision_id:
+          type: string
+          minLength: 1
+        digest_sha256:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        generation:
+          type: integer
+          minimum: 0
+        archived:
+          type: boolean
+      required: [artifact_id, revision_id, digest_sha256, generation, archived]
+    SetHostedArtifactLifecycleRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        revision_id:
+          type: string
+          minLength: 1
+        expected_generation:
+          type: integer
+          minimum: 0
+        archived:
+          type: boolean
+      required: [revision_id, expected_generation, archived]
     HostedArtifactList:
       type: object
       additionalProperties: false

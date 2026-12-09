@@ -85,8 +85,18 @@ def configure_research(
     art_list.add_argument("--kind", choices=[k.value for k in ArtifactKind])
     art_list.add_argument("--origin", choices=[o.value for o in ArtifactOrigin])
     art_list.add_argument("--q", metavar="TEXT")
+    art_list.add_argument("--include-archived", action="store_true")
     add_page_arguments(art_list)
     art.add_parser("get", parents=[common]).add_argument("artifact_id")
+    art.add_parser("lifecycle", parents=[common]).add_argument("artifact_id")
+    art_lifecycle = art.add_parser("set-lifecycle", parents=[common])
+    art_lifecycle.add_argument("artifact_id")
+    art_lifecycle.add_argument("--revision-id", required=True)
+    art_lifecycle.add_argument("--expected-generation", type=int, required=True)
+    art_lifecycle_mode = art_lifecycle.add_mutually_exclusive_group(required=True)
+    art_lifecycle_mode.add_argument("--archive", dest="archived", action="store_true")
+    art_lifecycle_mode.add_argument("--restore", dest="archived", action="store_false")
+    art_lifecycle.add_argument("--idempotency-key")
     art_diff = art.add_parser("diff", parents=[common])
     art_diff.add_argument("artifact_id")
     art_diff.add_argument("--from-revision", type=int)
@@ -194,11 +204,22 @@ async def _execute_artifacts(client: AsyncSynthClient, args: argparse.Namespace)
                 kind=args.kind,
                 origin=args.origin,
                 q=args.q,
+                include_archived=args.include_archived,
                 limit=args.limit,
                 cursor=args.cursor,
             )
         case "get":
             return await client.artifacts.get_artifact(args.artifact_id)
+        case "lifecycle":
+            return await client.artifacts.get_artifact_lifecycle(args.artifact_id)
+        case "set-lifecycle":
+            return await client.artifacts.set_artifact_lifecycle(
+                args.artifact_id,
+                revision_id=args.revision_id,
+                expected_generation=args.expected_generation,
+                archived=args.archived,
+                idempotency_key=args.idempotency_key,
+            )
         case "diff":
             return await client.artifacts.diff_artifact(
                 args.artifact_id,

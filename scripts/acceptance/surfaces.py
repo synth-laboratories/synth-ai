@@ -459,6 +459,14 @@ SDK_CALLS: Mapping[str, SdkCall] = {
     "revokeApiKey": lambda c, a: c.account.api_keys.revoke(a.path["key_id"]),
     "getRunReview": lambda c, a: c.swarms.review(run_id(a)),
     "getArtifact": lambda c, a: c.artifacts.get_artifact(a.path["artifact_id"]),
+    "getArtifactLifecycle": lambda c, a: c.artifacts.get_artifact_lifecycle(a.path["artifact_id"]),
+    "setArtifactLifecycle": lambda c, a: c.artifacts.set_artifact_lifecycle(
+        a.path["artifact_id"],
+        revision_id=str((a.body or {}).get("revision_id", "rev_probe")),
+        expected_generation=int(cast("int", (a.body or {}).get("expected_generation", 0))),
+        archived=bool((a.body or {}).get("archived", True)),
+        idempotency_key=a.idempotency_key,
+    ),
     "diffArtifact": lambda c, a: c.artifacts.diff_artifact(
         a.path["artifact_id"],
         from_revision=cast("Optional[int]", a.query.get("from_revision")),

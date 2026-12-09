@@ -94,6 +94,8 @@ Generated from the pinned public OpenAPI and hosted catalog.
 | swarms_run_message | getRunMessage | swarms:read |
 | swarms_artifact_create | createArtifact | swarms:write |
 | swarms_artifact_get | getArtifact | swarms:read |
+| swarms_artifact_lifecycle_get | getArtifactLifecycle | swarms:read |
+| swarms_artifact_lifecycle_set | setArtifactLifecycle | swarms:write |
 | swarms_artifact_update | updateArtifact | swarms:write |
 | swarms_artifact_content | getArtifactContent | swarms:read |
 | swarms_artifact_diff | diffArtifact | swarms:read |

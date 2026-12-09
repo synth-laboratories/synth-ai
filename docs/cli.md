@@ -92,7 +92,7 @@ subject to the server's scopes and signed-in-session requirements.
 | Objectives | `synth objectives RUN [OBJECTIVE] [--answer]` (supports `--json`; `synth status RUN` and `synth watch RUN` also render objective progress without coercing missing metrics to zero) |
 | Run labels | `synth labels RUN --body PATH` |
 | Pinned bytes | `synth content RUN OUTPUT --out PATH --revision REVISION --sha256 DIGEST` |
-| Artifacts | `synth artifacts create\|get\|update\|content\|list\|share\|revoke-share` |
+| Artifacts | `synth artifacts create\|get\|lifecycle\|set-lifecycle\|diff\|update\|content\|list\|share\|revoke-share\|resolve-share` |
 | Experiments | `synth experiments create\|list\|get\|revise` |
 | Research logs | `synth research-log init\|append\|search\|correct\|export` |
 | Notebooks | `synth notebooks list [--limit N] [--cursor CURSOR]` |

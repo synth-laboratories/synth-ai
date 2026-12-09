@@ -11,6 +11,7 @@ from synth_ai._generated.models import (
     CreateResearchExperimentRequest,
     InitResearchLogRequest,
     ReviseResearchExperimentRequest,
+    SetHostedArtifactLifecycleRequest,
     ShareHostedArtifactRequest,
     UpdateHostedArtifactRequest,
 )
@@ -41,6 +42,19 @@ async def dispatch_research(
             )
         case "getArtifact":
             return await client.artifacts.get_artifact(required(arguments, "artifact_id", str))
+        case "getArtifactLifecycle":
+            return await client.artifacts.get_artifact_lifecycle(
+                required(arguments, "artifact_id", str)
+            )
+        case "setArtifactLifecycle":
+            body = required(arguments, "body", SetHostedArtifactLifecycleRequest)
+            return await client.artifacts.set_artifact_lifecycle(
+                required(arguments, "artifact_id", str),
+                revision_id=body.revision_id,
+                expected_generation=body.expected_generation,
+                archived=body.archived,
+                idempotency_key=optional(arguments, "idempotency_key", str),
+            )
         case "diffArtifact":
             return await client.artifacts.diff_artifact(
                 required(arguments, "artifact_id", str),
@@ -83,6 +97,7 @@ async def dispatch_research(
                 kind=optional(arguments, "kind", str),
                 origin=optional(arguments, "origin", str),
                 q=optional(arguments, "q", str),
+                include_archived=optional(arguments, "include_archived", bool) is True,
                 limit=optional(arguments, "limit", int),
                 cursor=optional(arguments, "cursor", str),
             )
