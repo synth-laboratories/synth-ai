@@ -1177,13 +1177,14 @@ OPERATIONS: dict[str, Operation] = {
         scope="swarms:control",
     ),
     "setArtifactLifecycle": _operation(
-        idempotency="none",
+        idempotency="durable_key",
+        idempotent=True,
         method="PUT",
         path="/v1/artifacts/{artifact_id}/lifecycle",
         path_params=["artifact_id"],
         request_model="SetHostedArtifactLifecycleRequest",
         response_model="HostedArtifactLifecycle",
-        retry="never",
+        retry="deduplicated",
         scope="swarms:write",
     ),
     "setAutoReload": _operation(
