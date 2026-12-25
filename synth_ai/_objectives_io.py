@@ -167,6 +167,7 @@ async def _get_json(
                     transport.base_url + route,
                     follow_redirects=False,
                     headers=headers,
+                    auth=transport.auth,
                     timeout=min(transport.timeout, max(0, remaining)),
                 )
         except (httpx.TransportError, TimeoutError) as error:

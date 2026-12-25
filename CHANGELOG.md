@@ -4,6 +4,12 @@
 
 This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
 
+## 0.44.3 — 2026-12-24
+
+Release `synth-ai==0.44.3` for PyPI: 0.44.2 with a stored sign-in that renews itself. The contract pin is unchanged. The tag workflow publishes it only after owner approval; this entry does not attest that publication happened.
+
+- Renew a stored sign-in while a client is in use: shortly before its token ends, and once when Core refuses it with `oauth_token_invalid`. An access token lives for 10 minutes, so `synth index wait`, long streams and the MCP server stopped with a 401 although the work went on. API keys are never renewed. Signing in, renewing and signing out now take the lock file that Synth Code takes (`credentials.json.synth-code.lock`): two renewals at once spent one refresh token twice, which ends the sign-in. A client stops with an error when its sign-in is signed out or replaced; where an older program left no way to tell, it may still read but not start or pay for anything. Update every `synth-ai` that shares the credential file: 0.44.2 and older take no lock, so two programs may still spend the same refresh token.
+
 ## 0.44.1 — 2026-12-01
 
 Release `synth-ai==0.44.1` for PyPI, pinned to Core contract 1.47.0 at synth-backend `a1c7e6c1` (see [contracts/SOURCE.toml](contracts/SOURCE.toml)). The tag workflow publishes it only after owner approval; this entry does not attest that publication happened.
