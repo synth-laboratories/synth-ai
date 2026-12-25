@@ -5,6 +5,7 @@ progress notifications, MCP Tasks (2026-07-28), and approval elicitation.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, cast
 
 import httpx
@@ -213,12 +214,15 @@ def _run_snapshot_example(contract: dict[str, object], *, state: str) -> dict[st
         )
     )
     assert isinstance(snap, dict)
+    # The server forgets a finished task after MAX_TASK_TTL_MS, so a fixed date would expire.
+    created = datetime.now(UTC) - timedelta(minutes=1)
+    closed = (created + timedelta(seconds=10)).isoformat()
     snap.update(
         run_id=RUN_ID,
         state=state,
-        created_at="2026-11-27T15:00:00Z",
-        started_at="2026-11-27T15:00:01Z",
-        closed_at="2026-11-27T15:00:10Z" if state in {"completed", "failed", "cancelled"} else None,
+        created_at=created.isoformat(),
+        started_at=(created + timedelta(seconds=1)).isoformat(),
+        closed_at=closed if state in {"completed", "failed", "cancelled"} else None,
         execution_closed=state in {"completed", "failed", "cancelled"},
         accounting_final=state in {"completed", "failed", "cancelled"},
         cleanup_complete=state in {"completed", "failed", "cancelled"},
