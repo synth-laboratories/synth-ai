@@ -104,6 +104,7 @@ class OperationExecutor:
         headers: Callable[[bool], dict[str, str]],
         diagnostic_hook: DiagnosticHook | None = None,
         *,
+        auth: httpx.Auth,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -113,6 +114,7 @@ class OperationExecutor:
         self.retry_policy = retry_policy
         self.headers = headers
         self.diagnostic_hook = diagnostic_hook
+        self.auth = auth
         self.sleep = sleep
         self.clock = clock
 
@@ -236,6 +238,7 @@ class OperationExecutor:
                         content=content,
                         follow_redirects=False,
                         headers=headers,
+                        auth=self.auth,
                         timeout=min(self.timeout, max(0, remaining)),
                     )
             except (httpx.TransportError, TimeoutError) as error:

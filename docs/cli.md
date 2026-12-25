@@ -77,6 +77,12 @@ the console's device page and a code such as `BCDF-GHJK` to stderr, then polls u
 someone signed in to the console enters the code and approves it, denies it, or it
 expires after ten minutes. The secret device code is never printed.
 
+A command that runs for long, such as `synth index wait`, renews the stored sign-in by itself.
+It stops with an error when you sign out, or sign in again, meanwhile. An API key is never renewed.
+Update every `synth-ai` on the machine: 0.44.2 and older do not take turns when they renew, and
+two renewals at once end the sign-in. If a running program says that the sign-in was replaced,
+start it again; Synth Code 0.0.7 and older can cause this.
+
 The resource commands below call the same public SDK methods. Mutations remain
 subject to the server's scopes and signed-in-session requirements.
 
