@@ -60,6 +60,8 @@ class ArtifactTransfer:
         retry_policy: RetryPolicy,
         headers: Callable[[], dict[str, str]],
         file_io: FileIO,
+        *,
+        auth: httpx.Auth,
     ) -> None:
         self.client = client
         self.base_url = base_url
@@ -67,6 +69,7 @@ class ArtifactTransfer:
         self.retry_policy = retry_policy
         self.headers = headers
         self.file_io = file_io
+        self.auth = auth
 
     async def put_upload(
         self, grant: UploadGrant, content: bytes | AsyncIterable[bytes], *, idempotency_key: str
@@ -126,6 +129,7 @@ class ArtifactTransfer:
                     self.base_url + route,
                     params={"revision_id": revision_id, "digest_sha256": digest_sha256},
                     headers=self.headers(),
+                    auth=self.auth,
                     follow_redirects=False,
                     timeout=self.timeout,
                 ) as response:
@@ -186,6 +190,7 @@ class ArtifactTransfer:
                     self.base_url + route,
                     params={"revision_id": revision_id, "digest_sha256": digest_sha256},
                     headers=self.headers(),
+                    auth=self.auth,
                     follow_redirects=False,
                     timeout=self.timeout,
                 ) as response:

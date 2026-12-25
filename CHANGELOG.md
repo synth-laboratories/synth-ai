@@ -4,13 +4,19 @@
 
 This checkout tracks trunk changes since the last published release; it does not attest publication of unreleased changes or installed service acceptance. The pinned Core contract revision and digest are recorded in [contracts/SOURCE.toml](contracts/SOURCE.toml).
 
-## 0.44.3.dev1 — Unreleased
+## 0.44.4.dev1 — Unreleased
 
-Pre-release development line for `synth-ai==0.44.3` (Unreleased), pinned to Core contract 1.47.0 at synth-backend `714ea4b9` (see [contracts/SOURCE.toml](contracts/SOURCE.toml)). Final `0.44.3` version stamping and PyPI publication remain gated on `synth-backend` migration `0208_hosted_artifact_lifecycle.sql` rollout and owner approval; this entry does not attest publication or installed service acceptance.
+Pre-release development line for `synth-ai==0.44.4` (Unreleased), pinned to Core contract 1.47.0 at synth-backend `714ea4b9` (see [contracts/SOURCE.toml](contracts/SOURCE.toml)). Final `0.44.4` version stamping and PyPI publication remain gated on `synth-backend` migration `0208_hosted_artifact_lifecycle.sql` rollout and owner approval; this entry does not attest publication or installed service acceptance.
 
 - Conditional hosted artifact archive and restore across SDK, CLI, and MCP (PR #649, merge commit `b3ae8239`; commits `7d76c734`, `6a355e3c`, `28026fdb`, SYN-6468): export `ArtifactLifecycle`, add `artifacts.get_artifact_lifecycle` and `artifacts.set_artifact_lifecycle` (with keyword-only `revision_id`, `expected_generation`, `archived`, and optional `idempotency_key`), add `include_archived` to `artifacts.list_artifacts`, expose CLI `synth artifacts lifecycle|set-lifecycle`, and wire MCP tools `swarms_artifact_lifecycle_get` and `swarms_artifact_lifecycle_set`.
 - Contract 1.47.0 sync to synth-backend `714ea4b9` (via `c717cb78` and `714ea4b9`): `durable_key` idempotency fencing, `Idempotency-Key` parameter and MCP tool name declarations on artifact lifecycle operations, and the `IndexAnswerUngrounded` (422 `index_answer_ungrounded`) Problem example (SYN-6468).
 - Document `index_answer_ungrounded` (422) in [docs/errors.md](docs/errors.md) to match the vendored OpenAPI contract.
+
+## 0.44.3 — 2026-12-24
+
+Release `synth-ai==0.44.3` for PyPI: 0.44.2 with a stored sign-in that renews itself. The contract pin is unchanged. The tag workflow publishes it only after owner approval; this entry does not attest that publication happened.
+
+- Renew a stored sign-in while a client is in use: shortly before its token ends, and once when Core refuses it with `oauth_token_invalid`. An access token lives for 10 minutes, so `synth index wait`, long streams and the MCP server stopped with a 401 although the work went on. API keys are never renewed. Signing in, renewing and signing out now take the lock file that Synth Code takes (`credentials.json.synth-code.lock`): two renewals at once spent one refresh token twice, which ends the sign-in. A client stops with an error when its sign-in is signed out or replaced; where an older program left no way to tell, it may still read but not start or pay for anything. Update every `synth-ai` that shares the credential file: 0.44.2 and older take no lock, so two programs may still spend the same refresh token.
 
 ## 0.44.2 — 2026-12-04
 
