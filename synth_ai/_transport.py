@@ -68,6 +68,7 @@ class Transport:
         retries: int = 2,
         retry_policy: RetryPolicy | None = None,
         diagnostic_hook: DiagnosticHook | None = None,
+        auth: httpx.Auth | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -85,6 +86,8 @@ class Transport:
             attempts=retries + 1, deadline_seconds=timeout * (retries + 1)
         )
         self.token = token
+        # A stored sign-in renews its token here; a key stays as `headers` sets it.
+        self.auth = auth if auth is not None else httpx.Auth()
         self.client = client or httpx.AsyncClient(timeout=timeout, follow_redirects=False)
         self.owned = client is None
         self.file_io = FileIO()
@@ -151,6 +154,7 @@ class Transport:
             self.retry_policy,
             self.headers,
             self.diagnostic_hook,
+            auth=self.auth,
             sleep=self.sleep,
             clock=self.clock,
         ).invoke(operation_id, path=path, query=query, body=body, idempotency_key=idempotency_key)
@@ -163,6 +167,7 @@ class Transport:
             self.retry_policy,
             self.headers,
             self.file_io,
+            auth=self.auth,
         )
 
     async def put_upload(
@@ -253,6 +258,7 @@ class Transport:
                 "GET",
                 self.base_url + route,
                 headers=headers,
+                auth=self.auth,
                 timeout=self.timeout,
                 follow_redirects=False,
             ) as response:

@@ -8,7 +8,7 @@ from ._generated.models import ApiVersionInfo
 from ._transport import RetryPolicy, Transport
 from .account import AsyncAccount
 from .artifactory import AsyncArtifactory, AsyncNotebooks
-from .auth import credentials
+from .auth import credentials, stored_sign_in
 from .billing import AsyncBilling
 from .environments import Environment, resolve_base_url
 from .index import AsyncIndex
@@ -55,6 +55,7 @@ class AsyncSynthClient:
             retries=retries,
             retry_policy=retry_policy,
             diagnostic_hook=diagnostic_hook,
+            auth=stored_sign_in(url, api_key),
         )
         self.swarms = AsyncSwarms(self._transport)
         self.account = AsyncAccount(self._transport)

@@ -15,6 +15,10 @@ class CredentialRecord(BaseModel):
     refresh_token: str | None = Field(default=None, repr=False)
     client_id: str | None = None
     expires_at: float = 0
+    with_index: bool = False
+    """Whether this sign-in asked for the Index scopes."""
+    sign_in_id: str | None = None
+    """Names one sign-in: a renewal keeps it, a new sign-in gets another. None if older."""
 
 
 class OAuthToken(BaseModel):
